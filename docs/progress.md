@@ -6,8 +6,8 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | --- | --- | --- | --- | --- |
 | M0-T1 | Scaffold del monorepo | done | c1c5270 | Prettier con `--ignore-path .prettierignore`. Node >= 22.13 (ESLint 10). |
 | M0-T2 | Worker e web in locale | done | 6242011 | Dev con `@cloudflare/vite-plugin` (D-017). `check` include test:unit e test:int. |
-| M0-T3 | Migrazioni D1 | done | | SQL a mano + schema Drizzle allineato da test (D-018). |
-| M0-T4 | Harness di test | todo | | |
+| M0-T3 | Migrazioni D1 | done | a4ea155 | SQL a mano + schema Drizzle allineato da test (D-018). |
+| M0-T4 | Harness di test | done | | Guard su fetch + outboundService (D-019). 1 ciclo correttivo: URL `.invalid` nel test del secondo livello. |
 | M0-T5 | Fake dei servizi esterni | todo | | |
 | M0-T6 | Prove tecniche | todo | | |
 | M0-T7 | Copertura dei criteri di accettazione | todo | | |
