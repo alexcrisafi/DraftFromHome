@@ -15,7 +15,24 @@ export type EngineError =
       available: number;
       missing: number;
     }
-  | { code: "INVALID_INPUT"; field: "seed" | "cardIdxs" | "userIds" };
+  | { code: "INVALID_INPUT"; field: "seed" | "cardIdxs" | "userIds" }
+  | { code: "INVALID_LOG"; index: number; reason: InvalidLogReason };
+
+/**
+ * Why a pick log does not replay (D-030). `index` is the offending row, or
+ * the position of the missing row for an incomplete decision.
+ */
+export type InvalidLogReason =
+  | "DRAFT_DONE"
+  | "SEAT_OUT_OF_RANGE"
+  | "WRONG_SEAT_PICK_NO"
+  | "NO_PACK"
+  | "WRONG_SLOT"
+  | "INCOMPLETE_DECISION"
+  | "CARD_NOT_IN_PACK"
+  | "ROUND_MISMATCH"
+  | "ORIGIN_MISMATCH"
+  | "PICK_NO_MISMATCH";
 
 export type EngineResult<T> =
   { ok: true; value: T } | { ok: false; error: EngineError };

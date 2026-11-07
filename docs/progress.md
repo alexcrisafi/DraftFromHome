@@ -12,19 +12,19 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M0-T6 | Prove tecniche | done | f80926d | AC1 automatico (25 test). AC3 fatta (D-026). AC2 manuale: esito da fare (Alex), prima di M2-T4. |
 | M0-T7 | Copertura dei criteri di accettazione | done | d5ccbb3 | Scanner AST dei titoli dei test (D-022). |
 | M1-T1 | Generatore pseudo-casuale e mescolamento | done | d219fa6 | sfc32 + xmur3, flussi separati, valori fissi (D-027). |
-| M1-T2 | Pacchetti e sedie | done | | Lista di card_idx, flussi separati, valori fissi (D-029). |
+| M1-T2 | Pacchetti e sedie | done | da37c8f | Lista di card_idx, flussi separati, valori fissi (D-029). |
 | M1-T3 | Passi di un pacchetto | done | b721707 | Errori come valori, `INVALID_CONFIG` in più (D-028). |
-| M1-T4 | Replay: code, direzione e barriera | todo | | |
+| M1-T4 | Replay: code, direzione e barriera | done | | Verifica dei campi salvati, INVALID_LOG (D-030). |
 | M1-T5 | Validazione del pick | todo | | |
 | M1-T6 | Viste derivate | todo | | |
 | M1-T7 | Eventi da notificare | todo | | |
 | M1-T8 | Test di proprietà | todo | | |
-| M2-T1 | Sessioni e login con Discord | todo | | |
+| M2-T1 | Sessioni e login con Discord | doing | | |
 | M2-T2 | Profilo e fuso orario | todo | | |
 | M2-T3 | Gruppi, membri e inviti | todo | | |
 | M2-T4 | Collegamento del canale | todo | | |
 | M2-T5 | Schermate di login e gruppo | todo | | |
-| M3-T1 | Parser di cubeJSON | todo | | |
+| M3-T1 | Parser di cubeJSON | doing | | |
 | M3-T2 | Creazione e configurazione del draft | todo | | |
 | M3-T3 | Import nel Worker | todo | | |
 | M3-T4 | Schermata di setup | todo | | |

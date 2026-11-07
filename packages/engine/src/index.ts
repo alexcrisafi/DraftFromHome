@@ -2,7 +2,7 @@ export const ENGINE_NAME = "mtg-draft-engine";
 
 export { packSteps, pickGroups } from "./steps";
 export type { PackStep } from "./steps";
-export type { EngineError, EngineResult } from "./errors";
+export type { EngineError, EngineResult, InvalidLogReason } from "./errors";
 export { createRng, shuffle } from "./random";
 export type { Rng } from "./random";
 export { validateConfig } from "./config";
@@ -11,3 +11,11 @@ export { buildPacks, packFor } from "./packs";
 export type { Packs } from "./packs";
 export { assignSeats } from "./seats";
 export type { SeatAssignment } from "./seats";
+export { replay } from "./replay";
+export type {
+  DraftState,
+  PackInPlay,
+  PickRecord,
+  ReplayInput,
+  SeatState,
+} from "./replay";
