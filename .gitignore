@@ -33,3 +33,6 @@ blob-report/
 *.log
 .idea/
 .vscode/
+
+# Acceptance-test fixtures (M0-T1)
+**/__ac_fixture_*

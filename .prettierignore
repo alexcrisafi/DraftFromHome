@@ -1,0 +1,14 @@
+# Prettier reads only this file (see --ignore-path in package.json), not
+# .gitignore: the M0-T1 acceptance fixtures are git-ignored but must be checked.
+**/*.md
+.claude/
+docs/
+package-lock.json
+**/dist/
+**/build/
+**/.vite/
+**/.wrangler/
+**/coverage/
+playwright-report/
+test-results/
+blob-report/
