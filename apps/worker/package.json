@@ -8,10 +8,12 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test:int": "vitest run",
-    "types": "wrangler types"
+    "test:int": "CLOUDFLARE_CF_FETCH_ENABLED=false vitest run",
+    "types": "wrangler types",
+    "db:reset": "rm -rf \"${D1_PERSIST_DIR:-.wrangler/state}/v3/d1\" && CI=1 CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_SEND_METRICS=false wrangler d1 migrations apply DB --local --persist-to \"${D1_PERSIST_DIR:-.wrangler/state}\""
   },
   "dependencies": {
+    "drizzle-orm": "^0.45.4",
     "hono": "^4.13.17"
   },
   "devDependencies": {

@@ -9,6 +9,8 @@ export default defineConfig({
       configPath: "../worker/wrangler.jsonc",
       remoteBindings: false,
       inspectorPort: false,
+      // Same local D1 state as `npm run db:reset` (apps/worker/.wrangler/state).
+      persistState: { path: "../worker/.wrangler/state" },
     }),
   ],
   server: { port: 5173, strictPort: true },

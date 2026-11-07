@@ -5,9 +5,20 @@
   // Must not be later than the date supported by the workerd bundled with
   // @cloudflare/vite-plugin and @cloudflare/vitest-plugin.
   "compatibility_date": "2026-11-01",
+  "send_metrics": false,
   "assets": {
     // The directory is filled in by @cloudflare/vite-plugin at build time.
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/auth/*"],
   },
+  "d1_databases": [
+    {
+      // No database_id until the first deploy in M9 (D-001). Local state is
+      // keyed by the binding name, so `wrangler d1 ... DB --local` works
+      // without an account.
+      "binding": "DB",
+      "database_name": "mtg-draft",
+      "migrations_dir": "migrations",
+    },
+  ],
 }
