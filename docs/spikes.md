@@ -104,7 +104,7 @@ Solo nomi di campi e comportamenti, mai valori.
 
 ## M0-T6-AC3 (manuale) — Forma reale di `cubeJSON`
 
-**Esito: da fare (Alex).**
+**Esito: fatto il 7 novembre 2026** sul cubo di Alex (`9727f654-…`, 362 carte nel mainboard), dopo averlo reso pubblico. Una sola lettura, file salvato fuori dal repository. La forma conferma il design. Le differenze con la fixture sono nella tabella; vanno portate nella fixture prima di M3-T1 (D-026).
 
 La pagina [API Docs](https://cubecobra.com/help/apidocs) non si apre con un client automatico (403). Il design si basa sul codice sorgente di CubeCobra (2 novembre 2026). Questa prova conferma la risposta vera.
 
@@ -144,19 +144,19 @@ La pagina [API Docs](https://cubecobra.com/help/apidocs) non si apre con un clie
 
 | Campo | Atteso (design, D-021, fixture) | Reale | Azione |
 | --- | --- | --- | --- |
-| `cards.mainboard` | Esiste, array di carte | | |
-| Altre chiavi in `cards` | `maybeboard`, ignorata | | |
-| `details` | Sempre presente? | | |
-| `details.scryfall_id`, `name`, `type`, `layout` | Stringhe | | |
-| `details.cmc` | Numero | | |
-| `details.colors` | Array di `W U B R G` | | |
-| `details.parsed_cost` senza costo (terre) | `[]` o `[""]`? | | |
-| `parsed_cost` ibrido, X, phyrexiano | Formato dei simboli? | | |
-| `layout` `modal_dfc`, `split`, `adventure`, `transform` | Presenti, nome e tipo della faccia davanti | | |
-| `imgUrl` / `imgBackUrl` | Solo con immagini personalizzate | | |
-| `details.image_normal` | Presente, non usato | | |
-| Override: `colors`, `cmc` (stringa o numero), `type_line`, `rarity`, `custom_name` | Sulla carta, fuori da `details` | | |
-| `addedTmsp` | Numero o stringa? | | |
+| `cards.mainboard` | Esiste, array di carte | Sì, 362 carte, tutte con `details`. | Nessuna. |
+| Altre chiavi in `cards` | `maybeboard`, ignorata | `id` (stringa), `mainboard`, `maybeboard` (137), `basics` (6). | Fixture: aggiungere `id` e `basics`. Il parser legge solo `mainboard`. |
+| `details` | Sempre presente? | Sì, su tutte le 362 carte. Molti campi in più (prezzi, elo, legalità…). `details.mana_cost` non c'è. | Il costo testuale viene dal catalogo (Scryfall), non da CubeCobra. |
+| `details.scryfall_id`, `name`, `type`, `layout` | Stringhe | Stringhe. `cardID` = `details.scryfall_id` su tutte. | Nessuna. |
+| `details.cmc` | Numero | Numero. Le carte split sommano le due metà (Commit // Memory = 10). | Nessuna. |
+| `details.colors` | Array di `W U B R G` | Sì. | Nessuna. |
+| `details.parsed_cost` senza costo (terre) | `[]` o `[""]`? | `[]`. | Nessuna: la fixture fa già così. |
+| `parsed_cost` ibrido, X, phyrexiano | Formato dei simboli? | Ibrido `r-w`, phyrexiano `b-p`, `x`, e il separatore `split` tra le due metà di split e adventure. | Fixture: aggiungere questi simboli. Il parser non deve interpretarli. |
+| `layout` `modal_dfc`, `split`, `adventure`, `transform` | Presenti, nome e tipo della faccia davanti | `normal` 347, `transform` 8, `adventure` 3, `split` 2, `leveler` 1, `saga` 1. Transform e adventure: nome e tipo della faccia davanti. Split: nome «A // B». | Fixture: aggiungere `split` e `adventure`. |
+| `imgUrl` / `imgBackUrl` | Solo con immagini personalizzate | Nessuna in questo cubo. | Nessuna: comunque non si usano (D-024). |
+| `details.image_normal` | Presente, non usato | Presente, sempre su `assets.cubecobra.com`. | Nessuna: non si usa. |
+| Override: `colors`, `cmc` (stringa o numero), `type_line`, `rarity`, `custom_name` | Sulla carta, fuori da `details` | Solo `colors` (17 carte, 11 diverse da `details`). Altri campi sulla carta: `index`, `board`, `status`, `tags`, `notes`, `finish`, `colorCategory`, `markedForDelete`. | Si ignorano (D-024). |
+| `addedTmsp` | Numero o stringa? | Stringa (millisecondi). | Fixture: usare una stringa. Il parser non lo legge. |
 | Cubo privato | `404` | `404`, corpo `Cube not found.`, `content-type: text/html` (7/11/2026, cubo di Alex) | Nessuna: il fake risponde uguale. |
 | CORS | `access-control-allow-origin: *` | `*`, anche sulla risposta 404 | Nessuna. |
 
