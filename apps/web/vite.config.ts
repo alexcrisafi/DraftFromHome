@@ -10,14 +10,25 @@ export default defineConfig(({ command, isPreview }) => {
   // these values, then apps/worker/.dev.vars (or .env when there is no
   // .dev.vars), which override both. So .dev.vars must not set ENV or
   // EXTERNALS (see .dev.vars.example): `vite build` also copies it into dist.
+  // wrangler.jsonc must not declare `secrets`: with it, wrangler also reads
+  // the shell environment here (see apps/worker/src/env.d.ts).
   const isDev = command === "serve" && isPreview !== true;
-  const devVars = {
-    ENV: "local",
-    EXTERNALS: process.env.EXTERNALS ?? "fake",
-  };
+  const externals = process.env.EXTERNALS ?? "fake";
   // The browser calls CubeCobra directly; with fakes, the Worker serves the
   // CubeCobra fake on the same origin (D-016, D-020).
-  const useFakes = isDev && devVars.EXTERNALS === "fake";
+  const useFakes = isDev && externals === "fake";
+  const devVars: Record<string, string> = {
+    ENV: "local",
+    EXTERNALS: externals,
+    APP_BASE_URL: "http://localhost:5173",
+    // The Discord fake does not check the client credentials: placeholders,
+    // so the login works without .dev.vars (D-020). With EXTERNALS=real the
+    // real ones must come from .dev.vars.
+    ...(useFakes && {
+      DISCORD_CLIENT_ID: "fake-client-id",
+      DISCORD_CLIENT_SECRET: "fake-client-secret",
+    }),
+  };
   const cubeCobraBaseUrl = useFakes
     ? "/__fakes/cubecobra"
     : "https://cubecobra.com";

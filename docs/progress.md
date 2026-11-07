@@ -19,12 +19,12 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M1-T6 | Viste derivate | done | 20d8853 | Viste pure; A-017 provvisoria. |
 | M1-T7 | Eventi da notificare | done | 3b52752 | Nuovo round senza «tocca a te» separati (D-034). |
 | M1-T8 | Test di proprietà | doing | | |
-| M2-T1 | Sessioni e login con Discord | doing | | |
+| M2-T1 | Sessioni e login con Discord | done | | Segreti tipizzati in env.d.ts (D-031). 1 ciclo correttivo. |
 | M2-T2 | Profilo e fuso orario | todo | | |
 | M2-T3 | Gruppi, membri e inviti | todo | | |
 | M2-T4 | Collegamento del canale | todo | | |
 | M2-T5 | Schermate di login e gruppo | todo | | |
-| M3-T1 | Parser di cubeJSON | done | | Fixture aggiornata con le forme del cubo vero (D-026, D-032). |
+| M3-T1 | Parser di cubeJSON | done | 0cb6eef | Fixture aggiornata con le forme del cubo vero (D-026, D-032). |
 | M3-T2 | Creazione e configurazione del draft | todo | | |
 | M3-T3 | Import nel Worker | todo | | |
 | M3-T4 | Schermata di setup | todo | | |

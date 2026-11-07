@@ -65,6 +65,10 @@ export default defineConfig(async () => {
             // Override the safe wrangler.jsonc defaults (D-020).
             ENV: "local",
             EXTERNALS: "fake",
+            // Test-only values for the Discord login (M2-T1).
+            DISCORD_CLIENT_ID: "test-client-id",
+            DISCORD_CLIENT_SECRET: "test-client-secret",
+            APP_BASE_URL: "http://localhost",
             TEST_LOCAL_FAKE_ORIGIN: localFakeOrigin,
           },
           outboundService,

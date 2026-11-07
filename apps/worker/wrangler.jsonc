@@ -17,7 +17,11 @@
   "vars": {
     "ENV": "production",
     "EXTERNALS": "real",
+    // Public URL of the app, for the OAuth redirect_uri (D-031). Placeholder
+    // until the first deploy in M9; `npm run dev` and the tests override it.
+    "APP_BASE_URL": "https://mtg-draft.invalid",
   },
+  // Secrets are not declared here: their types are in src/env.d.ts.
   "d1_databases": [
     {
       // No database_id until the first deploy in M9 (D-001). Local state is
