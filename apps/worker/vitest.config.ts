@@ -2,7 +2,7 @@ import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { serve } from "@hono/node-server";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 // Relative path, not "@mtg-draft/fakes": Vite bundles relative imports of the
 // config file, while Node would load the package's TypeScript sources itself.
 import { discordFake } from "../../fakes/src/index.ts";
@@ -77,6 +77,8 @@ export default defineConfig(async () => {
     ],
     test: {
       include: ["test/**/*.test.ts"],
+      // test/node runs in Node, from the root vitest.config.ts.
+      exclude: [...configDefaults.exclude, "test/node/**"],
       setupFiles: [
         "./test/setup-network-guard.ts",
         "./test/apply-migrations.ts",

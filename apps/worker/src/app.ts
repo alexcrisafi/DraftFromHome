@@ -2,6 +2,7 @@
 // the calls to external services (D-031).
 import { cubeCobraFake, discordFake } from "@mtg-draft/fakes";
 import { Hono } from "hono";
+import { postDraftImport } from "./api/draft-import";
 import { draftRoutes } from "./api/drafts";
 import { groupRoutes } from "./api/groups";
 import { getMe, putMe } from "./api/me";
@@ -9,6 +10,8 @@ import { devLogin } from "./auth/dev-login";
 import { discordLoginRoutes } from "./auth/discord-login";
 import { logout } from "./auth/logout";
 import { requireUser, type UserEnv } from "./auth/require-user";
+import type { CardCatalog } from "./catalog/catalog";
+import { createScryfallCatalog } from "./catalog/scryfall";
 import { readRuntimeConfig } from "./config";
 import { onError } from "./errors";
 import { createExternalFetch, type ExternalFetch } from "./externals";
@@ -16,10 +19,18 @@ import { createExternalFetch, type ExternalFetch } from "./externals";
 export type AppDeps = {
   // The fetch for external services; default createExternalFetch (D-020).
   externalFetch?: (env: Env) => ExternalFetch;
+  // The card catalog of the import, over the external fetch; default
+  // Scryfall (D-025, D-037).
+  catalog?: (env: Env, fetch: ExternalFetch) => CardCatalog;
 };
+
+// The only place that knows the catalog is Scryfall (D-025).
+const defaultCatalog = (_env: Env, fetch: ExternalFetch): CardCatalog =>
+  createScryfallCatalog(fetch);
 
 export function createApp(deps: AppDeps = {}) {
   const externalFetch = deps.externalFetch ?? createExternalFetch;
+  const catalog = deps.catalog ?? defaultCatalog;
   const app = new Hono<{ Bindings: Env }>();
   app.onError(onError);
 
@@ -37,6 +48,10 @@ export function createApp(deps: AppDeps = {}) {
   api.put("/me", putMe);
   api.route("/", groupRoutes());
   api.route("/", draftRoutes());
+  api.post(
+    "/drafts/:id/import",
+    postDraftImport((env) => catalog(env, externalFetch(env))),
+  );
   app.route("/api", api);
 
   // Fakes for the browser (D-020): only with ENV=local and EXTERNALS=fake.

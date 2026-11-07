@@ -10,7 +10,7 @@ import {
   waitOnExecutionContext,
 } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { createApp } from "../../src/app";
+import { createApp, type AppDeps } from "../../src/app";
 import {
   createSession,
   hashSessionToken,
@@ -93,12 +93,14 @@ export function apiRequest(
   });
 }
 
-// Runs the request through a fresh createApp() with the test env.
+// Runs the request through a fresh createApp(deps) with the test env.
+// `deps` injects the external fetch or the card catalog (D-031, D-037).
 export async function callApp(
   request: Request,
+  deps: AppDeps = {},
   testEnv: Env = env,
 ): Promise<Response> {
-  const app = createApp();
+  const app = createApp(deps);
   const ctx = createExecutionContext();
   const res = await app.fetch(request, testEnv, ctx);
   await waitOnExecutionContext(ctx);

@@ -362,6 +362,14 @@ Design: tutto il flusso del draft. Dipende da: T3, T4. Test: e2e.
 - M4-T5-AC2: 3 utenti completano un draft con pick 2 e 2 pacchetti da 6 carte. Ogni pick è da 2 carte.
 - M4-T5-AC3: alla fine lo stato è `done` e ogni giocatore ha `packs_per_player × pack_size` carte (10 con pick 1, 12 con pick 2).
 
+### M4-T6 Schermata della lobby
+
+Design: Motore del draft > Avvio; API dell'app. Dipende da: M4-T1, M3-T4. Test: e2e e revisione UI. Aggiunto il 8/11/2026 (D-039).
+
+- M4-T6-AC1: un membro vede chi si è iscritto e si iscrive e si ritira con un pulsante.
+- M4-T6-AC2: l'admin avvia quando gli iscritti sono `players`. Con iscritti diversi vede un messaggio chiaro (A-005).
+- M4-T6-AC3: dopo l'avvio la pagina mostra il draft iniziato, senza configurazione né «Sincronizza».
+
 ---
 
 ## M5 — Notifiche

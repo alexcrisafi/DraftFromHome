@@ -89,3 +89,13 @@ export function readDiscordOAuthConfig(
     authorizeUrl: discordAuthorizeUrl(env),
   };
 }
+
+// ---- Scryfall card catalog (M3-T3, D-025, D-037) ----------------------------
+
+// The Worker always calls the real Scryfall URL; in fake mode
+// createExternalFetch serves it in process (D-020).
+export const SCRYFALL_API_BASE = "https://api.scryfall.com";
+// Scryfall may refuse requests without these headers (design: Scryfall).
+export const SCRYFALL_USER_AGENT = "MtgDraftApp/0.1";
+// Card images are accepted only from this origin (D-024, D-037).
+export const SCRYFALL_IMAGE_ORIGIN = "https://cards.scryfall.io/";
