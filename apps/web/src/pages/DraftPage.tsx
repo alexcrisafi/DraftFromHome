@@ -1,21 +1,27 @@
-// Draft page /d/:id (M3-T4). The admin prepares the draft in setup and lobby:
-// cube import and configuration. Other members wait; the lobby screen is
-// M4-T6 and the draft screens come with M4.
-import { useCallback, useState } from "react";
+// Draft page /d/:id (M3-T4, M4-T6; D-041). The admin prepares the draft in
+// setup and lobby: cube import and configuration. In the lobby every member
+// sees the lobby panel: who joined, join and leave, and the admin starts.
+// The page loads the draft again every 30 seconds and when it returns to
+// the foreground. The table of a started draft comes with M4-T3.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
   getDraft,
+  getPlayers,
   isApiError,
   patchDraft,
+  type DraftPlayer,
   type DraftView,
   type User,
 } from "../api";
 import { ConfigForm, draftPatchErrorText } from "../components/ConfigForm";
 import { CubePanel } from "../components/CubePanel";
+import { LobbyPanel } from "../components/LobbyPanel";
 import { LoginGate } from "../components/LoginGate";
 import { DRAFT_STATUS_TEXT } from "../draft-status";
 import { useExpireOnLoadError, useExpireOnUnauthorized } from "../session";
 import { useLoad } from "../use-load";
+import { POLL_INTERVAL_MS, usePolling } from "../use-polling";
 
 export function DraftPage({
   draftId,
@@ -69,15 +75,61 @@ function DraftLoader({ draftId, user }: { draftId: string; user: User }) {
 }
 
 function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
+  const draftId = initial.id;
   const [draft, setDraft] = useState(initial);
+  const [players, setPlayers] = useState<DraftPlayer[] | null>(null);
   const expireOn401 = useExpireOnUnauthorized();
+  // Latest request wins: an answer is used only when no newer request or
+  // local change of the same data came after it (polling, D-041).
+  const draftTicket = useRef(0);
+  const playersTicket = useRef(0);
 
-  // Loads the draft again after a change on the server (import, start).
+  const applyDraft = useCallback((view: DraftView) => {
+    draftTicket.current += 1;
+    setDraft(view);
+  }, []);
+
+  const applyPlayers = useCallback((list: DraftPlayer[]) => {
+    playersTicket.current += 1;
+    setPlayers(list);
+  }, []);
+
+  const loadPlayers = useCallback(() => {
+    const ticket = ++playersTicket.current;
+    getPlayers(draftId).then(
+      (list) => {
+        if (playersTicket.current === ticket) {
+          setPlayers(list);
+        }
+      },
+      (reason: unknown) => {
+        expireOn401(reason);
+      },
+    );
+  }, [draftId, expireOn401]);
+
+  // Loads the draft and its players again: after a change on the server
+  // (import, 409), on every poll and on the return to the foreground.
   const refresh = useCallback(() => {
-    getDraft(initial.id).then(setDraft, (reason: unknown) => {
-      expireOn401(reason);
-    });
-  }, [initial.id, expireOn401]);
+    const ticket = ++draftTicket.current;
+    getDraft(draftId).then(
+      (view) => {
+        if (draftTicket.current === ticket) {
+          setDraft(view);
+        }
+      },
+      (reason: unknown) => {
+        expireOn401(reason);
+      },
+    );
+    loadPlayers();
+  }, [draftId, expireOn401, loadPlayers]);
+
+  useEffect(() => {
+    loadPlayers();
+  }, [loadPlayers]);
+
+  usePolling(refresh, POLL_INTERVAL_MS, draft.status !== "done");
 
   const isAdmin = draft.adminUserId === user.id;
   const beforeStart = draft.status === "setup" || draft.status === "lobby";
@@ -93,26 +145,30 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
           <span className="badge">{DRAFT_STATUS_TEXT[draft.status]}</span>
         </p>
       </section>
+      {draft.status === "lobby" && (
+        <LobbyPanel
+          draft={draft}
+          players={players}
+          user={user}
+          onPlayers={applyPlayers}
+          onStarted={applyDraft}
+          onChanged={refresh}
+        />
+      )}
       {isAdmin && beforeStart && (
         <>
           <CubePanel draft={draft} onChanged={refresh} />
-          <ConfigForm draft={draft} onSaved={setDraft} onChanged={refresh} />
-          {draft.status === "setup" ? (
-            <OpenLobby draft={draft} onSaved={setDraft} onChanged={refresh} />
-          ) : (
-            <p className="muted">
-              Iscrizioni aperte: i membri del gruppo possono iscriversi.
-            </p>
+          <ConfigForm draft={draft} onSaved={applyDraft} onChanged={refresh} />
+          {draft.status === "setup" && (
+            <OpenLobby draft={draft} onSaved={applyDraft} onChanged={refresh} />
           )}
         </>
       )}
       {!isAdmin && draft.status === "setup" && (
         <p className="muted">L&apos;admin sta preparando il draft.</p>
       )}
-      {!isAdmin && draft.status === "lobby" && (
-        <p className="muted">Iscrizioni aperte.</p>
-      )}
-      {!beforeStart && <p>Il draft è iniziato.</p>}
+      {draft.status === "running" && <p>Il draft è iniziato.</p>}
+      {draft.status === "done" && <p>Il draft è finito.</p>}
     </>
   );
 }

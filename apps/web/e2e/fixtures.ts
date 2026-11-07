@@ -4,7 +4,9 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
+import { FIXTURE_CUBE_ID } from "../../../fakes/src/fixtures/cards.ts";
 import { fakeDiscordProfile } from "../../../fakes/src/users.ts";
+import { parseCubeJson } from "../../../packages/shared/src/cube.ts";
 
 // Shared Playwright fixtures for the e2e tests (D-038).
 //
@@ -13,14 +15,14 @@ import { fakeDiscordProfile } from "../../../fakes/src/users.ts";
 // end if the list is not empty. The default context is guarded; contexts
 // opened with the `openContext` fixture are guarded too.
 //
-// Card images (D-021, from M3-T4 and M4-T4): the images come from
-// cards.scryfall.io and from the `.invalid` host of the fixture `imgUrl`,
-// which have no fake. Answer them with a local image through a route that
-// runs before the guard (Playwright runs page routes before context routes,
-// and the last registered context route first), for example a shared
-// `routeCardImages(context)` helper added here and called in `guard()` before
-// `context.route("**/*", …)` would make them local. Do not add those hosts to
-// LOCAL_HOSTS: they must never reach the network.
+// Card images (D-021, D-041): the images come from cards.scryfall.io, which
+// has no fake. `routeCardImages` answers them with a local SVG of 488×680.
+// Playwright runs page routes before context routes, and the context routes
+// in the opposite order of registration, so `watch()` registers the image
+// route after the catch-all: the image route runs first and fulfils, every
+// other request still reaches the guard. Do not add cards.scryfall.io to
+// LOCAL_HOSTS: no request may reach the network. The `.invalid` host of the
+// fixture `imgUrl` stays blocked: the app must never use `imgUrl`.
 
 const LOCAL_HOSTS: ReadonlySet<string> = new Set([
   "localhost",
@@ -76,6 +78,8 @@ export const test = base.extend<Fixtures>({
           blocked.push(request.url());
           await route.abort("blockedbyclient");
         });
+        // Registered last, so it runs before the catch-all above.
+        await routeCardImages(target);
       };
 
       await watch(context);
@@ -116,4 +120,486 @@ export function uniqueUserName(prefix: string): string {
 // The name the app shows for a fake Discord user (its global_name).
 export function displayNameOf(name: string): string {
   return fakeDiscordProfile(name).global_name ?? name;
+}
+
+// ---- Card images (D-021, D-041) ---------------------------------------------
+
+export const CARD_IMAGE_HOST_PATTERN = "https://cards.scryfall.io/**";
+export const CARD_IMAGE_WIDTH = 488;
+export const CARD_IMAGE_HEIGHT = 680;
+// The bottom band of the local image: the artist and copyright line that a
+// real card image carries, so a screenshot shows when the UI covers it.
+export const CARD_IMAGE_CREDIT = "Illus. Fixture Artist ™ & ©";
+
+const CARD_IMAGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_IMAGE_WIDTH}" height="${CARD_IMAGE_HEIGHT}" viewBox="0 0 ${CARD_IMAGE_WIDTH} ${CARD_IMAGE_HEIGHT}">
+<rect width="${CARD_IMAGE_WIDTH}" height="${CARD_IMAGE_HEIGHT}" rx="24" fill="#2b2b2b"/>
+<rect x="20" y="20" width="448" height="40" fill="#d9d2c0"/>
+<text x="32" y="48" font-family="sans-serif" font-size="24" fill="#111">Fixture card</text>
+<rect x="20" y="70" width="448" height="330" fill="#6b8fb3"/>
+<rect x="20" y="410" width="448" height="200" fill="#e8e2d0"/>
+<rect x="0" y="626" width="${CARD_IMAGE_WIDTH}" height="54" fill="#000"/>
+<text x="24" y="660" font-family="sans-serif" font-size="22" fill="#fff">${CARD_IMAGE_CREDIT}</text>
+</svg>`;
+
+// Answers every card image request with the local SVG, so no image ever
+// leaves localhost. `watch()` installs it on every guarded context.
+export async function routeCardImages(context: BrowserContext): Promise<void> {
+  await context.route(CARD_IMAGE_HOST_PATTERN, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      headers: { "cache-control": "no-store" },
+      body: CARD_IMAGE_SVG,
+    });
+  });
+}
+
+// ---- Foreground -------------------------------------------------------------
+
+// The tab goes to the background and comes back (D-041: the draft screens
+// refresh on the return to the foreground). Playwright pages are always
+// visible, so the visibility is forced and the events are sent by hand.
+export async function returnToForeground(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    type VisibilityDocument = {
+      dispatchEvent(event: Event): boolean;
+    };
+    const doc = (globalThis as unknown as { document: VisibilityDocument })
+      .document;
+    const setVisibility = (state: "hidden" | "visible"): void => {
+      Object.defineProperty(doc, "visibilityState", {
+        configurable: true,
+        get: () => state,
+      });
+      Object.defineProperty(doc, "hidden", {
+        configurable: true,
+        get: () => state === "hidden",
+      });
+      doc.dispatchEvent(new Event("visibilitychange"));
+    };
+    setVisibility("hidden");
+    setVisibility("visible");
+  });
+}
+
+// ---- Seeded drafts through the API -----------------------------------------
+
+export type DraftConfigInput = {
+  players: number;
+  // Defaults: 1 pack of 15 cards, pick 1 (small, fast drafts).
+  packsPerPlayer?: number;
+  packSize?: number;
+  picksPerPass?: number;
+};
+
+export type SeededUser = { page: Page; name: string; userId: string };
+
+export type SeededMember = SeededUser & { joined: boolean };
+
+export type SeededPlayer = SeededUser & { seatNo: number };
+
+export type LobbyDraft = {
+  draftId: string;
+  groupId: string;
+  admin: SeededUser & { joined: boolean };
+  // The other members of the group, in creation order.
+  members: SeededMember[];
+};
+
+export type RunningDraft = {
+  draftId: string;
+  groupId: string;
+  admin: SeededUser & { plays: boolean };
+  // Everyone who plays, the admin included when they play, by seat.
+  players: SeededPlayer[];
+};
+
+export type DraftPlayerView = {
+  userId: string;
+  username: string;
+  displayName: string | null;
+  avatar: string | null;
+  seatNo: number | null;
+  joinedAt: number;
+};
+
+type ImportAnswer = { status: "pending" | "done"; batchesLeft: number };
+
+// More calls than any fixture import needs (540 rows, 75 per batch).
+const MAX_IMPORT_CALLS = 50;
+
+function seedGroupName(): string {
+  return `Gruppo ${crypto.randomUUID().slice(0, 8)}`;
+}
+
+async function okJson<T>(
+  response: {
+    status(): number;
+    text(): Promise<string>;
+    json(): Promise<unknown>;
+  },
+  status: number,
+  what: string,
+): Promise<T> {
+  expect(response.status(), `${what}: ${await response.text()}`).toBe(status);
+  return (await response.json()) as T;
+}
+
+async function currentUserId(page: Page): Promise<string> {
+  const me = await okJson<{ id: string }>(
+    await page.request.get("/api/me"),
+    200,
+    "GET /api/me",
+  );
+  return me.id;
+}
+
+async function newUser(
+  openContext: () => Promise<BrowserContext>,
+  prefix: string,
+): Promise<SeededUser> {
+  const page = await (await openContext()).newPage();
+  const name = uniqueUserName(prefix);
+  await loginAs(page, name);
+  return { page, name, userId: await currentUserId(page) };
+}
+
+// Imports the fixture cube the way the browser does (D-024, D-037): the
+// cubeJSON of the CubeCobra fake, the compact list, then {} until done.
+async function importFixtureCube(page: Page, draftId: string): Promise<void> {
+  const cubeJson = await okJson<unknown>(
+    await page.request.get(
+      `/__fakes/cubecobra/cube/api/cubeJSON/${encodeURIComponent(FIXTURE_CUBE_ID)}`,
+    ),
+    200,
+    "GET cubeJSON",
+  );
+  const cube = parseCubeJson(cubeJson);
+  if (!cube.ok) {
+    throw new Error(`fixture cube rejected: ${JSON.stringify(cube.error)}`);
+  }
+  const importPath = `/api/drafts/${encodeURIComponent(draftId)}/import`;
+  let answer = await okJson<ImportAnswer>(
+    await page.request.post(importPath, {
+      data: {
+        cubecobraId: FIXTURE_CUBE_ID,
+        cubeName: cube.value.name.slice(0, 200),
+        cards: cube.value.cards,
+      },
+    }),
+    200,
+    "import start",
+  );
+  for (let call = 0; answer.status !== "done"; call += 1) {
+    if (call >= MAX_IMPORT_CALLS) {
+      throw new Error("the fixture import did not finish");
+    }
+    answer = await okJson<ImportAnswer>(
+      await page.request.post(importPath, { data: {} }),
+      200,
+      "import next",
+    );
+  }
+}
+
+export async function joinDraftViaApi(
+  page: Page,
+  draftId: string,
+): Promise<void> {
+  await okJson<unknown>(
+    await page.request.post(`/api/drafts/${encodeURIComponent(draftId)}/join`),
+    200,
+    "POST join",
+  );
+}
+
+export async function leaveDraftViaApi(
+  page: Page,
+  draftId: string,
+): Promise<void> {
+  await okJson<unknown>(
+    await page.request.delete(
+      `/api/drafts/${encodeURIComponent(draftId)}/join`,
+    ),
+    200,
+    "DELETE join",
+  );
+}
+
+export async function startDraftViaApi(
+  page: Page,
+  draftId: string,
+): Promise<void> {
+  await okJson<unknown>(
+    await page.request.post(`/api/drafts/${encodeURIComponent(draftId)}/start`),
+    200,
+    "POST start",
+  );
+}
+
+export async function getPlayersViaApi(
+  page: Page,
+  draftId: string,
+): Promise<DraftPlayerView[]> {
+  const body = await okJson<{ players: DraftPlayerView[] }>(
+    await page.request.get(
+      `/api/drafts/${encodeURIComponent(draftId)}/players`,
+    ),
+    200,
+    "GET players",
+  );
+  return body.players;
+}
+
+// A draft in the lobby, with the fixture cube imported and the given
+// configuration. `page` is the admin's page, not logged in yet. The admin
+// joins unless `adminJoins` is false; `members` other members join the
+// group, and the first `joinedMembers` of them join the draft too.
+export async function seedLobbyDraft(
+  options: DraftConfigInput & {
+    page: Page;
+    openContext: () => Promise<BrowserContext>;
+    members: number;
+    joinedMembers?: number;
+    adminJoins?: boolean;
+    prefix?: string;
+  },
+): Promise<LobbyDraft> {
+  const {
+    page,
+    openContext,
+    members,
+    joinedMembers = 0,
+    adminJoins = true,
+    prefix = "seed",
+  } = options;
+  const config = {
+    players: options.players,
+    packsPerPlayer: options.packsPerPlayer ?? 1,
+    packSize: options.packSize ?? 15,
+    picksPerPass: options.picksPerPass ?? 1,
+  };
+
+  const adminName = uniqueUserName(`${prefix}_admin`);
+  await loginAs(page, adminName);
+  const adminUserId = await currentUserId(page);
+
+  const group = await okJson<{ id: string }>(
+    await page.request.post("/api/groups", { data: { name: seedGroupName() } }),
+    201,
+    "POST group",
+  );
+  const draft = await okJson<{ id: string }>(
+    await page.request.post(
+      `/api/groups/${encodeURIComponent(group.id)}/drafts`,
+    ),
+    201,
+    "POST draft",
+  );
+  const draftPath = `/api/drafts/${encodeURIComponent(draft.id)}`;
+
+  await importFixtureCube(page, draft.id);
+  await okJson<unknown>(
+    await page.request.patch(draftPath, { data: config }),
+    200,
+    "PATCH config",
+  );
+  await okJson<unknown>(
+    await page.request.patch(draftPath, { data: { status: "lobby" } }),
+    200,
+    "PATCH lobby",
+  );
+  if (adminJoins) {
+    await joinDraftViaApi(page, draft.id);
+  }
+
+  const seeded: SeededMember[] = [];
+  if (members > 0) {
+    const invite = await okJson<{ token: string }>(
+      await page.request.post(
+        `/api/groups/${encodeURIComponent(group.id)}/invites`,
+      ),
+      201,
+      "POST invite",
+    );
+    for (let i = 0; i < members; i += 1) {
+      const member = await newUser(openContext, `${prefix}_m${i + 1}`);
+      await okJson<unknown>(
+        await member.page.request.post(
+          `/api/invites/${encodeURIComponent(invite.token)}/join`,
+        ),
+        200,
+        "POST invite join",
+      );
+      const joined = i < joinedMembers;
+      if (joined) {
+        await joinDraftViaApi(member.page, draft.id);
+      }
+      seeded.push({ ...member, joined });
+    }
+  }
+
+  return {
+    draftId: draft.id,
+    groupId: group.id,
+    admin: { page, name: adminName, userId: adminUserId, joined: adminJoins },
+    members: seeded,
+  };
+}
+
+// A started draft: `players` people joined (the admin among them unless
+// `adminPlays` is false) and the admin started it. The players come back in
+// seat order, with the seat the engine gave them.
+export async function seedRunningDraft(
+  options: DraftConfigInput & {
+    page: Page;
+    openContext: () => Promise<BrowserContext>;
+    adminPlays?: boolean;
+    prefix?: string;
+  },
+): Promise<RunningDraft> {
+  const adminPlays = options.adminPlays ?? true;
+  const others = adminPlays ? options.players - 1 : options.players;
+  const lobby = await seedLobbyDraft({
+    ...options,
+    members: others,
+    joinedMembers: others,
+    adminJoins: adminPlays,
+  });
+  await startDraftViaApi(lobby.admin.page, lobby.draftId);
+
+  const seats = await getPlayersViaApi(lobby.admin.page, lobby.draftId);
+  const people: SeededUser[] = [
+    ...(adminPlays ? [lobby.admin] : []),
+    ...lobby.members,
+  ];
+  const players = people.map((person): SeededPlayer => {
+    const seat = seats.find((row) => row.userId === person.userId);
+    if (seat === undefined || seat.seatNo === null) {
+      throw new Error(`no seat for ${person.name}`);
+    }
+    return {
+      page: person.page,
+      name: person.name,
+      userId: person.userId,
+      seatNo: seat.seatNo,
+    };
+  });
+  expect(players).toHaveLength(seats.length);
+  players.sort((a, b) => a.seatNo - b.seatNo);
+
+  return {
+    draftId: lobby.draftId,
+    groupId: lobby.groupId,
+    admin: {
+      page: lobby.admin.page,
+      name: lobby.admin.name,
+      userId: lobby.admin.userId,
+      plays: adminPlays,
+    },
+    players,
+  };
+}
+
+// ---- Playing a draft through the API (M4-T2, D-040) -------------------------
+
+export type PackCardView = {
+  cardIdx: number;
+  name: string;
+  manaCost: string | null;
+  typeLine: string | null;
+  cmc: number | null;
+  colors: string[];
+  imageUrl: string | null;
+  backImageUrl: string | null;
+};
+
+export type SeatPackBody =
+  | { pack: null }
+  | {
+      seatPickNo: number;
+      pack: {
+        round: number;
+        pickNo: number;
+        picksPerPass: number;
+        cards: PackCardView[];
+      };
+    };
+
+export type InfoBarView = {
+  round: number;
+  totalRounds: number;
+  pick: number;
+  totalPicks: number;
+  direction: 1 | -1;
+  cardsTaken: number;
+  cardsInHand: number;
+  packsInQueue: number;
+};
+
+export type TableSeatView = {
+  seatNo: number;
+  queueLength: number;
+  cardsTaken: number;
+  lit: boolean;
+  headArrivedAt: number | null;
+};
+
+export type TableBody = {
+  status: "running" | "done";
+  round: number;
+  totalRounds: number;
+  direction: 1 | -1;
+  seats: TableSeatView[];
+  me: { seatNo: number; info: InfoBarView } | null;
+  now: number;
+};
+
+export async function getTableViaApi(
+  page: Page,
+  draftId: string,
+): Promise<TableBody> {
+  return okJson<TableBody>(
+    await page.request.get(`/api/drafts/${encodeURIComponent(draftId)}/table`),
+    200,
+    "GET table",
+  );
+}
+
+export async function getPackViaApi(
+  page: Page,
+  draftId: string,
+): Promise<SeatPackBody> {
+  return okJson<SeatPackBody>(
+    await page.request.get(`/api/drafts/${encodeURIComponent(draftId)}/pack`),
+    200,
+    "GET pack",
+  );
+}
+
+// The player of `page` picks the first `count` cards of the head pack
+// (default: picks_per_pass). Returns the new state of the seat.
+export async function pickViaApi(
+  page: Page,
+  draftId: string,
+  count?: number,
+): Promise<SeatPackBody> {
+  const current = await getPackViaApi(page, draftId);
+  if (current.pack === null) {
+    throw new Error("pickViaApi: the seat has no pack");
+  }
+  const cards = current.pack.cards.slice(0, count ?? current.pack.picksPerPass);
+  return okJson<SeatPackBody>(
+    await page.request.post(
+      `/api/drafts/${encodeURIComponent(draftId)}/picks`,
+      {
+        data: {
+          seatPickNo: current.seatPickNo,
+          cardIdxs: cards.map((card) => card.cardIdx),
+        },
+      },
+    ),
+    200,
+    "POST picks",
+  );
 }

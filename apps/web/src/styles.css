@@ -371,6 +371,13 @@ select {
   padding-left: var(--space-5);
 }
 
+/* Lobby */
+
+.lobby-start {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
 /* Footer */
 
 .footer {

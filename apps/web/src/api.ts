@@ -242,3 +242,45 @@ export function importCubeNext(
     signal,
   );
 }
+
+// A joined player of a draft (GET /api/drafts/:id/players, DEV-007). The
+// seat is null until the start.
+export type DraftPlayer = {
+  userId: string;
+  username: string;
+  displayName: string | null;
+  avatar: string | null;
+  seatNo: number | null;
+  joinedAt: number;
+};
+
+type PlayersResponse = { players: DraftPlayer[] };
+
+async function playersOf(response: Promise<PlayersResponse>) {
+  return (await response).players;
+}
+
+export function getPlayers(draftId: string): Promise<DraftPlayer[]> {
+  return playersOf(
+    request<PlayersResponse>("GET", `/api/drafts/${segment(draftId)}/players`),
+  );
+}
+
+// POST /join: the list after the join (a repeat join answers 200).
+export function joinDraft(draftId: string): Promise<DraftPlayer[]> {
+  return playersOf(
+    request<PlayersResponse>("POST", `/api/drafts/${segment(draftId)}/join`),
+  );
+}
+
+// DELETE /join: the list after the leave.
+export function leaveDraft(draftId: string): Promise<DraftPlayer[]> {
+  return playersOf(
+    request<PlayersResponse>("DELETE", `/api/drafts/${segment(draftId)}/join`),
+  );
+}
+
+// Admin only. The view of the started draft.
+export function startDraft(draftId: string): Promise<DraftView> {
+  return request<DraftView>("POST", `/api/drafts/${segment(draftId)}/start`);
+}
