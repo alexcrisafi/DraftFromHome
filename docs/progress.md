@@ -11,9 +11,9 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M0-T5 | Fake dei servizi esterni | done | c6f6744 | Diviso in M0-T5a (bef9f3b) e M0-T5b, D-020 e D-021. Un ciclo correttivo per parte. |
 | M0-T6 | Prove tecniche | done | f80926d | AC1 automatico (25 test). AC3 fatta (D-026). AC2 manuale: esito da fare (Alex), prima di M2-T4. |
 | M0-T7 | Copertura dei criteri di accettazione | done | d5ccbb3 | Scanner AST dei titoli dei test (D-022). |
-| M1-T1 | Generatore pseudo-casuale e mescolamento | todo | | |
+| M1-T1 | Generatore pseudo-casuale e mescolamento | doing | | |
 | M1-T2 | Pacchetti e sedie | todo | | |
-| M1-T3 | Passi di un pacchetto | todo | | |
+| M1-T3 | Passi di un pacchetto | done | | Errori come valori, `INVALID_CONFIG` in più (D-028). |
 | M1-T4 | Replay: code, direzione e barriera | todo | | |
 | M1-T5 | Validazione del pick | todo | | |
 | M1-T6 | Viste derivate | todo | | |
