@@ -293,6 +293,7 @@ Design: Import del cubo; Modello dati. Dipende da: T1, T2.
 - M3-T3-AC5: con il draft in `running` o `done`, l'import risponde 409.
 - M3-T3-AC6: solo l'admin del draft può importare. Un altro membro riceve 403, un non membro 404.
 - M3-T3-AC7: la funzione pura che trasforma un lotto da 75 carte gira in media in meno di 5 ms su 50 esecuzioni in Node. È un indicatore del limite di 10 ms di CPU (D-016).
+- M3-T3-AC8: l'import usa i dati delle carte solo attraverso l'interfaccia `CardCatalog`. Scryfall è un'implementazione; un test sostituisce il catalogo con uno finto e l'import funziona uguale (D-025).
 
 ### M3-T4 Schermata di setup
 

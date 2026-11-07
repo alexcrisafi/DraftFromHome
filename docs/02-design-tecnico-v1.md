@@ -230,6 +230,8 @@ Alternativa: `GET /cube/api/cubelist/:id` dà solo i nomi del mainboard, uno per
 
 ### Scryfall
 
+Scryfall è il fornitore dei dati e delle immagini delle carte nella v1. Il codice lo usa solo attraverso un'interfaccia (`CardCatalog`), così un giorno si può cambiare fornitore senza toccare import, motore e interfaccia (D-025).
+
 1. Raggruppare le carte in lotti di massimo 75.
 2. Per ogni lotto, chiamare `POST https://api.scryfall.com/cards/collection` con `identifiers`. Usare come identificativo lo `scryfall_id` che arriva da CubeCobra.
 3. Mandare sempre gli header `User-Agent: MtgDraftApp/0.1` e `Accept: application/json`. Senza questi header, Scryfall può rifiutare la richiesta.
