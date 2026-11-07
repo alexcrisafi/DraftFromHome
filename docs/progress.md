@@ -4,8 +4,8 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 
 | Task | Titolo | Stato | Commit | Note |
 | --- | --- | --- | --- | --- |
-| M0-T1 | Scaffold del monorepo | done | 98db39e | Prettier con `--ignore-path .prettierignore`. Node >= 22.13 (ESLint 10). |
-| M0-T2 | Worker e web in locale | todo | | |
+| M0-T1 | Scaffold del monorepo | done | c1c5270 | Prettier con `--ignore-path .prettierignore`. Node >= 22.13 (ESLint 10). |
+| M0-T2 | Worker e web in locale | done | | Dev con `@cloudflare/vite-plugin` (D-017). `check` include test:unit e test:int. |
 | M0-T3 | Migrazioni D1 | todo | | |
 | M0-T4 | Harness di test | todo | | |
 | M0-T5 | Fake dei servizi esterni | todo | | |

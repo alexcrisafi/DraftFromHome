@@ -10,14 +10,19 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "dev": "npm run dev -w @mtg-draft/web",
+    "build": "npm run build -w @mtg-draft/web",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
     "lint": "eslint . && prettier --check . --ignore-path .prettierignore",
-    "check": "npm run typecheck && npm run lint",
+    "check": "npm run typecheck && npm run lint && npm run test:unit && npm run test:int",
     "test:unit": "vitest run",
+    "test:int": "npm run test:int -w @mtg-draft/worker",
+    "test:e2e": "playwright test",
     "format": "prettier --write . --ignore-path .prettierignore"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.0",
     "@types/node": "^24.19.2",
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.8",

@@ -1,2 +1,7 @@
-// Placeholder. The Hono app arrives in M0-T2.
-export const WORKER_NAME = "mtg-draft-worker";
+import { Hono } from "hono";
+
+const app = new Hono<{ Bindings: Env }>();
+
+app.get("/api/health", (c) => c.json({ ok: true }));
+
+export default { fetch: app.fetch } satisfies ExportedHandler<Env>;

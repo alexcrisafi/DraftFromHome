@@ -29,6 +29,7 @@ Decise da Claude il 7 novembre 2026, su delega di Alex. Da rivedere alla review 
 | D-014 | Drizzle ORM `0.45.x` e drizzle-kit `0.31.x`, le ultime stabili. La 1.0 è ancora release candidate. |
 | D-015 | Versioni di partenza (verificate su npm il 7 novembre 2026): wrangler 4.158, `@cloudflare/vitest-plugin` 1.6, vitest 5.1, hono 4.13, vite 8.3, `@vitejs/plugin-react` 6.2, react 19.3, `@playwright/test` 1.65, fast-check 4.10, zod 4.6. Node ≥ 22. |
 | D-016 | Correzioni al piano dalla review iniziale: harness di test in M0-T2, `npm run check` che cresce per task, fake locali di CubeCobra e Scryfall (M0-T5-AC6), logout (M2-T1-AC7), revoca degli inviti (M2-T3-AC6), test unico «404 ai non membri» (M4-T2-AC7), tempo d'attesa sempre visibile (M4-T3-AC3), soglia di prestazione tollerante (M3-T3-AC7). |
+| D-017 | Dev locale con `@cloudflare/vite-plugin`: un solo `vite dev` avvia Worker e web sulla stessa origine. Static Assets con fallback SPA e `run_worker_first: ["/api/*", "/auth/*"]`. `compatibility_date` = `2026-11-01`, la data massima del workerd incluso nei plugin; si aggiorna con i plugin. AC3 di M0-T2 si verifica solo in e2e, perché `exports` dei test di integrazione non serve gli asset. |
 
 ## Assunzioni in attesa di conferma
 

@@ -12,7 +12,7 @@ The main session is the orchestrator. It does not write production code or accep
 - With an argument: use that task id (or the two ids, for parallel work).
 - Without an argument: the first task in `docs/progress.md` in `todo` whose dependencies («Dipende da» in `docs/03-piano-milestone.md`) are all `done`.
 - Two ids: allowed only if the plan marks them «Parallelo con» each other and both have their dependencies `done`. Otherwise run them one after the other and say why.
-- Check the working tree is clean (`git status`). If not, stop and report.
+- Check the working tree is clean (`git status`), except for the previous task's hash in `docs/progress.md`. If not, stop and report.
 - Set the task to `doing` in `docs/progress.md`.
 
 ## 1. Plan — `task-planner`
@@ -56,7 +56,7 @@ When `npm run check` is green, design review is PASS, and UI review is PASS (if 
 1. Set the task to `done` in `docs/progress.md`. Add a short note if useful.
 2. Run `npm run ac:coverage` (when it exists) to confirm the `done` state is covered.
 3. One local commit for the task: `git add -A` then `git commit -m "M1-T3: <task title>"` with the attribution lines required by the session. Never push.
-4. Write the short commit hash in the «Commit» column of `docs/progress.md` and amend the same commit (`git commit --amend --no-edit`).
+4. Write the short commit hash in the «Commit» column of `docs/progress.md`. Do not amend: amending changes the hash. Leave this one-line change uncommitted; it goes into the next task's commit (this is the only change allowed in the tree at step 0).
 5. Tell Alex in Italian, in 3–5 short lines: task closed, what changed, assumptions used, next task.
 
 If the task was the last of its milestone, run `/milestone-review` instead of starting the next task.
