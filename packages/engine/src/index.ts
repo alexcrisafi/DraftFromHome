@@ -23,3 +23,5 @@ export { applyPick } from "./pick";
 export type { PickOutcome, PickRequest } from "./pick";
 export { infoBar, pool, tableView } from "./views";
 export type { Direction, InfoBar, SeatView, TableView } from "./views";
+export { notifications } from "./notifications";
+export type { DraftEvent } from "./notifications";
