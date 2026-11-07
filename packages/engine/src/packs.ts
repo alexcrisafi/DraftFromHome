@@ -1,4 +1,4 @@
-import { validateConfig, type DraftConfig } from "./config";
+import { cubeShortfall, validateConfig, type DraftConfig } from "./config";
 import { err, ok, type EngineResult } from "./errors";
 import { createRng, shuffle } from "./random";
 
@@ -51,16 +51,12 @@ export function buildPacks(
     return err({ code: "INVALID_INPUT", field: "cardIdxs" });
   }
 
-  const { players, packsPerPlayer, packSize } = config;
-  const required = players * packsPerPlayer * packSize;
-  if (cardIdxs.length < required) {
-    return err({
-      code: "CUBE_TOO_SMALL",
-      required,
-      available: cardIdxs.length,
-      missing: required - cardIdxs.length,
-    });
+  const shortfall = cubeShortfall(config, cardIdxs.length);
+  if (shortfall.missing > 0) {
+    return err({ code: "CUBE_TOO_SMALL", ...shortfall });
   }
+
+  const { players, packsPerPlayer, packSize } = config;
 
   const sorted = [...cardIdxs].sort((a, b) => a - b);
   const shuffled = shuffle(sorted, createRng(seed, PACKS_STREAM));

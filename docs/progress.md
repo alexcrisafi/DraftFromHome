@@ -21,11 +21,11 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M1-T8 | Test di proprietà | done | fc04a55 | 500 draft casuali in ~5 s. |
 | M2-T1 | Sessioni e login con Discord | done | 12cc28b | Segreti tipizzati in env.d.ts (D-031). 1 ciclo correttivo. |
 | M2-T2 | Profilo e fuso orario | done | 41a8af9 | Nome del fuso salvato in forma canonica. |
-| M2-T3 | Gruppi, membri e inviti | done | | Token d hash, 404 uniforme (D-035). Log con il pattern della rotta. |
-| M2-T4 | Collegamento del canale | todo | | |
-| M2-T5 | Schermate di login e gruppo | todo | | |
+| M2-T3 | Gruppi, membri e inviti | done | d1f79da | Token salvato come hash, 404 uniforme (D-035). Log con il pattern della rotta. |
+| M2-T4 | Collegamento del canale | todo | | Rimandato dopo M4 (priorità: prototipo giocabile). |
+| M2-T5 | Schermate di login e gruppo | doing | | |
 | M3-T1 | Parser di cubeJSON | done | 0cb6eef | Fixture aggiornata con le forme del cubo vero (D-026, D-032). |
-| M3-T2 | Creazione e configurazione del draft | todo | | |
+| M3-T2 | Creazione e configurazione del draft | done | | Default A-019 provvisori; lobby solo con cubo sufficiente (D-036). |
 | M3-T3 | Import nel Worker | todo | | |
 | M3-T4 | Schermata di setup | todo | | |
 | M4-T1 | Lobby e avvio | todo | | |

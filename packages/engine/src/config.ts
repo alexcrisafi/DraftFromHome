@@ -40,3 +40,27 @@ export function validateConfig(config: DraftConfig): EngineResult<DraftConfig> {
   }
   return ok(config);
 }
+
+/** How many cards a configuration needs and how many are missing. */
+export interface CubeShortfall {
+  readonly required: number;
+  readonly available: number;
+  /** required - available, never below 0. */
+  readonly missing: number;
+}
+
+/**
+ * Compares the cards a configuration needs (players x packsPerPlayer x
+ * packSize) with the cards available (found cards only, D-024, D-036).
+ */
+export function cubeShortfall(
+  config: DraftConfig,
+  availableCards: number,
+): CubeShortfall {
+  const required = config.players * config.packsPerPlayer * config.packSize;
+  return {
+    required,
+    available: availableCards,
+    missing: Math.max(0, required - availableCards),
+  };
+}

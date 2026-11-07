@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { INVITE_LIFETIME_MS } from "../config";
 import { groupInvites, groupMembers, groups, users } from "../db/schema";
 import { hashToken, randomToken } from "../auth/tokens";
+import { listGroupDrafts, type DraftSummary } from "../drafts/store";
 
 export type Group = typeof groups.$inferSelect;
 
@@ -22,8 +23,8 @@ export type GroupView = {
   ownerUserId: string;
   members: MemberView[];
   channel: { linked: boolean; status: "ok" | "invalid" | null };
-  // Drafts of the group: filled by M3-T2.
-  drafts: unknown[];
+  // Every draft of the group, newest first (D-036).
+  drafts: DraftSummary[];
 };
 
 // Creates the group with its owner as the first member.
@@ -95,7 +96,7 @@ export async function groupView(
     ownerUserId: group.ownerUserId,
     members,
     channel: { linked, status: linked ? group.webhookStatus : null },
-    drafts: [],
+    drafts: await listGroupDrafts(db, group.id),
   };
 }
 
