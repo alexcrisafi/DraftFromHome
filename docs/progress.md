@@ -18,10 +18,10 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M1-T5 | Validazione del pick | done | 20d8853 | Rigioca il log; STALE prima di NO_PACK (D-033). |
 | M1-T6 | Viste derivate | done | 20d8853 | Viste pure; A-017 provvisoria. |
 | M1-T7 | Eventi da notificare | done | 3b52752 | Nuovo round senza «tocca a te» separati (D-034). |
-| M1-T8 | Test di proprietà | done | | 500 draft casuali in ~5 s. |
+| M1-T8 | Test di proprietà | done | fc04a55 | 500 draft casuali in ~5 s. |
 | M2-T1 | Sessioni e login con Discord | done | 12cc28b | Segreti tipizzati in env.d.ts (D-031). 1 ciclo correttivo. |
-| M2-T2 | Profilo e fuso orario | todo | | |
-| M2-T3 | Gruppi, membri e inviti | todo | | |
+| M2-T2 | Profilo e fuso orario | done | | Nome del fuso salvato in forma canonica. |
+| M2-T3 | Gruppi, membri e inviti | doing | | |
 | M2-T4 | Collegamento del canale | todo | | |
 | M2-T5 | Schermate di login e gruppo | todo | | |
 | M3-T1 | Parser di cubeJSON | done | 0cb6eef | Fixture aggiornata con le forme del cubo vero (D-026, D-032). |

@@ -2,7 +2,7 @@
 // the calls to external services (D-031).
 import { cubeCobraFake, discordFake } from "@mtg-draft/fakes";
 import { Hono } from "hono";
-import { getMe } from "./api/me";
+import { getMe, putMe } from "./api/me";
 import { devLogin } from "./auth/dev-login";
 import { discordLoginRoutes } from "./auth/discord-login";
 import { logout } from "./auth/logout";
@@ -32,6 +32,7 @@ export function createApp(deps: AppDeps = {}) {
   const api = new Hono<UserEnv>();
   api.use(requireUser);
   api.get("/me", getMe);
+  api.put("/me", putMe);
   app.route("/api", api);
 
   // Fakes for the browser (D-020): only with ENV=local and EXTERNALS=fake.
