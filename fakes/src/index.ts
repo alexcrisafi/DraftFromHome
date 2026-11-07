@@ -1,6 +1,8 @@
 // Fakes of the external services (D-020). Hono apps that use only Web APIs,
 // so they run in the Worker (in process) and in Node (tests, local servers).
+import { cubeCobraFake } from "./cubecobra.ts";
 import { discordFake } from "./discord.ts";
+import { scryfallFake } from "./scryfall.ts";
 
 export {
   DISCORD_ISSUER,
@@ -9,6 +11,23 @@ export {
   discordFake,
   type StoredWebhookMessage,
 } from "./discord.ts";
+export { cubeCobraFake } from "./cubecobra.ts";
+export { MAX_COLLECTION_IDENTIFIERS, scryfallFake } from "./scryfall.ts";
+export {
+  CUSTOM_IMAGE_SCRYFALL_ID,
+  DFC_SCRYFALL_ID,
+  DUPLICATE_SCRYFALL_ID,
+  FIXTURE_CUBE_ID,
+  FIXTURE_CUBE_SHORT_ID,
+  NOT_FOUND_SCRYFALL_ID,
+  PRIVATE_CUBE_ID,
+} from "./fixtures/cards.ts";
+export { buildCubeJson, type CubeJson } from "./fixtures/cubecobra.ts";
+export {
+  collectionResponse,
+  scryfallCardById,
+  type ScryfallCard,
+} from "./fixtures/scryfall.ts";
 export {
   DEFAULT_FAKE_USER,
   fakeDiscordProfile,
@@ -17,10 +36,12 @@ export {
 
 type FakeApp = { fetch: (request: Request) => Response | Promise<Response> };
 
-// Real hostname -> fake. M0-T5b adds api.scryfall.com and cubecobra.com.
+// Real hostname -> fake.
 const FAKES_BY_HOST: ReadonlyMap<string, FakeApp> = new Map([
   ["discord.com", discordFake],
   ["discordapp.com", discordFake],
+  ["api.scryfall.com", scryfallFake],
+  ["cubecobra.com", cubeCobraFake],
 ]);
 
 export class UnknownFakeHostError extends Error {

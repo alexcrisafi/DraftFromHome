@@ -5,6 +5,10 @@
 # local: enables /auth/dev-login (M0-T5). Deployed Worker: production.
 ENV=local
 # fake: external services answered by the fakes (M0-T5). real: the network.
+# The web reads EXTERNALS only from the shell (apps/web/vite.config.ts); the
+# Worker also honours this file, which overrides the shell. To use the real
+# services, run `EXTERNALS=real npm run dev` and either set EXTERNALS=real
+# here too or leave EXTERNALS out of this file.
 EXTERNALS=fake
 # Discord app OAuth2 credentials (M2-T1, M2-T4).
 DISCORD_CLIENT_ID=fake-client-id

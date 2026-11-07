@@ -14,8 +14,18 @@ export default defineConfig(({ command, isPreview }) => {
     ENV: "local",
     EXTERNALS: process.env.EXTERNALS ?? "fake",
   };
+  // The browser calls CubeCobra directly; with fakes, the Worker serves the
+  // CubeCobra fake on the same origin (D-016, D-020).
+  const useFakes = isDev && devVars.EXTERNALS === "fake";
+  const cubeCobraBaseUrl = useFakes
+    ? "/__fakes/cubecobra"
+    : "https://cubecobra.com";
 
   return {
+    define: {
+      "import.meta.env.VITE_CUBECOBRA_BASE_URL":
+        JSON.stringify(cubeCobraBaseUrl),
+    },
     plugins: [
       react(),
       cloudflare({

@@ -1,4 +1,4 @@
-import { discordFake } from "@mtg-draft/fakes";
+import { cubeCobraFake, discordFake } from "@mtg-draft/fakes";
 import { Hono } from "hono";
 import { devLogin } from "./auth/dev-login";
 import { readRuntimeConfig } from "./config";
@@ -17,5 +17,6 @@ app.use("/__fakes/*", async (c, next) => {
   await next();
 });
 app.route("/__fakes/discord", discordFake);
+app.route("/__fakes/cubecobra", cubeCobraFake);
 
 export default { fetch: app.fetch } satisfies ExportedHandler<Env>;

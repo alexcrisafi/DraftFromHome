@@ -8,7 +8,7 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M0-T2 | Worker e web in locale | done | 6242011 | Dev con `@cloudflare/vite-plugin` (D-017). `check` include test:unit e test:int. |
 | M0-T3 | Migrazioni D1 | done | a4ea155 | SQL a mano + schema Drizzle allineato da test (D-018). |
 | M0-T4 | Harness di test | done | d65f363 | Guard su fetch + outboundService (D-019). 1 ciclo correttivo: URL `.invalid` nel test del secondo livello. |
-| M0-T5 | Fake dei servizi esterni | doing | | Diviso in M0-T5a (AC1, AC4, AC5) e M0-T5b (AC2, AC3, AC6), D-020. M0-T5a fatto, 1 ciclo correttivo. |
+| M0-T5 | Fake dei servizi esterni | done | | Diviso in M0-T5a (bef9f3b) e M0-T5b, D-020 e D-021. Un ciclo correttivo per parte. |
 | M0-T6 | Prove tecniche | todo | | |
 | M0-T7 | Copertura dei criteri di accettazione | todo | | |
 | M1-T1 | Generatore pseudo-casuale e mescolamento | todo | | |
