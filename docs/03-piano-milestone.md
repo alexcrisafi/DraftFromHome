@@ -5,7 +5,7 @@ Questo piano divide la v1 in task piccoli e testabili. Ogni task cita le sezioni
 ## Regole del piano
 
 - Un task è piccolo: in genere meno di 300 righe di codice cambiate, test e fixture esclusi.
-- Ogni AC ha un id, per esempio `M1-T3-AC2`. Il nome del test che lo verifica contiene l'id: `it('M1-T3-AC2: n = 2 e 15 carte danno 7 gruppi da 2 e uno da 1', …)`.
+- Ogni AC ha un id, per esempio `M1-T3-AC2`. Il nome del test che lo verifica contiene l'id: `it('M1-T3-AC3: n = 2 e 14 carte danno 7 gruppi da 2', …)`.
 - Un AC marcato `(manuale)` non ha un test automatico. Alex lo verifica a mano.
 - «Design» indica le sezioni di `02-design-tecnico-v1.md` (o di `01-requisiti-v1.md`) da rispettare.
 - «Parallelo con» indica i task che possono girare insieme, in worktree separati.
@@ -148,7 +148,7 @@ Design: Motore del draft > Avvio. Dipende da: T1.
 Design: Motore del draft > Passi di un pacchetto. Dipende da: M0. Parallelo con: T1, T2.
 
 - M1-T3-AC1: n = 1 e 15 carte danno 15 gruppi da 1.
-- M1-T3-AC2: n = 2 e 15 carte danno 7 gruppi da 2 e un gruppo da 1.
+- M1-T3-AC2: n = 2 e 15 carte danno l'errore `PACK_SIZE_NOT_MULTIPLE`: le carte per pacchetto devono essere un multiplo esatto di n (D-023).
 - M1-T3-AC3: n = 2 e 14 carte danno 7 gruppi da 2.
 - M1-T3-AC4: n = 3 e 15 carte danno 5 gruppi da 3.
 
@@ -170,7 +170,7 @@ Design: Motore del draft > Pick: procedura del server. Dipende da: T4.
 - M1-T5-AC1: un pick valido dà il nuovo stato e le righe da scrivere, con `seat_pick_no`, `slot`, `round`, `pack_origin_seat`, `pick_no` e `card_idx`.
 - M1-T5-AC2: una sedia senza pacchetto in testa dà l'errore `NO_PACK`.
 - M1-T5-AC3: una carta che non è nel pacchetto in testa dà l'errore `CARD_NOT_IN_PACK`.
-- M1-T5-AC4: un numero di carte diverso da `min(picks_per_pass, carte rimaste)` dà l'errore `WRONG_PICK_COUNT`.
+- M1-T5-AC4: un numero di carte diverso da `picks_per_pass` dà l'errore `WRONG_PICK_COUNT` (D-023).
 - M1-T5-AC5: un `seat_pick_no` diverso da quello atteso dà l'errore `STALE_PICK`.
 - M1-T5-AC6: un pick su un draft in `done` dà l'errore `DRAFT_DONE`.
 
@@ -197,7 +197,7 @@ Design: Integrazione Discord > Messaggi nel canale; Motore del draft > Pick. Dip
 
 Design: Motore del draft > Test del motore. Dipende da: T5, T7.
 
-- M1-T8-AC1: 500 draft casuali (2–8 giocatori, 1–4 pacchetti, 5–15 carte, pick da 1 a 3) giocati fino alla fine con pick validi casuali: ogni carta dei pacchetti è presa una sola volta.
+- M1-T8-AC1: 500 draft casuali (2–8 giocatori, 1–4 pacchetti, pick da 1 a 3, 5–15 carte multiple esatte del pick) giocati fino alla fine con pick validi casuali: ogni carta dei pacchetti è presa una sola volta.
 - M1-T8-AC2: alla fine, ogni giocatore ha `packs_per_player × pack_size` carte.
 - M1-T8-AC3: rigiocare i pick salvati dà uno stato finale identico.
 
@@ -277,7 +277,7 @@ Design: Import del cubo > CubeCobra. Dipende da: M0. Parallelo con: M1, M2. Test
 Design: Requisiti > Configurazione del draft; API dell'app. Dipende da: M2-T3. Parallelo con: T1.
 
 - M3-T2-AC1: `POST /api/groups/:id/drafts` crea un draft in `setup`. Chi lo crea è l'admin.
-- M3-T2-AC2: `PATCH /api/drafts/:id` accetta i valori nei limiti di `decisions.md` (A-009). Altri valori rispondono 400.
+- M3-T2-AC2: `PATCH /api/drafts/:id` accetta i valori nei limiti di `decisions.md` (A-009), con `pack_size` multiplo esatto di `picks_per_pass` (D-023). Altri valori rispondono 400.
 - M3-T2-AC3: la risposta dice se il cubo basta e, se non basta, quante carte mancano.
 - M3-T2-AC4: un `PATCH` dopo l'avvio risponde 409.
 - M3-T2-AC5: l'admin apre la lobby (`setup` → `lobby`) solo con il cubo importato e la configurazione valida.
@@ -303,6 +303,7 @@ Design: Import del cubo; Requisiti > Configurazione del draft. Dipende da: T1–
 - M3-T4-AC3: le carte non trovate sono elencate.
 - M3-T4-AC4: il pulsante «Sincronizza» ripete l'import. Dopo l'avvio non c'è più.
 - M3-T4-AC5: l'errore «carte insufficienti» mostra quante carte mancano.
+- M3-T4-AC6: la configurazione si sceglie in quest'ordine: numero di giocatori, formato (pick 1, 2 o 3), carte per pacchetto. Per le carte per pacchetto si possono scegliere solo multipli esatti del formato (D-023).
 
 ---
 
@@ -347,7 +348,7 @@ Design: Requisiti > Schermata del pick; Import del cubo > Immagini. Dipende da: 
 
 - M4-T4-AC1: le carte si scorrono una alla volta, a tutto schermo, con swipe e con frecce.
 - M4-T4-AC2: un pulsante passa alla vista d'insieme del pacchetto e torna indietro.
-- M4-T4-AC3: con pick 2 si selezionano 2 carte (o quelle rimaste) prima di confermare. Il pulsante di conferma è disattivato con un numero sbagliato.
+- M4-T4-AC3: con pick 2 si selezionano esattamente 2 carte prima di confermare. Il pulsante di conferma è disattivato con un numero sbagliato.
 - M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo o lo stato «in attesa».
 - M4-T4-AC5: una risposta 409 ricarica il pacchetto senza mostrare errori all'utente.
 - M4-T4-AC6: le immagini vengono da `cards.scryfall.io` o da `imgUrl`, senza tagli né sovrapposizioni.
@@ -357,8 +358,8 @@ Design: Requisiti > Schermata del pick; Import del cubo > Immagini. Dipende da: 
 Design: tutto il flusso del draft. Dipende da: T3, T4. Test: e2e.
 
 - M4-T5-AC1: 3 utenti (dev-login) completano un draft con pick 1 e 2 pacchetti da 5 carte.
-- M4-T5-AC2: 3 utenti completano un draft con pick 2 e 2 pacchetti da 5 carte. L'ultimo pick di ogni pacchetto è da 1 carta.
-- M4-T5-AC3: alla fine lo stato è `done` e ogni giocatore ha 10 carte.
+- M4-T5-AC2: 3 utenti completano un draft con pick 2 e 2 pacchetti da 6 carte. Ogni pick è da 2 carte.
+- M4-T5-AC3: alla fine lo stato è `done` e ogni giocatore ha `packs_per_player × pack_size` carte (10 con pick 1, 12 con pick 2).
 
 ---
 

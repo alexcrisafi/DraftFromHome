@@ -84,7 +84,7 @@ Il server non salva i pacchetti. Il motore li ricalcola: mescola gli indici di `
 
 ### Passi di un pacchetto
 
-Con `picks_per_pass = n`, i passi sono n volte `pick` e poi `pass`, ripetuti finché il pacchetto è vuoto. L'ultimo gruppo prende le carte rimaste. Esempio: n = 2 e 15 carte danno 7 gruppi da 2 carte e un ultimo pick da 1.
+Con `picks_per_pass = n`, i passi sono n volte `pick` e poi `pass`, ripetuti finché il pacchetto è vuoto. `pack_size` è sempre un multiplo esatto di n, quindi ogni pick prende esattamente n carte. Esempio: n = 2 e 14 carte danno 7 gruppi da 2 (D-023).
 
 ### Round e barriera
 

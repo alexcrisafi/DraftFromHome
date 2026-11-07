@@ -21,7 +21,7 @@ Decise con Alex il 7 novembre 2026.
 | D-011 | Login e notifiche solo con Discord. Nessun timer sulla scelta. Nessuna gestione degli abbandoni nella v1. |
 | D-012 | Il codice si scrive in Claude Code con un harness a più agenti, un task piccolo alla volta. |
 
-Decise da Claude il 7 novembre 2026, su delega di Alex. Da rivedere alla review di M0.
+Decise da Claude il 7 novembre 2026. Approvate per delega alla review di M0: le scelte tecniche, le lingue e le versioni le decide Claude; Alex decide le scelte di prodotto.
 
 | Id | Decisione |
 | --- | --- |
@@ -35,6 +35,10 @@ Decise da Claude il 7 novembre 2026, su delega di Alex. Da rivedere alla review 
 | D-020 | Fake dei servizi esterni (M0-T5). Workspace `fakes/` con app Hono che usano solo Web API. Il codice del Worker chiama gli URL reali con `createExternalFetch(env)`: con `ENV=local` e `EXTERNALS=fake` la richiesta va al fake nello stesso processo, senza rete. Le rotte che servono al browser stanno sotto `/__fakes/*` e rispondono 404 fuori da quel caso. In `wrangler.jsonc` i default sono `ENV=production`, `EXTERNALS=real`; `npm run dev` e i test mettono `local` e `fake`, quindi `.dev.vars` è facoltativo. I messaggi del webhook finto stanno in memoria. Fixture generate da codice deterministico, nomi di carte inventati. `/auth/dev-login` crea utente e sessione: M2-T1 riusa `upsertUser`, `createSession` e `hashSessionToken`. Il cookie contiene un token casuale; `sessions.id` è lo SHA-256 del token, così chi legge il database non può usare le sessioni. Il fake non controlla le credenziali del client: M2-T1 deve testare che la richiesta del token le mandi. Rimandati a M5: rifiuto di `allowed_mentions` con `parse` e `users` insieme, e il 404 «Unknown Webhook». Nomi delle variabili: `WEBHOOK_ENCRYPTION_KEY`, `APP_BASE_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`. Il task è diviso in M0-T5a (AC1, AC4, AC5) e M0-T5b (AC2, AC3, AC6). |
 | D-021 | Immagini nei test di interfaccia (da M3-T4 e M4-T4). Le immagini delle carte vengono da `cards.scryfall.io` e da `imgUrl`, host che non hanno un fake. Gli e2e e la ui-review devono rispondere a quegli host con un'immagine locale (`page.route` condiviso), così nessuna richiesta esce da localhost. Nella fixture `imgUrl` usa un host `.invalid`. Da verificare in M0-T6-AC3 sul `cubeJSON` vero: `parsed_cost` delle carte senza costo (`[]` o `[""]`), costi ibridi, X e phyrexiani, layout `modal_dfc`, `split` e `adventure`, `details` facoltativo, override del proprietario del cubo (`colors`, `cmc`, `type_line`). |
 | D-022 | `ac:coverage` (M0-T7) legge i titoli di `it`, `test` e `describe` con l'albero sintattico di TypeScript, in `scripts/`, `packages/`, `apps/` e `fakes/`. Limite accettato: conta anche un `describe` vuoto, `.skip` e `.todo`. La review di design controlla che ogni AC abbia un test vero. Node `>= 22.18`, per eseguire `.ts` senza flag. |
+
+| Id | Decisione di prodotto (Alex) |
+| --- | --- |
+| D-023 | Deciso da Alex il 7 novembre 2026. La configurazione si sceglie in quest'ordine: numero di giocatori, formato (pick 1, 2 o 3), carte per pacchetto. Le carte per pacchetto sono un multiplo esatto del formato, senza resto: ogni pick prende sempre lo stesso numero di carte. Cambiano il design («Passi di un pacchetto») e gli AC M1-T3-AC2, M1-T5-AC4, M1-T8-AC1, M3-T2-AC2, M4-T4-AC3, M4-T5-AC2, M4-T5-AC3; nuovo M3-T4-AC6. Il requisito online va aggiornato da Alex. |
 
 ## Assunzioni in attesa di conferma
 
@@ -50,12 +54,12 @@ Domande aperte per Alex. Fino alla risposta, gli agenti implementano l'assunzion
 | A-006 | Formato dell'export in testo. | Una riga per carta: `1 Nome carta`. | M6-T1 |
 | A-007 | Nome dell'app. | Provvisorio: `mtg-draft`. | M0 |
 | A-008 | Primo draft vero con gli amici. | Dopo la milestone M6. | Piano |
-| A-009 | Limiti della configurazione. | `players` 2–8, `packs_per_player` 1–5, `pack_size` 5–20, `picks_per_pass` 1–3 e mai più di `pack_size`. | M3-T2 |
+| A-009 | Limiti della configurazione. | `players` 2–8, `packs_per_player` 1–5, `pack_size` 5–20, `picks_per_pass` 1–3, `pack_size` multiplo esatto di `picks_per_pass` (D-023). | M3-T2 |
 | A-010 | Come si apre la lobby. | `PATCH /api/drafts/:id` con `status: "lobby"`. È un dettaglio che il design non specifica. | M3-T2 |
-| A-011 | Con pick 2, «pick 5 di 15» conta le carte o le scelte? | Le scelte. Con 15 carte e pick 2 il totale è 8 (7 da 2 e 1 da 1). La barra mostra «pick 3 di 8». | M1-T6, M4-T3 |
+| A-011 | Con pick 2, la barra conta le carte o le scelte? | **Deciso da Alex il 7/11/2026:** le scelte. Con D-023 ogni scelta prende esattamente n carte: 14 carte e pick 2 danno «pick 3 di 7». | M1-T6, M4-T3 |
 | A-012 | Tempo d'attesa sulle sedie: sempre visibile o solo toccando? | Sempre visibile sotto ogni sedia, come nei requisiti. Toccando la sedia si vede il dettaglio. | M4-T3 |
 | A-013 | Import del cubo: valori della carta o modifiche del proprietario del cubo? CubeCobra permette di cambiare `colors`, `cmc`, `type_line`, `rarity` e il nome di una carta. | I valori di `details`, come dice il design. Le modifiche del proprietario si ignorano. Da rivedere dopo la prova M0-T6-AC3. | M3-T1 |
-| A-014 | Approvi le decisioni D-013…D-022, le deviazioni DEV-001…DEV-003 e le assunzioni A-011…A-013 prese in M0? | Sì. Si correggono prima di M1 quelle che Alex vuole cambiare. | M0 review |
+| A-014 | Approvi le assunzioni di prodotto A-011…A-013 prese in M0? Le scelte tecniche D-013…D-022 e DEV-001…DEV-003 sono approvate per delega. | Sì. | M0 review |
 | A-015 | Le prove manuali M0-T6-AC2 e AC3 le fa Alex? Posso leggere io il JSON pubblico del suo cubo? | Alex fa AC2 con un suo server Discord di prova. Per AC3 Claude legge il cubo con una sola richiesta in sola lettura, se Alex manda il link. | M2-T4, M3-T1 |
 | A-016 | Ordine dopo M0. | M1 da sola, poi M2 e M3-T1 in parallelo. | Piano |
 
@@ -65,6 +69,6 @@ Ogni deviazione si scrive qui prima di implementarla. Alex la approva alla revie
 
 | Id | Data | Task | Cosa cambia | Perché | Approvata |
 | --- | --- | --- | --- | --- | --- |
-| DEV-001 | 2026-11-07 | M0-T3, M5-T4 | Nuovo campo `groups.webhook_status`: `ok` o `invalid`. | Il design chiede di segnare il gruppo quando il webhook risponde 404, ma il modello dati non ha un campo. | Delegata da Alex il 7 novembre 2026. Da confermare alla review di M0. |
-| DEV-002 | 2026-11-07 | M0-T3, M2-T3 | Nuovo campo `group_invites.revoked_at` e endpoint `DELETE /api/groups/:id/invites/:token`. | Il design dice che un invito si può revocare, ma non ha né campo né endpoint. | Delegata da Alex il 7 novembre 2026. Da confermare alla review di M0. |
-| DEV-003 | 2026-11-07 | M2-T4 | Endpoint `PUT /api/groups/:id/webhook` (piano B, URL incollato) aggiunto alla tabella delle API. | Il piano lo usa in M2-T4-AC4, il design lo cita solo nel testo. | Delegata da Alex il 7 novembre 2026. Da confermare alla review di M0. |
+| DEV-001 | 2026-11-07 | M0-T3, M5-T4 | Nuovo campo `groups.webhook_status`: `ok` o `invalid`. | Il design chiede di segnare il gruppo quando il webhook risponde 404, ma il modello dati non ha un campo. | Approvata per delega (scelta tecnica) alla review di M0. |
+| DEV-002 | 2026-11-07 | M0-T3, M2-T3 | Nuovo campo `group_invites.revoked_at` e endpoint `DELETE /api/groups/:id/invites/:token`. | Il design dice che un invito si può revocare, ma non ha né campo né endpoint. | Approvata per delega (scelta tecnica) alla review di M0. |
+| DEV-003 | 2026-11-07 | M2-T4 | Endpoint `PUT /api/groups/:id/webhook` (piano B, URL incollato) aggiunto alla tabella delle API. | Il piano lo usa in M2-T4-AC4, il design lo cita solo nel testo. | Approvata per delega (scelta tecnica) alla review di M0. |
