@@ -359,7 +359,7 @@ Se l'admin gioca e il draft non è in `done`, `/pools` risponde `403`.
 - Sessione: cookie `HttpOnly`, `Secure`, `SameSite=Lax`, con scadenza.
 - OAuth: controllare `state` contro il CSRF e controllare `iss`.
 - Segreti: salvare il client secret di Discord e la chiave di cifratura nei secret del Worker, mai nel codice o nel repository.
-- Link d'invito: token casuale lungo, con scadenza. L'admin può revocarlo.
+- Link d'invito: token casuale lungo, con scadenza. Il proprietario del gruppo o chi ha creato l'invito può revocarlo (DEV-002).
 - Input: validare ogni corpo di richiesta. Un pick con carte non presenti nel pacchetto riceve `400`.
 - Testo nei messaggi Discord: usare sempre `allowed_mentions` con la lista esplicita degli utenti.
 
