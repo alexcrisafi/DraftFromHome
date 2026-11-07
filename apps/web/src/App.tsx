@@ -1,64 +1,76 @@
-import { useEffect, useState } from "react";
-
-type HealthStatus = "loading" | "ok" | "error";
-
-const STATUS_TEXT: Record<HealthStatus, string> = {
-  loading: "Controllo dello stato…",
-  ok: "Stato API: ok",
-  error: "Stato API: non raggiungibile",
-};
-
-const STATUS_COLOR: Record<HealthStatus, string> = {
-  loading: "#555",
-  ok: "#1b7f3b",
-  error: "#b00020",
-};
-
-async function fetchHealth(signal: AbortSignal): Promise<HealthStatus> {
-  const res = await fetch("/api/health", { signal });
-  if (!res.ok) {
-    return "error";
-  }
-  const body: unknown = await res.json();
-  const isOk =
-    typeof body === "object" &&
-    body !== null &&
-    "ok" in body &&
-    body.ok === true;
-  return isOk ? "ok" : "error";
-}
+// Routes of the web app (D-038). The API status stays in the footer of every
+// page (M0-T2).
+import { Route, Switch } from "wouter";
+import type { User } from "./api";
+import { Header } from "./components/Header";
+import { HealthStatus } from "./components/HealthStatus";
+import { GroupPage } from "./pages/GroupPage";
+import { HomePage } from "./pages/HomePage";
+import { InvitePage } from "./pages/InvitePage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { SessionProvider, useSession } from "./session";
 
 export function App() {
-  const [status, setStatus] = useState<HealthStatus>("loading");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchHealth(controller.signal).then(setStatus, () => {
-      if (!controller.signal.aborted) {
-        setStatus("error");
-      }
-    });
-    return () => controller.abort();
-  }, []);
-
   return (
-    <main
-      style={{
-        fontFamily: "system-ui, sans-serif",
-        maxWidth: 480,
-        margin: "0 auto",
-        padding: "48px 16px",
-        textAlign: "center",
-      }}
-    >
-      <h1 style={{ fontSize: 28, margin: "0 0 16px" }}>MTG Draft</h1>
-      <p
-        data-testid="api-health"
-        data-status={status}
-        style={{ fontSize: 18, margin: 0, color: STATUS_COLOR[status] }}
-      >
-        {STATUS_TEXT[status]}
-      </p>
-    </main>
+    <SessionProvider>
+      <div className="app">
+        <Content />
+        <HealthStatus />
+      </div>
+    </SessionProvider>
+  );
+}
+
+function Content() {
+  const { session } = useSession();
+
+  if (session.status === "loading") {
+    return (
+      <main className="main">
+        <p className="muted">Caricamento…</p>
+      </main>
+    );
+  }
+  if (session.status === "error") {
+    return (
+      <main className="main">
+        <h1>MTG Draft</h1>
+        <p role="alert" className="error">
+          Non riesco a contattare il server. Ricarica la pagina tra poco.
+        </p>
+      </main>
+    );
+  }
+  const user = session.status === "user" ? session.user : null;
+  return (
+    <>
+      {user !== null && <Header user={user} />}
+      <main className="main">
+        <Routes user={user} />
+      </main>
+    </>
+  );
+}
+
+function Routes({ user }: { user: User | null }) {
+  return (
+    <Switch>
+      <Route path="/">
+        <HomePage user={user} />
+      </Route>
+      <Route path="/g/:id">
+        {(params) => (
+          <GroupPage key={params.id} groupId={params.id} user={user} />
+        )}
+      </Route>
+      <Route path="/invite/:token">
+        {(params) => (
+          <InvitePage key={params.token} token={params.token} user={user} />
+        )}
+      </Route>
+      <Route>
+        <NotFoundPage />
+      </Route>
+    </Switch>
   );
 }

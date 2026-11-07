@@ -1,6 +1,24 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+
+// Local D1 state, shared with `npm run db:reset` (apps/worker/package.json).
+// Default: apps/worker/.wrangler/state. D1_PERSIST_DIR, relative to
+// apps/worker like in db:reset, selects another one: the e2e tests use their
+// own (D-038).
+const DEFAULT_PERSIST_PATH = "../worker/.wrangler/state";
+const WORKER_DIR = new URL("../worker/", import.meta.url);
+
+function d1PersistPath(): string {
+  const dir = process.env.D1_PERSIST_DIR;
+  if (!dir) {
+    return DEFAULT_PERSIST_PATH;
+  }
+  return fileURLToPath(
+    new URL(dir.endsWith("/") ? dir : `${dir}/`, WORKER_DIR),
+  );
+}
 
 export default defineConfig(({ command, isPreview }) => {
   // `npm run dev` only: local mode with fakes (D-020), so `.dev.vars` is
@@ -44,8 +62,7 @@ export default defineConfig(({ command, isPreview }) => {
         configPath: "../worker/wrangler.jsonc",
         remoteBindings: false,
         inspectorPort: false,
-        // Same local D1 state as `npm run db:reset` (apps/worker/.wrangler/state).
-        persistState: { path: "../worker/.wrangler/state" },
+        persistState: { path: d1PersistPath() },
         ...(isDev && {
           config: (worker) => ({ vars: { ...worker.vars, ...devVars } }),
         }),

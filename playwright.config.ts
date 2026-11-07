@@ -11,6 +11,10 @@ const phone = {
   hasTouch: true,
 };
 
+// Separate local D1 for the e2e tests, relative to apps/worker: `db:reset`
+// runs there and vite.config.ts resolves it there (D-038).
+const E2E_D1_PERSIST_DIR = ".wrangler/e2e-state";
+
 export default defineConfig({
   testDir: "apps/web/e2e",
   workers: 1,
@@ -30,10 +34,13 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "npm run dev",
+      // Fresh e2e database before the server starts. Never reuse a running
+      // `npm run dev`: it would use the development database (D-038).
+      command: "npm run db:reset && npm run dev",
+      env: { D1_PERSIST_DIR: E2E_D1_PERSIST_DIR },
       url: "http://localhost:5173/api/health",
       timeout: 120_000,
-      reuseExistingServer: !isCI,
+      reuseExistingServer: false,
     },
     {
       command: "npm run preview -w @mtg-draft/web",

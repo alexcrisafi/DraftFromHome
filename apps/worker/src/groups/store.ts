@@ -55,6 +55,27 @@ export async function createGroup(
   return group;
 }
 
+// What GET /api/groups returns for each group (DEV-006).
+export type GroupListItem = { id: string; name: string; ownerUserId: string };
+
+// The groups of which `userId` is a member, in the order they were joined,
+// then by group id.
+export async function listMemberGroups(
+  db: D1Database,
+  userId: string,
+): Promise<GroupListItem[]> {
+  return drizzle(db)
+    .select({
+      id: groups.id,
+      name: groups.name,
+      ownerUserId: groups.ownerUserId,
+    })
+    .from(groupMembers)
+    .innerJoin(groups, eq(groups.id, groupMembers.groupId))
+    .where(eq(groupMembers.userId, userId))
+    .orderBy(asc(groupMembers.joinedAt), asc(groups.id));
+}
+
 // The group when `userId` is one of its members; undefined when the group
 // does not exist or the user is not a member, so callers answer the same 404.
 export async function findMemberGroup(

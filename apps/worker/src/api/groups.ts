@@ -13,6 +13,7 @@ import {
   findMemberGroup,
   groupView,
   joinGroup,
+  listMemberGroups,
   revokeInvite,
 } from "../groups/store";
 import { parseJsonBody } from "./json-body";
@@ -27,6 +28,11 @@ const createGroupBody = z.object({
 
 function notFound(c: UserContext): Response {
   return c.json({ error: "not_found" }, 404);
+}
+
+// GET /groups: the caller's groups (DEV-006).
+async function getGroups(c: UserContext): Promise<Response> {
+  return c.json(await listMemberGroups(c.env.DB, c.var.user.id));
 }
 
 // POST /groups
@@ -118,6 +124,7 @@ async function postJoin(c: UserContext): Promise<Response> {
 // Routes under /api; the session check is done by the parent router.
 export function groupRoutes() {
   return new Hono<UserEnv>()
+    .get("/groups", getGroups)
     .post("/groups", postGroup)
     .get("/groups/:id", getGroup)
     .post("/groups/:id/invites", postInvite)

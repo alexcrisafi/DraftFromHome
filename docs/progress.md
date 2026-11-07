@@ -23,10 +23,10 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M2-T2 | Profilo e fuso orario | done | 41a8af9 | Nome del fuso salvato in forma canonica. |
 | M2-T3 | Gruppi, membri e inviti | done | d1f79da | Token salvato come hash, 404 uniforme (D-035). Log con il pattern della rotta. |
 | M2-T4 | Collegamento del canale | todo | | Rimandato dopo M4 (priorità: prototipo giocabile). |
-| M2-T5 | Schermate di login e gruppo | doing | | |
+| M2-T5 | Schermate di login e gruppo | done | | wouter, e2e con guardia di rete e DB separato (D-038). 1 ciclo correttivo UI. |
 | M3-T1 | Parser di cubeJSON | done | 0cb6eef | Fixture aggiornata con le forme del cubo vero (D-026, D-032). |
 | M3-T2 | Creazione e configurazione del draft | done | 3575418 | Default A-019 provvisori; lobby solo con cubo sufficiente (D-036). |
-| M3-T3 | Import nel Worker | done | | Carte non trovate cancellate, SQL con json_each (D-037). |
+| M3-T3 | Import nel Worker | done | 08e13b6 | Carte non trovate cancellate, SQL con json_each (D-037). |
 | M3-T4 | Schermata di setup | todo | | |
 | M4-T1 | Lobby e avvio | doing | | AC1–AC4 ora; AC5 dopo M2-T4 (D-039). |
 | M4-T2 | API del draft | todo | | |
