@@ -27,8 +27,8 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M3-T1 | Parser di cubeJSON | done | 0cb6eef | Fixture aggiornata con le forme del cubo vero (D-026, D-032). |
 | M3-T2 | Creazione e configurazione del draft | done | 3575418 | Default A-019 provvisori; lobby solo con cubo sufficiente (D-036). |
 | M3-T3 | Import nel Worker | done | 08e13b6 | Carte non trovate cancellate, SQL con json_each (D-037). |
-| M3-T4 | Schermata di setup | todo | | |
-| M4-T1 | Lobby e avvio | doing | | AC1–AC4 fatti (commit sotto); AC5 dopo M2-T4 (D-039). |
+| M3-T4 | Schermata di setup | done | | Import e configurazione insieme (~1080 righe). UI review rimandata alla review di M4 (notte, priorità prototipo). |
+| M4-T1 | Lobby e avvio | doing | | AC1–AC4 fatti (dc06eda); AC5 dopo M2-T4 (D-039). |
 | M4-T2 | API del draft | doing | | |
 | M4-T3 | Tavolo ovale e barra informazioni | todo | | |
 | M4-T4 | Schermata del pick | todo | | |

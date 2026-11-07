@@ -1,5 +1,6 @@
 // Typed client of the Worker API (design: API dell'app; D-035, DEV-004,
-// DEV-006). Every call is same-origin and sends the session cookie.
+// DEV-005, DEV-006). Every call is same-origin and sends the session cookie.
+import type { CompactCard } from "@mtg-draft/shared";
 
 export type User = {
   id: string;
@@ -42,16 +43,76 @@ export type Invite = { token: string; url: string; expiresAt: number };
 // Same limit as the Worker (D-035).
 export const MAX_GROUP_NAME_LENGTH = 60;
 
-// A non-2xx answer. `code` is the `error` field of the JSON body (D-035).
+export type DraftConfig = {
+  players: number;
+  packsPerPlayer: number;
+  packSize: number;
+  picksPerPass: number;
+};
+
+// GET and PATCH /api/drafts/:id (DEV-005).
+export type DraftView = {
+  id: string;
+  groupId: string;
+  adminUserId: string;
+  adminPlays: boolean;
+  status: DraftStatus;
+  config: DraftConfig;
+  cube: {
+    cubecobraId: string | null;
+    name: string | null;
+    syncedAt: number | null;
+    // Found cards only (D-036).
+    cardCount: number;
+  };
+  cubeCheck: {
+    required: number;
+    available: number;
+    missing: number;
+    enough: boolean;
+  };
+  createdAt: number;
+};
+
+export type DraftPatch = Partial<DraftConfig> & { status?: "lobby" };
+
+export type NotFoundCard = {
+  cardIdx: number;
+  scryfallId: string;
+  name: string;
+};
+
+// POST /api/drafts/:id/import (D-037). `notFound` is for this call only.
+export type ImportResponse = {
+  status: "pending" | "done";
+  batchesLeft: number;
+  foundCards: number;
+  notFound: NotFoundCard[];
+};
+
+export type ImportStart = {
+  cubecobraId: string;
+  cubeName: string;
+  cards: CompactCard[];
+};
+
+// A non-2xx answer. `code` is the `error` field of the JSON body (D-035),
+// `details` the whole body (for example `missing` of cube_too_small).
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly details: Readonly<Record<string, unknown>>;
 
-  constructor(status: number, code: string) {
+  constructor(
+    status: number,
+    code: string,
+    details: Readonly<Record<string, unknown>> = {},
+  ) {
     super(`API error ${status}: ${code}`);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -59,32 +120,33 @@ export function isApiError(error: unknown, status: number): boolean {
   return error instanceof ApiError && error.status === status;
 }
 
-async function errorCode(res: Response): Promise<string> {
+async function apiError(res: Response): Promise<ApiError> {
   const body: unknown = await res.json().catch(() => undefined);
-  if (
-    typeof body === "object" &&
-    body !== null &&
-    "error" in body &&
-    typeof body.error === "string"
-  ) {
-    return body.error;
+  if (typeof body !== "object" || body === null) {
+    return new ApiError(res.status, "unknown");
   }
-  return "unknown";
+  const details = body as Record<string, unknown>;
+  const code = typeof details.error === "string" ? details.error : "unknown";
+  return new ApiError(res.status, code, details);
 }
 
 async function request<T>(
-  method: "GET" | "POST" | "PUT" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const init: RequestInit = { method, credentials: "same-origin" };
   if (body !== undefined) {
     init.headers = { "content-type": "application/json" };
     init.body = JSON.stringify(body);
   }
+  if (signal !== undefined) {
+    init.signal = signal;
+  }
   const res = await fetch(path, init);
   if (!res.ok) {
-    throw new ApiError(res.status, await errorCode(res));
+    throw await apiError(res);
   }
   if (res.status === 204) {
     return undefined as T;
@@ -137,4 +199,46 @@ export function joinInvite(token: string): Promise<{ groupId: string }> {
 
 export function logout(): Promise<void> {
   return request<void>("POST", "/auth/logout");
+}
+
+export function createDraft(groupId: string): Promise<DraftView> {
+  return request<DraftView>("POST", `/api/groups/${segment(groupId)}/drafts`);
+}
+
+export function getDraft(draftId: string): Promise<DraftView> {
+  return request<DraftView>("GET", `/api/drafts/${segment(draftId)}`);
+}
+
+export function patchDraft(
+  draftId: string,
+  patch: DraftPatch,
+): Promise<DraftView> {
+  return request<DraftView>("PATCH", `/api/drafts/${segment(draftId)}`, patch);
+}
+
+// First import call: replaces the cube copy of the draft.
+export function importCubeStart(
+  draftId: string,
+  cube: ImportStart,
+  signal?: AbortSignal,
+): Promise<ImportResponse> {
+  return request<ImportResponse>(
+    "POST",
+    `/api/drafts/${segment(draftId)}/import`,
+    cube,
+    signal,
+  );
+}
+
+// Next import call: completes one batch of cards.
+export function importCubeNext(
+  draftId: string,
+  signal?: AbortSignal,
+): Promise<ImportResponse> {
+  return request<ImportResponse>(
+    "POST",
+    `/api/drafts/${segment(draftId)}/import`,
+    {},
+    signal,
+  );
 }

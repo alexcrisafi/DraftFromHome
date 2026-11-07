@@ -4,6 +4,7 @@ import { Route, Switch } from "wouter";
 import type { User } from "./api";
 import { Header } from "./components/Header";
 import { HealthStatus } from "./components/HealthStatus";
+import { DraftPage } from "./pages/DraftPage";
 import { GroupPage } from "./pages/GroupPage";
 import { HomePage } from "./pages/HomePage";
 import { InvitePage } from "./pages/InvitePage";
@@ -61,6 +62,11 @@ function Routes({ user }: { user: User | null }) {
       <Route path="/g/:id">
         {(params) => (
           <GroupPage key={params.id} groupId={params.id} user={user} />
+        )}
+      </Route>
+      <Route path="/d/:id">
+        {(params) => (
+          <DraftPage key={params.id} draftId={params.id} user={user} />
         )}
       </Route>
       <Route path="/invite/:token">

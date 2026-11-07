@@ -18,3 +18,29 @@ export const DEFAULT_DRAFT_SETTINGS = {
   picksPerPass: 1,
   adminPlays: true,
 } as const;
+
+// D-023: the pack sizes offered for a format, the exact multiples of
+// picksPerPass within the packSize limits of A-009, in ascending order.
+export function packSizeOptions(picksPerPass: number): number[] {
+  const { min, max } = DRAFT_CONFIG_LIMITS.packSize;
+  const options: number[] = [];
+  for (let size = min; size <= max; size += 1) {
+    if (size % picksPerPass === 0) {
+      options.push(size);
+    }
+  }
+  return options;
+}
+
+// The pack size kept when the format changes: the largest option not above
+// packSize, else the smallest option.
+export function fitPackSize(packSize: number, picksPerPass: number): number {
+  const options = packSizeOptions(picksPerPass);
+  let fitted = options[0] ?? DRAFT_CONFIG_LIMITS.packSize.min;
+  for (const option of options) {
+    if (option <= packSize) {
+      fitted = option;
+    }
+  }
+  return fitted;
+}

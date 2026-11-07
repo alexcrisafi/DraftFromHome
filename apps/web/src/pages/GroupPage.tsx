@@ -1,11 +1,11 @@
 // Group page /g/:id: members, Discord channel, invites and drafts (M2-T5).
 import { useRef, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import {
+  createDraft,
   createInvite,
   getGroup,
   isApiError,
-  type DraftStatus,
   type DraftSummary,
   type GroupView,
   type Invite,
@@ -14,16 +14,10 @@ import {
 } from "../api";
 import { Avatar } from "../components/Avatar";
 import { LoginGate } from "../components/LoginGate";
+import { DRAFT_STATUS_TEXT } from "../draft-status";
 import { displayName } from "../names";
 import { useExpireOnLoadError, useExpireOnUnauthorized } from "../session";
 import { useLoad } from "../use-load";
-
-const DRAFT_STATUS_TEXT: Record<DraftStatus, string> = {
-  setup: "In preparazione",
-  lobby: "In attesa dei giocatori",
-  running: "In corso",
-  done: "Finito",
-};
 
 const expiryFormat = new Intl.DateTimeFormat("it-IT", {
   day: "numeric",
@@ -95,7 +89,7 @@ function GroupDetails({ group }: { group: GroupView }) {
       <MemberList members={group.members} ownerUserId={group.ownerUserId} />
       <ChannelStatus channel={group.channel} />
       <InvitePanel groupId={group.id} />
-      <DraftList drafts={group.drafts} />
+      <DraftList groupId={group.id} drafts={group.drafts} />
     </>
   );
 }
@@ -255,7 +249,32 @@ function InvitePanel({ groupId }: { groupId: string }) {
   );
 }
 
-function DraftList({ drafts }: { drafts: DraftSummary[] }) {
+function DraftList({
+  groupId,
+  drafts,
+}: {
+  groupId: string;
+  drafts: DraftSummary[];
+}) {
+  const [, navigate] = useLocation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const expireOn401 = useExpireOnUnauthorized();
+
+  function onCreate(): void {
+    setBusy(true);
+    setError(false);
+    createDraft(groupId).then(
+      (draft) => navigate(`/d/${draft.id}`),
+      (reason: unknown) => {
+        setBusy(false);
+        if (!expireOn401(reason)) {
+          setError(true);
+        }
+      },
+    );
+  }
+
   return (
     <section className="stack">
       <h2>Draft</h2>
@@ -264,14 +283,29 @@ function DraftList({ drafts }: { drafts: DraftSummary[] }) {
       ) : (
         <ul className="list">
           {drafts.map((draft) => (
-            <li key={draft.id} className="list-row">
-              <span className="list-title">
-                {draft.cubeName ?? "Cubo da scegliere"}
-              </span>
-              <span className="badge">{DRAFT_STATUS_TEXT[draft.status]}</span>
+            <li key={draft.id}>
+              <Link href={`/d/${draft.id}`} className="list-link">
+                <span className="list-title">
+                  {draft.cubeName ?? "Cubo da scegliere"}
+                </span>
+                <span className="badge">{DRAFT_STATUS_TEXT[draft.status]}</span>
+              </Link>
             </li>
           ))}
         </ul>
+      )}
+      <button
+        className="button button-primary"
+        type="button"
+        onClick={onCreate}
+        disabled={busy}
+      >
+        Nuovo draft
+      </button>
+      {error && (
+        <p role="alert" className="error">
+          Non è stato possibile creare il draft. Riprova.
+        </p>
       )}
     </section>
   );

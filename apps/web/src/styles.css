@@ -101,6 +101,12 @@ a {
   gap: var(--space-3);
 }
 
+.stack-tight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 .muted {
   color: var(--color-muted);
 }
@@ -196,7 +202,8 @@ a {
   font-weight: 600;
 }
 
-input {
+input,
+select {
   width: 100%;
   min-height: var(--touch-min);
   padding: var(--space-2) var(--space-3);
@@ -206,6 +213,21 @@ input {
   color: var(--color-text);
   font: inherit;
   font-size: var(--font-md);
+}
+
+select {
+  /* Room for the native arrow; 16px text so iOS does not zoom. */
+  padding-right: var(--space-5);
+}
+
+.config {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .invite-url {
@@ -323,6 +345,30 @@ input {
   min-height: 1.45em;
   color: var(--color-ok);
   font-weight: 600;
+}
+
+/* Cube import */
+
+.progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--color-primary);
+}
+
+.cube-summary {
+  font-weight: 600;
+}
+
+.notice {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.plain-list {
+  margin: 0;
+  padding-left: var(--space-5);
 }
 
 /* Footer */
