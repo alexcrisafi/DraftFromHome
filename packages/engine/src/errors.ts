@@ -5,10 +5,17 @@
 export type EngineError =
   | {
       code: "INVALID_CONFIG";
-      field: "packSize" | "picksPerPass";
+      field: "players" | "packsPerPlayer" | "packSize" | "picksPerPass";
       value: number;
     }
-  | { code: "PACK_SIZE_NOT_MULTIPLE"; packSize: number; picksPerPass: number };
+  | { code: "PACK_SIZE_NOT_MULTIPLE"; packSize: number; picksPerPass: number }
+  | {
+      code: "CUBE_TOO_SMALL";
+      required: number;
+      available: number;
+      missing: number;
+    }
+  | { code: "INVALID_INPUT"; field: "seed" | "cardIdxs" | "userIds" };
 
 export type EngineResult<T> =
   { ok: true; value: T } | { ok: false; error: EngineError };

@@ -462,9 +462,20 @@ describe("M0-T7 AC coverage: failing on missing tests", () => {
     const done = parseDoneTasks(progress);
 
     expect(done.has("M0-T1")).toBe(true);
-    expect(done.has("M1-T1")).toBe(false);
     for (const id of done) {
       expect(id).toMatch(/^M\d+-T\d+$/);
+    }
+
+    // Independent row parse, assuming the documented column order
+    // `| Task | Titolo | Stato | ...`, to find rows that are not done.
+    const notDone = progress.split(/\r?\n/).flatMap((line) => {
+      const match = /^\|\s*(M\d+-T\d+)\s*\|[^|]*\|\s*([^|\s]+)\s*\|/.exec(line);
+      return match?.[1] !== undefined && match[2] !== "done" ? [match[1]] : [];
+    });
+    // When every task is done there is no row left to check, so this part
+    // is skipped on purpose.
+    for (const id of notDone) {
+      expect(done.has(id)).toBe(false);
     }
   });
 
