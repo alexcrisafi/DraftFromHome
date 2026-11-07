@@ -1,0 +1,186 @@
+// Groups, members and invites in D1 (M2-T3; design: Modello dati; D-035,
+// DEV-002, A-018).
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { INVITE_LIFETIME_MS } from "../config";
+import { groupInvites, groupMembers, groups, users } from "../db/schema";
+import { hashToken, randomToken } from "../auth/tokens";
+
+export type Group = typeof groups.$inferSelect;
+
+export type MemberView = {
+  userId: string;
+  username: string;
+  displayName: string | null;
+  avatar: string | null;
+};
+
+// What GET /api/groups/:id returns. Never the webhook id or token.
+export type GroupView = {
+  id: string;
+  name: string;
+  ownerUserId: string;
+  members: MemberView[];
+  channel: { linked: boolean; status: "ok" | "invalid" | null };
+  // Drafts of the group: filled by M3-T2.
+  drafts: unknown[];
+};
+
+// Creates the group with its owner as the first member.
+export async function createGroup(
+  db: D1Database,
+  ownerUserId: string,
+  name: string,
+  now: number = Date.now(),
+): Promise<Group> {
+  const group: Group = {
+    id: crypto.randomUUID(),
+    name,
+    ownerUserId,
+    discordGuildId: null,
+    discordChannelId: null,
+    webhookId: null,
+    webhookToken: null,
+    webhookStatus: "ok",
+    createdAt: now,
+  };
+  const orm = drizzle(db);
+  await orm.batch([
+    orm.insert(groups).values(group),
+    orm
+      .insert(groupMembers)
+      .values({ groupId: group.id, userId: ownerUserId, joinedAt: now }),
+  ]);
+  return group;
+}
+
+// The group when `userId` is one of its members; undefined when the group
+// does not exist or the user is not a member, so callers answer the same 404.
+export async function findMemberGroup(
+  db: D1Database,
+  groupId: string,
+  userId: string,
+): Promise<Group | undefined> {
+  const [row] = await drizzle(db)
+    .select({ group: groups })
+    .from(groups)
+    .innerJoin(
+      groupMembers,
+      and(eq(groupMembers.groupId, groups.id), eq(groupMembers.userId, userId)),
+    )
+    .where(eq(groups.id, groupId))
+    .limit(1);
+  return row?.group;
+}
+
+export async function groupView(
+  db: D1Database,
+  group: Group,
+): Promise<GroupView> {
+  const members = await drizzle(db)
+    .select({
+      userId: users.id,
+      username: users.username,
+      displayName: users.displayName,
+      avatar: users.avatar,
+    })
+    .from(groupMembers)
+    .innerJoin(users, eq(users.id, groupMembers.userId))
+    .where(eq(groupMembers.groupId, group.id))
+    .orderBy(asc(groupMembers.joinedAt), asc(groupMembers.userId));
+  const linked = group.webhookId !== null;
+  return {
+    id: group.id,
+    name: group.name,
+    ownerUserId: group.ownerUserId,
+    members,
+    channel: { linked, status: linked ? group.webhookStatus : null },
+    drafts: [],
+  };
+}
+
+export type NewInvite = {
+  // Raw token for the link. D1 stores only its hash.
+  token: string;
+  expiresAt: number;
+};
+
+export async function createInvite(
+  db: D1Database,
+  groupId: string,
+  createdBy: string,
+  now: number = Date.now(),
+): Promise<NewInvite> {
+  const token = randomToken();
+  const expiresAt = now + INVITE_LIFETIME_MS;
+  await drizzle(db)
+    .insert(groupInvites)
+    .values({ token: await hashToken(token), groupId, createdBy, expiresAt });
+  return { token, expiresAt };
+}
+
+// The group of an invite that is neither revoked nor expired.
+export async function findActiveInvite(
+  db: D1Database,
+  rawToken: string,
+  now: number = Date.now(),
+): Promise<{ groupId: string } | undefined> {
+  const [row] = await drizzle(db)
+    .select({ groupId: groupInvites.groupId })
+    .from(groupInvites)
+    .where(
+      and(
+        eq(groupInvites.token, await hashToken(rawToken)),
+        isNull(groupInvites.revokedAt),
+        gt(groupInvites.expiresAt, now),
+      ),
+    )
+    .limit(1);
+  return row;
+}
+
+// Adds the user to the group. A second join is a no-op.
+export async function joinGroup(
+  db: D1Database,
+  groupId: string,
+  userId: string,
+  now: number = Date.now(),
+): Promise<void> {
+  await drizzle(db)
+    .insert(groupMembers)
+    .values({ groupId, userId, joinedAt: now })
+    .onConflictDoNothing();
+}
+
+export type RevokeResult = "ok" | "not_found" | "forbidden";
+
+// Revokes an invite of `group` (DEV-002). Allowed to the group owner and to
+// the invite creator. Revoking a revoked invite is a no-op.
+export async function revokeInvite(
+  db: D1Database,
+  group: Group,
+  rawToken: string,
+  userId: string,
+  now: number = Date.now(),
+): Promise<RevokeResult> {
+  const orm = drizzle(db);
+  const hash = await hashToken(rawToken);
+  const [invite] = await orm
+    .select({ createdBy: groupInvites.createdBy })
+    .from(groupInvites)
+    .where(
+      and(eq(groupInvites.token, hash), eq(groupInvites.groupId, group.id)),
+    )
+    .limit(1);
+  if (invite === undefined) {
+    return "not_found";
+  }
+  if (userId !== group.ownerUserId && userId !== invite.createdBy) {
+    return "forbidden";
+  }
+  await orm
+    .update(groupInvites)
+    .set({ revokedAt: now })
+    .where(and(eq(groupInvites.token, hash), isNull(groupInvites.revokedAt)));
+  return "ok";
+}

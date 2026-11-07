@@ -17,6 +17,25 @@ export function readRuntimeConfig(env: RuntimeEnv): RuntimeConfig {
   return { isLocal, useFakes: isLocal && env.EXTERNALS === "fake" };
 }
 
+// ---- App URL (D-031, D-035) -------------------------------------------------
+
+export type AppBaseUrlEnv = { APP_BASE_URL?: string };
+
+const appBaseUrlSchema = z.url({ protocol: /^https?$/ });
+
+// APP_BASE_URL without the trailing slash, or undefined when it is missing or
+// not an http(s) URL.
+export function readAppBaseUrl(env: AppBaseUrlEnv): string | undefined {
+  const parsed = appBaseUrlSchema.safeParse(env.APP_BASE_URL);
+  return parsed.success ? parsed.data.replace(/\/+$/, "") : undefined;
+}
+
+// ---- Group invites (M2-T3, A-018) ------------------------------------------
+
+// A-018 (provisional): an invite link is valid 7 days and usable by several
+// people until it expires or is revoked.
+export const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+
 // ---- Discord OAuth2 (M2-T1, D-031) -----------------------------------------
 
 // The Worker always calls the real Discord URLs; in fake mode
@@ -33,8 +52,7 @@ export const DISCORD_CALLBACK_PATH = "/auth/discord/callback";
 export type DiscordOAuthEnv = RuntimeEnv & {
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
-  APP_BASE_URL?: string;
-};
+} & AppBaseUrlEnv;
 
 export type DiscordOAuthConfig = {
   clientId: string;
@@ -47,7 +65,6 @@ export type DiscordOAuthConfig = {
 const discordOAuthEnvSchema = z.object({
   DISCORD_CLIENT_ID: z.string().min(1),
   DISCORD_CLIENT_SECRET: z.string().min(1),
-  APP_BASE_URL: z.url({ protocol: /^https?$/ }),
 });
 
 export function discordAuthorizeUrl(env: RuntimeEnv): string {
@@ -61,10 +78,10 @@ export function readDiscordOAuthConfig(
   env: DiscordOAuthEnv,
 ): DiscordOAuthConfig | undefined {
   const parsed = discordOAuthEnvSchema.safeParse(env);
-  if (!parsed.success) {
+  const baseUrl = readAppBaseUrl(env);
+  if (!parsed.success || baseUrl === undefined) {
     return undefined;
   }
-  const baseUrl = parsed.data.APP_BASE_URL.replace(/\/+$/, "");
   return {
     clientId: parsed.data.DISCORD_CLIENT_ID,
     clientSecret: parsed.data.DISCORD_CLIENT_SECRET,

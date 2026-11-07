@@ -16,10 +16,10 @@ import {
   createSession,
   OAUTH_STATE_COOKIE_NAME,
   oauthStateCookie,
-  randomToken,
   sessionCookie,
   upsertUser,
 } from "./session";
+import { randomToken } from "./tokens";
 
 type AuthContext = Context<{ Bindings: Env }>;
 

@@ -3,6 +3,7 @@
 import { and, eq, gt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { sessions, users } from "../db/schema";
+import { hashToken, randomToken } from "./tokens";
 
 export type UserProfile = {
   // Discord user id.
@@ -40,26 +41,9 @@ export async function upsertUser(
   return row.id;
 }
 
-function base64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-}
-
-// 32 random bytes, base64url: session tokens and OAuth2 state.
-export function randomToken(): string {
-  return base64Url(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-// sessions.id is the SHA-256 of the cookie token, never the token itself: a
-// leaked database row cannot be used as a cookie.
-export async function hashSessionToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(token),
-  );
-  return base64Url(new Uint8Array(digest));
+// sessions.id is the SHA-256 of the cookie token, never the token itself.
+export function hashSessionToken(token: string): Promise<string> {
+  return hashToken(token);
 }
 
 export type NewSession = {
