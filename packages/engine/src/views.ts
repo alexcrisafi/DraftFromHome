@@ -114,3 +114,50 @@ export function pool(
   }
   return ok([...seat.pool]);
 }
+
+/** The head pack of a seat, as its player sees it (D-040). */
+export interface PackView {
+  readonly round: number;
+  readonly originSeat: number;
+  /** Decision number inside the pack, from 1 to packSize / picksPerPass. */
+  readonly pickNo: number;
+  readonly cards: number[];
+  readonly arrivedAt: number;
+}
+
+/** What a seat sees when it opens its pack (D-040). */
+export interface SeatPackView {
+  /** The seat_pick_no the next pick of the seat must carry. */
+  readonly seatPickNo: number;
+  /** The head pack, null when the queue is empty (also when done). */
+  readonly pack: PackView | null;
+}
+
+/**
+ * A copy of the seat's head pack only: the packs behind it and the other
+ * seats' packs are never part of the view (D-040).
+ */
+export function packView(
+  state: DraftState,
+  seatNo: number,
+): EngineResult<SeatPackView> {
+  const seat = seatOf(state, seatNo);
+  if (seat === undefined) {
+    return invalidSeat();
+  }
+  const head = seat.queue[0];
+  const { packSize, picksPerPass } = state.config;
+  return ok({
+    seatPickNo: seat.decisions + 1,
+    pack:
+      head === undefined
+        ? null
+        : {
+            round: head.round,
+            originSeat: head.originSeat,
+            pickNo: (packSize - head.cards.length) / picksPerPass + 1,
+            cards: [...head.cards],
+            arrivedAt: head.arrivedAt,
+          },
+  });
+}

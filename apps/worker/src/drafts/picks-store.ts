@@ -1,0 +1,145 @@
+// The pick log and the card data of the packs in D1 (M4-T2; design: Motore
+// del draft > Pick: procedura del server; D-030, D-040).
+import type { PickRecord } from "@mtg-draft/engine";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { cubeCards, picks } from "../db/schema";
+import type { Draft } from "./store";
+
+// Rows of `picks` of the draft in insertion order: the replay input.
+export async function listPicks(
+  db: D1Database,
+  draftId: string,
+): Promise<PickRecord[]> {
+  return drizzle(db)
+    .select({
+      seatNo: picks.seatNo,
+      seatPickNo: picks.seatPickNo,
+      slot: picks.slot,
+      round: picks.round,
+      packOriginSeat: picks.packOriginSeat,
+      pickNo: picks.pickNo,
+      cardIdx: picks.cardIdx,
+      createdAt: picks.createdAt,
+    })
+    .from(picks)
+    .where(eq(picks.draftId, draftId))
+    .orderBy(asc(picks.id));
+}
+
+// The data of a card shown in a pack (D-040).
+export type CardView = {
+  cardIdx: number;
+  name: string;
+  manaCost: string | null;
+  typeLine: string | null;
+  cmc: number | null;
+  colors: string[];
+  imageUrl: string | null;
+  backImageUrl: string | null;
+};
+
+function parseColors(json: string): string[] {
+  const value: unknown = JSON.parse(json);
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+// The cube cards with the given indices, in the given order.
+export async function cardViews(
+  db: D1Database,
+  draftId: string,
+  idxs: readonly number[],
+): Promise<CardView[]> {
+  if (idxs.length === 0) {
+    return [];
+  }
+  const rows = await drizzle(db)
+    .select({
+      cardIdx: cubeCards.cardIdx,
+      name: cubeCards.name,
+      manaCost: cubeCards.manaCost,
+      typeLine: cubeCards.typeLine,
+      cmc: cubeCards.cmc,
+      colors: cubeCards.colors,
+      imageUrl: cubeCards.imageUrl,
+      backImageUrl: cubeCards.backImageUrl,
+    })
+    .from(cubeCards)
+    .where(
+      and(
+        eq(cubeCards.draftId, draftId),
+        inArray(cubeCards.cardIdx, [...idxs]),
+      ),
+    );
+  const byIdx = new Map(rows.map((row) => [row.cardIdx, row]));
+  return idxs.map((cardIdx) => {
+    const row = byIdx.get(cardIdx);
+    if (row === undefined) {
+      throw new Error("pack card missing from cube_cards");
+    }
+    return { ...row, colors: parseColors(row.colors) };
+  });
+}
+
+// True when `error`, or one of its causes, is a UNIQUE constraint violation.
+function isUniqueViolation(error: unknown): boolean {
+  for (let e: unknown = error; e instanceof Error; e = e.cause) {
+    if (e.message.includes("UNIQUE constraint failed")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export type CommitResult = "ok" | "conflict";
+
+// Writes the rows of one decision in a single batch (design step 4). The same
+// batch sets the draft to done when the log holds every card of the draft,
+// counted in SQL, so the last of two racing picks still flips it (D-040).
+// A UNIQUE violation rolls the whole batch back: "conflict" (step 5).
+export async function commitPick(
+  db: D1Database,
+  draft: Pick<Draft, "id">,
+  rows: readonly PickRecord[],
+  now: number,
+): Promise<CommitResult> {
+  const insert = db.prepare(
+    `INSERT INTO picks (draft_id, seat_no, seat_pick_no, slot, round,
+       pack_origin_seat, pick_no, card_idx, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const done = db
+    .prepare(
+      `UPDATE drafts SET status = 'done', finished_at = ?2
+       WHERE id = ?1 AND status = 'running'
+         AND (SELECT COUNT(*) FROM picks WHERE draft_id = ?1)
+           = players * packs_per_player * pack_size`,
+    )
+    .bind(draft.id, now);
+  try {
+    await db.batch([
+      ...rows.map((row) =>
+        insert.bind(
+          draft.id,
+          row.seatNo,
+          row.seatPickNo,
+          row.slot,
+          row.round,
+          row.packOriginSeat,
+          row.pickNo,
+          row.cardIdx,
+          row.createdAt,
+        ),
+      ),
+      done,
+    ]);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return "conflict";
+    }
+    throw error;
+  }
+  return "ok";
+}

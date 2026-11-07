@@ -4,6 +4,7 @@ import { cubeCobraFake, discordFake } from "@mtg-draft/fakes";
 import { Hono } from "hono";
 import { postDraftImport } from "./api/draft-import";
 import { lobbyRoutes } from "./api/draft-lobby";
+import { draftPlayRoutes, type DraftEventsFactory } from "./api/draft-play";
 import { draftRoutes } from "./api/drafts";
 import { groupRoutes } from "./api/groups";
 import { getMe, putMe } from "./api/me";
@@ -23,6 +24,9 @@ export type AppDeps = {
   // The card catalog of the import, over the external fetch; default
   // Scryfall (D-025, D-037).
   catalog?: (env: Env, fetch: ExternalFetch) => CardCatalog;
+  // Receives the events of each committed pick; default none. Hook point
+  // for the Discord notifications (M5-T2, D-040).
+  draftEvents?: DraftEventsFactory;
 };
 
 // The only place that knows the catalog is Scryfall (D-025).
@@ -50,6 +54,7 @@ export function createApp(deps: AppDeps = {}) {
   api.route("/", groupRoutes());
   api.route("/", draftRoutes());
   api.route("/", lobbyRoutes());
+  api.route("/", draftPlayRoutes(deps.draftEvents));
   api.post(
     "/drafts/:id/import",
     postDraftImport((env) => catalog(env, externalFetch(env))),
