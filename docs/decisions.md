@@ -39,6 +39,7 @@ Decise da Claude il 7 novembre 2026. Approvate per delega alla review di M0: le 
 | Id | Decisione di prodotto (Alex) |
 | --- | --- |
 | D-023 | Deciso da Alex il 7 novembre 2026. La configurazione si sceglie in quest'ordine: numero di giocatori, formato (pick 1, 2 o 3), carte per pacchetto. Le carte per pacchetto sono un multiplo esatto del formato, senza resto: ogni pick prende sempre lo stesso numero di carte. Cambiano il design («Passi di un pacchetto») e gli AC M1-T3-AC2, M1-T5-AC4, M1-T8-AC1, M3-T2-AC2, M4-T4-AC3, M4-T5-AC2, M4-T5-AC3; nuovo M3-T4-AC6. Il requisito online va aggiornato da Alex. |
+| D-024 | Deciso da Alex il 7 novembre 2026. Nella v1 il draft usa solo carte che esistono su Scryfall, con i dati di Scryfall. Le modifiche del proprietario del cubo (colori, costo, tipo, nome) si ignorano. Le carte che Scryfall non trova (`not_found`) si mostrano all'admin e non entrano nel draft; il controllo «carte sufficienti» conta solo le carte trovate. Cambiano il design («Scryfall», passo 5) e M3-T3-AC3. |
 
 ## Assunzioni in attesa di conferma
 
@@ -58,7 +59,7 @@ Domande aperte per Alex. Fino alla risposta, gli agenti implementano l'assunzion
 | A-010 | Come si apre la lobby. | `PATCH /api/drafts/:id` con `status: "lobby"`. È un dettaglio che il design non specifica. | M3-T2 |
 | A-011 | Con pick 2, la barra conta le carte o le scelte? | **Deciso da Alex il 7/11/2026:** le scelte. Con D-023 ogni scelta prende esattamente n carte: 14 carte e pick 2 danno «pick 3 di 7». | M1-T6, M4-T3 |
 | A-012 | Tempo d'attesa sulle sedie: sempre visibile o solo toccando? | **Deciso da Alex il 7/11/2026:** sempre visibile sotto ogni sedia accesa, per esempio «da 3 h». Toccando la sedia si vede il dettaglio. | M4-T3 |
-| A-013 | Import del cubo: valori della carta o modifiche del proprietario del cubo? CubeCobra permette di cambiare `colors`, `cmc`, `type_line`, `rarity` e il nome di una carta. | I valori di `details`, come dice il design. Le modifiche del proprietario si ignorano. Da rivedere dopo la prova M0-T6-AC3. | M3-T1 |
+| A-013 | Import del cubo: valori della carta o modifiche del proprietario del cubo? | **Deciso da Alex il 7/11/2026:** le modifiche del proprietario si ignorano. Si usano i dati di Scryfall (D-024). | M3-T1 |
 | A-014 | Approvi le assunzioni di prodotto A-011…A-013 prese in M0? Le scelte tecniche D-013…D-022 e DEV-001…DEV-003 sono approvate per delega. | Sì. | M0 review |
 | A-015 | Le prove manuali M0-T6-AC2 e AC3 le fa Alex? Posso leggere io il JSON pubblico del suo cubo? | Alex fa AC2 con un suo server Discord di prova. Per AC3 Claude legge il cubo con una sola richiesta in sola lettura, se Alex manda il link. | M2-T4, M3-T1 |
 | A-016 | Ordine dopo M0. | M1 da sola, poi M2 e M3-T1 in parallelo. | Piano |

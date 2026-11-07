@@ -288,7 +288,7 @@ Design: Import del cubo; Modello dati. Dipende da: T1, T2.
 
 - M3-T3-AC1: la prima chiamata con la lista compatta crea le righe in `cube_cards` senza immagini e risponde con il numero di lotti mancanti.
 - M3-T3-AC2: ogni chiamata successiva completa al massimo 75 carte con Scryfall (fake), con gli header `User-Agent` e `Accept`.
-- M3-T3-AC3: le carte in `not_found` sono riportate all'admin.
+- M3-T3-AC3: le carte in `not_found` sono riportate all'admin e non entrano nel draft. Il controllo «carte sufficienti» conta solo le carte trovate (D-024).
 - M3-T3-AC4: una nuova sincronizzazione sostituisce la copia precedente.
 - M3-T3-AC5: con il draft in `running` o `done`, l'import risponde 409.
 - M3-T3-AC6: solo l'admin del draft può importare. Un altro membro riceve 403, un non membro 404.

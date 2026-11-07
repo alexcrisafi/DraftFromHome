@@ -234,7 +234,7 @@ Alternativa: `GET /cube/api/cubelist/:id` dà solo i nomi del mainboard, uno per
 2. Per ogni lotto, chiamare `POST https://api.scryfall.com/cards/collection` con `identifiers`. Usare come identificativo lo `scryfall_id` che arriva da CubeCobra.
 3. Mandare sempre gli header `User-Agent: MtgDraftApp/0.1` e `Accept: application/json`. Senza questi header, Scryfall può rifiutare la richiesta.
 4. Aspettare 50–100 ms tra due richieste.
-5. Leggere gli identificativi non trovati da `not_found`. Mostrarli all'admin prima dell'avvio.
+5. Leggere gli identificativi non trovati da `not_found`. Mostrarli all'admin prima dell'avvio. Nella v1 queste carte non entrano nel draft (D-024).
 6. Salvare nome, costo, tipo, colori e URL delle immagini in `cube_cards`.
 
 Il browser dell'admin guida anche questa fase. Chiama `POST /api/drafts/:id/import` finché il server risponde `done`. Ogni chiamata fa una sola richiesta a Scryfall e scrive al massimo 75 righe.
