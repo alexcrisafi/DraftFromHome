@@ -268,7 +268,7 @@ Design: Import del cubo > CubeCobra. Dipende da: M0. Parallelo con: M1, M2. Test
 
 - M3-T1-AC1: estrae l'id dai link `https://cubecobra.com/cube/list/<id>` e `https://cubecobra.com/cube/overview/<id>`, con short id o UUID.
 - M3-T1-AC2: dalla fixture legge solo `cards.mainboard`, con `scryfall_id`, nome, tipo, cmc, colori, `parsed_cost` e layout.
-- M3-T1-AC3: `imgUrl` e `imgBackUrl` hanno la precedenza. `details.image_normal` non è mai usato.
+- M3-T1-AC3: `imgUrl`, `imgBackUrl` e `details.image_normal` non sono mai usati. Le immagini vengono solo da Scryfall (D-024).
 - M3-T1-AC4: un duplicato produce due righe.
 - M3-T1-AC5: un JSON con forma inattesa dà un errore leggibile, senza crash.
 
@@ -351,7 +351,7 @@ Design: Requisiti > Schermata del pick; Import del cubo > Immagini. Dipende da: 
 - M4-T4-AC3: con pick 2 si selezionano esattamente 2 carte prima di confermare. Il pulsante di conferma è disattivato con un numero sbagliato.
 - M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo o lo stato «in attesa».
 - M4-T4-AC5: una risposta 409 ricarica il pacchetto senza mostrare errori all'utente.
-- M4-T4-AC6: le immagini vengono da `cards.scryfall.io` o da `imgUrl`, senza tagli né sovrapposizioni.
+- M4-T4-AC6: le immagini vengono solo da `cards.scryfall.io`, senza tagli né sovrapposizioni (D-024).
 
 ### M4-T5 Draft completo end-to-end
 

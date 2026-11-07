@@ -213,7 +213,7 @@ CubeCobra ha un'API pubblica, gratuita e documentata per chi costruisce strument
 Campi da leggere per ogni carta di `cards.mainboard`:
 
 - `details.scryfall_id`, `details.name`, `details.type`, `details.cmc`, `details.colors`, `details.parsed_cost`, `details.layout`.
-- `imgUrl` e `imgBackUrl`: immagini personalizzate del proprietario del cubo. Se ci sono, usarle al posto di quelle di Scryfall.
+- `imgUrl` e `imgBackUrl`: immagini personalizzate del proprietario del cubo. Nella v1 non si usano: le immagini vengono solo da Scryfall (D-024).
 - Non usare `details.image_normal`. Può puntare al CDN di CubeCobra. Le immagini vengono da Scryfall.
 
 Procedura:

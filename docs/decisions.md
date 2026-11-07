@@ -39,7 +39,7 @@ Decise da Claude il 7 novembre 2026. Approvate per delega alla review di M0: le 
 | Id | Decisione di prodotto (Alex) |
 | --- | --- |
 | D-023 | Deciso da Alex il 7 novembre 2026. La configurazione si sceglie in quest'ordine: numero di giocatori, formato (pick 1, 2 o 3), carte per pacchetto. Le carte per pacchetto sono un multiplo esatto del formato, senza resto: ogni pick prende sempre lo stesso numero di carte. Cambiano il design («Passi di un pacchetto») e gli AC M1-T3-AC2, M1-T5-AC4, M1-T8-AC1, M3-T2-AC2, M4-T4-AC3, M4-T5-AC2, M4-T5-AC3; nuovo M3-T4-AC6. Il requisito online va aggiornato da Alex. |
-| D-024 | Deciso da Alex il 7 novembre 2026. Nella v1 il draft usa solo carte che esistono su Scryfall, con i dati di Scryfall. Le modifiche del proprietario del cubo (colori, costo, tipo, nome) si ignorano. Le carte che Scryfall non trova (`not_found`) si mostrano all'admin e non entrano nel draft; il controllo «carte sufficienti» conta solo le carte trovate. Cambiano il design («Scryfall», passo 5) e M3-T3-AC3. |
+| D-024 | Deciso da Alex il 7 novembre 2026. Nella v1 il draft usa solo carte che esistono su Scryfall, con i dati di Scryfall. Le modifiche del proprietario del cubo (colori, costo, tipo, nome) si ignorano, comprese le immagini personalizzate (`imgUrl`, `imgBackUrl`): le immagini vengono solo da Scryfall. Le carte che Scryfall non trova (`not_found`) si mostrano all'admin e non entrano nel draft; il controllo «carte sufficienti» conta solo le carte trovate. Cambiano il design («CubeCobra» su `imgUrl`, «Scryfall» passo 5) e gli AC M3-T1-AC3, M3-T3-AC3, M4-T4-AC6. La carta con `imgUrl` nella fixture resta, per scoprire un parser che la usa per errore. |
 
 ## Assunzioni in attesa di conferma
 
