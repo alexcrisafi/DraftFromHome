@@ -3,6 +3,7 @@
 import { cubeCobraFake, discordFake } from "@mtg-draft/fakes";
 import { Hono } from "hono";
 import { postDraftImport } from "./api/draft-import";
+import { lobbyRoutes } from "./api/draft-lobby";
 import { draftRoutes } from "./api/drafts";
 import { groupRoutes } from "./api/groups";
 import { getMe, putMe } from "./api/me";
@@ -48,6 +49,7 @@ export function createApp(deps: AppDeps = {}) {
   api.put("/me", putMe);
   api.route("/", groupRoutes());
   api.route("/", draftRoutes());
+  api.route("/", lobbyRoutes());
   api.post(
     "/drafts/:id/import",
     postDraftImport((env) => catalog(env, externalFetch(env))),

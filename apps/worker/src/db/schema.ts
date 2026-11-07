@@ -138,6 +138,8 @@ export const draftPlayers = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.draftId, t.userId] }),
     check("draft_players_seat_no_check", sql`${t.seatNo} >= 0`),
+    // Migration 0002 (D-029, D-039).
+    uniqueIndex("draft_players_draft_seat_uq").on(t.draftId, t.seatNo),
   ],
 );
 

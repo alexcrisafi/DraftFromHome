@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 // binding `env.DB`. A setup file applies `env.TEST_MIGRATIONS` before the
 // tests, the same way wrangler applies `apps/worker/migrations/`.
 
-const MIGRATION_NAMES = ["0001_init.sql"];
+// 0001 creates the schema; later migrations (0002 onwards) only add indexes
+// so far, so the table and column checks below still hold (D-039).
+const FIRST_MIGRATION = "0001_init.sql";
 
 // Expected schema: design "Modello dati" plus DEV-001 (groups.webhook_status)
 // and DEV-002 (group_invites.revoked_at).
@@ -177,13 +179,17 @@ function hasIndex(
 }
 
 describe("M0-T3 migration 0001", () => {
+  // Test name kept from M0-T3. Since M4-T1 (D-039, approved by the
+  // orchestrator) the check is: 0001 is the first migration and every
+  // migration is applied, in order.
   it("M0-T3-AC1: migration 0001 is the only migration and is applied", async () => {
-    expect(env.TEST_MIGRATIONS.map((m) => m.name)).toEqual(MIGRATION_NAMES);
+    const migrationNames = env.TEST_MIGRATIONS.map((m) => m.name);
+    expect(migrationNames[0]).toBe(FIRST_MIGRATION);
 
     const { results } = await env.DB.prepare(
       "SELECT name FROM d1_migrations ORDER BY id",
     ).all<{ name: string }>();
-    expect(results.map((row) => row.name)).toEqual(MIGRATION_NAMES);
+    expect(results.map((row) => row.name)).toEqual(migrationNames);
   });
 
   it("M0-T3-AC1: migration 0001 creates exactly the design tables", async () => {

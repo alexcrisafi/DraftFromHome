@@ -1,7 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -21,7 +27,12 @@ const NESTED_ENV_FLAG = "AC_M0_T1_NESTED";
 const isNested = process.env[NESTED_ENV_FLAG] === "1";
 const TEST_TIMEOUT_MS = 120_000;
 const STEP_TIMEOUT_MS = 60_000;
-const MIGRATION_NAMES = ["0001_init.sql"];
+// 0001 is the first migration; db:reset applies every file in
+// apps/worker/migrations, in order (D-039).
+const FIRST_MIGRATION = "0001_init.sql";
+const MIGRATION_NAMES = readdirSync(join(workerDir, "migrations"))
+  .filter((name) => name.endsWith(".sql"))
+  .sort();
 
 interface RunResult {
   status: number | null;
@@ -133,6 +144,8 @@ describe("M0-T3 db:reset", { concurrent: false, skip: isNested }, () => {
   it(
     "M0-T3-AC4: npm run db:reset recreates the local D1 from scratch",
     () => {
+      expect(MIGRATION_NAMES[0]).toBe(FIRST_MIGRATION);
+
       // First run: the directory is empty, nothing to delete.
       dbReset(persistDir);
 
@@ -170,12 +183,56 @@ describe("M0-T3 db:reset", { concurrent: false, skip: isNested }, () => {
   );
 });
 
+// The default local D1 state of both commands (D-038): vite.config.ts passes
+// `persistState: { path: d1PersistPath() }` to the Cloudflare plugin, and
+// db:reset (run in apps/worker) uses `${D1_PERSIST_DIR:-<default>}`. Both
+// must land in apps/worker/.wrangler/state; D1_PERSIST_DIR overrides both.
+const DEFAULT_STATE_DIR = join(workerDir, ".wrangler", "state");
+
+function captured(text: string, pattern: RegExp, label: string): string {
+  const value = pattern.exec(text)?.[1];
+  expect(value, `${label}: no match for ${String(pattern)}`).toBeDefined();
+  return value ?? "";
+}
+
 describe("M0-T3 local D1 state", () => {
   it("M0-T3-AC4: npm run dev and db:reset share the same local D1 state", () => {
-    const path = join(repoRoot, "apps", "web", "vite.config.ts");
+    const webDir = join(repoRoot, "apps", "web");
+    const path = join(webDir, "vite.config.ts");
     expect(existsSync(path), "apps/web/vite.config.ts must exist").toBe(true);
     const viteConfig = readFileSync(path, "utf8");
-    expect(viteConfig).toContain("persistState");
-    expect(viteConfig).toContain("../worker/.wrangler/state");
+
+    // npm run dev: the plugin persists to d1PersistPath(), which honours
+    // D1_PERSIST_DIR and otherwise gives a default under .wrangler/state.
+    expect(viteConfig).toMatch(
+      /persistState:\s*\{\s*path:\s*d1PersistPath\(\)\s*\}/,
+    );
+    expect(viteConfig).toContain("process.env.D1_PERSIST_DIR");
+    // The default literal: a path relative to the Vite root (apps/web, where
+    // `npm run dev` runs) or to the worker directory.
+    const viteDefault = captured(
+      viteConfig,
+      /"((?:\.\.\/worker\/)?\.wrangler\/state)\/?"/,
+      "vite.config.ts default state path",
+    );
+    const viteResolved = viteDefault.startsWith("../worker/")
+      ? resolve(webDir, viteDefault)
+      : resolve(workerDir, viteDefault);
+    expect(viteResolved, "npm run dev default").toBe(DEFAULT_STATE_DIR);
+
+    // npm run db:reset (and db:migrate, which it runs): apps/worker, same
+    // default.
+    const workerPackage = JSON.parse(
+      readFileSync(join(workerDir, "package.json"), "utf8"),
+    ) as { scripts?: Record<string, string> };
+    const scripts = workerPackage.scripts ?? {};
+    for (const name of ["db:reset", "db:migrate"]) {
+      const scriptDefault = captured(
+        scripts[name] ?? "",
+        /\$\{D1_PERSIST_DIR:-([^}]+)\}/,
+        `apps/worker ${name}`,
+      );
+      expect(resolve(workerDir, scriptDefault), name).toBe(DEFAULT_STATE_DIR);
+    }
   });
 });
