@@ -157,8 +157,8 @@ La pagina [API Docs](https://cubecobra.com/help/apidocs) non si apre con un clie
 | `details.image_normal` | Presente, non usato | | |
 | Override: `colors`, `cmc` (stringa o numero), `type_line`, `rarity`, `custom_name` | Sulla carta, fuori da `details` | | |
 | `addedTmsp` | Numero o stringa? | | |
-| Cubo privato | `404` | | |
-| CORS | `access-control-allow-origin: *` | | |
+| Cubo privato | `404` | `404`, corpo `Cube not found.`, `content-type: text/html` (7/11/2026, cubo di Alex) | Nessuna: il fake risponde uguale. |
+| CORS | `access-control-allow-origin: *` | `*`, anche sulla risposta 404 | Nessuna. |
 
 ### Cosa aggiornare dopo
 
