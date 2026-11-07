@@ -1,0 +1,132 @@
+# App Draft MTG asincrono – Requisiti v1
+
+Documento online: https://claude.ai/artifact/7Hy8ASeM1wkWBgPJp9BxFu
+Copia del 7 novembre 2026. In caso di differenze, vale il documento online.
+
+## Obiettivo
+
+Una web app per fare draft asincroni di Magic: The Gathering tra amici. L'app si usa facilmente da telefono. I pacchetti si aprono da remoto. Con le carte scelte, i giocatori costruiscono mazzi fisici per giocare dal vivo. Il funzionamento è come il draft di Magic Online o Arena, ma senza pressione sul tempo.
+
+## Ambito della versione 1
+
+- Solo cubi. I set sono fuori ambito.
+- Il cubo si importa solo da un link CubeCobra.
+- Nessun timer sulla scelta. L'app manda solo promemoria.
+- Login e notifiche solo con Discord.
+- Nessuna gestione dei giocatori che abbandonano.
+- Un solo gruppo di amici. Il modello regge già più gruppi e più draft in contemporanea, per una distribuzione futura.
+- Tutto su servizi gratuiti.
+
+## Gruppi e ruoli
+
+- L'app non ha un amministratore unico.
+- Un gruppo è un gruppo di amici con un solo canale Discord.
+- Qualsiasi utente può creare un gruppo e collegare il canale. Discord decide chi ha il permesso sul proprio server. Esempio: il proprietario del server Discord collega il canale una volta, poi tutti i draft del gruppo lo usano.
+- Ogni membro del gruppo può creare un draft quando vuole, senza limiti.
+- Chi crea il draft ne è l'admin. Di solito è il proprietario del cubo.
+
+## Configurazione del draft
+
+Prima dell'avvio l'admin può sincronizzare il cubo da CubeCobra quante volte vuole. Dopo l'avvio il cubo resta bloccato. L'admin imposta questi parametri:
+
+- Lista del cubo (link CubeCobra).
+- Numero di giocatori.
+- Numero di pacchetti per giocatore.
+- Numero di carte per pacchetto.
+- Numero di carte da scegliere per ogni pick (ad esempio pick 1 o pick 2).
+
+Se il cubo non ha abbastanza carte per la configurazione, il draft non può partire. L'app mostra un errore.
+
+L'ordine delle sedie è sempre casuale.
+
+## Dati delle carte
+
+- Dati e immagini delle carte dall'API pubblica di Scryfall.
+
+## Flusso del draft
+
+- Il draft è a turni.
+- Il giocatore apre il pacchetto, sceglie una o due carte (secondo la configurazione) e passa il pacchetto.
+- Quando il giocatore passa, il giocatore successivo riceve una notifica.
+- Se un giocatore non sceglie, l'app manda dei promemoria.
+
+Un round inizia solo quando tutti i giocatori hanno finito il round precedente.
+
+## Promemoria
+
+- Un promemoria ogni 4 ore a chi deve scegliere.
+- Mai un promemoria tra le 00:00 e le 08:00, nel fuso orario del partecipante. Un promemoria che cade in questa fascia parte alle 08:00.
+
+## Accesso
+
+- Ogni utente entra con il suo account Discord. L'app non ha password proprie.
+- L'account Discord identifica il giocatore al tavolo e nelle notifiche del canale.
+
+## Notifiche (Discord)
+
+- Le notifiche vanno nel canale Discord del gruppo.
+- La notifica menziona il giocatore che deve scegliere.
+- Tutti nel canale vedono a che punto è il draft.
+
+## Interfaccia
+
+### Vista del tavolo
+
+- Un tavolo ovale con le sedie dei giocatori intorno. Sotto ogni sedia c'è il nome del giocatore (username).
+- Sedia accesa: il giocatore deve ancora scegliere.
+- Sedia spenta: il giocatore ha già scelto.
+- Su ogni sedia: da quanto tempo il giocatore deve scegliere.
+
+### Barra informazioni
+
+- Pacchetto in corso (es. pacchetto 2 di 3).
+- Pick in corso (es. pick 5 di 15).
+- Direzione di passaggio.
+- Carte prese finora.
+- Carte rimaste nel pacchetto in mano.
+- Pacchetti in coda.
+
+### Schermata del pick
+
+- Le carte si scorrono una alla volta, a tutto schermo.
+- Un comando passa a una vista d'insieme di tutte le carte del pacchetto.
+
+## Fine del draft
+
+- Ogni giocatore riceve la lista delle sue carte.
+- L'amministratore (proprietario del cubo) riceve le liste di tutti i giocatori, per preparare i mazzi fisici se serve.
+
+## Partite e risultati
+
+- Abbinamenti: tutti contro tutti.
+- Uno dei due giocatori inserisce il risultato. Dopo il primo inserimento, l'altro non può più inserirlo.
+- Se i due inseriscono nello stesso momento, vale il risultato del giocatore di casa, cioè il primo nell'abbinamento.
+- L'admin può sempre modificare un risultato.
+- Un pulsante segna un match come «non giocato». Non è un pareggio e non conta nelle statistiche.
+
+## Classifica
+
+- 3 punti per la vittoria, 1 per il pareggio, 0 per la sconfitta.
+- A parità di punti conta la percentuale di game vinte.
+- Nella v1 la classifica è per singolo draft.
+
+## Statistiche
+
+- L'app conserva ogni draft concluso: i pick di ogni giocatore, i mazzi creati e i risultati delle partite.
+- L'app mostra statistiche nel tempo su pick, mazzi e risultati.
+
+## Permessi
+
+- L'amministratore vede tutto.
+- Ogni giocatore vede solo il proprio mazzo.
+- Se l'amministratore gioca, durante il draft non vede i pick degli altri. Vede solo il risultato finale.
+
+## Versioni successive
+
+- Supporto ai set.
+- Import del cubo da testo e da Archidekt.
+- Timer configurabile sulla scelta, che parte quando il giocatore apre la notifica.
+- Regole del draft più flessibili.
+- Gestione del torneo: svizzera o eliminazione diretta.
+- Classifica generale nel tempo.
+- Idea da valutare: draft senza server centrale.

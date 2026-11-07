@@ -1,0 +1,50 @@
+# Avanzamento
+
+Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo file. Un task è `done` quando `npm run check` è verde e la review di design è PASS. `ac:coverage` legge questa tabella.
+
+| Task | Titolo | Stato | Commit | Note |
+| --- | --- | --- | --- | --- |
+| M0-T1 | Scaffold del monorepo | todo | | |
+| M0-T2 | Worker e web in locale | todo | | |
+| M0-T3 | Migrazioni D1 | todo | | |
+| M0-T4 | Harness di test | todo | | |
+| M0-T5 | Fake dei servizi esterni | todo | | |
+| M0-T6 | Prove tecniche | todo | | |
+| M0-T7 | Copertura dei criteri di accettazione | todo | | |
+| M1-T1 | Generatore pseudo-casuale e mescolamento | todo | | |
+| M1-T2 | Pacchetti e sedie | todo | | |
+| M1-T3 | Passi di un pacchetto | todo | | |
+| M1-T4 | Replay: code, direzione e barriera | todo | | |
+| M1-T5 | Validazione del pick | todo | | |
+| M1-T6 | Viste derivate | todo | | |
+| M1-T7 | Eventi da notificare | todo | | |
+| M1-T8 | Test di proprietà | todo | | |
+| M2-T1 | Sessioni e login con Discord | todo | | |
+| M2-T2 | Profilo e fuso orario | todo | | |
+| M2-T3 | Gruppi, membri e inviti | todo | | |
+| M2-T4 | Collegamento del canale | todo | | |
+| M2-T5 | Schermate di login e gruppo | todo | | |
+| M3-T1 | Parser di cubeJSON | todo | | |
+| M3-T2 | Creazione e configurazione del draft | todo | | |
+| M3-T3 | Import nel Worker | todo | | |
+| M3-T4 | Schermata di setup | todo | | |
+| M4-T1 | Lobby e avvio | todo | | |
+| M4-T2 | API del draft | todo | | |
+| M4-T3 | Tavolo ovale e barra informazioni | todo | | |
+| M4-T4 | Schermata del pick | todo | | |
+| M4-T5 | Draft completo end-to-end | todo | | |
+| M5-T1 | Costruzione dei messaggi | todo | | |
+| M5-T2 | Notifiche sugli eventi del draft | todo | | |
+| M5-T3 | Promemoria con il cron | todo | | |
+| M5-T4 | Errori del webhook | todo | | |
+| M6-T1 | Pool ed export | todo | | |
+| M6-T2 | Liste per l'admin | todo | | |
+| M6-T3 | Mazzi | todo | | |
+| M6-T4 | Schermate di fine draft | todo | | |
+| M7-T1 | Abbinamenti tutti contro tutti | todo | | |
+| M7-T2 | Risultati | todo | | |
+| M7-T3 | Classifica | todo | | |
+| M7-T4 | Schermate di partite e classifica | todo | | |
+| M8-T1 | Query delle statistiche | todo | | |
+| M8-T2 | Replay | todo | | |
+| M8-T3 | Schermate di statistiche e replay | todo | | |

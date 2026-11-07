@@ -1,0 +1,508 @@
+# Piano a milestone – v1
+
+Questo piano divide la v1 in task piccoli e testabili. Ogni task cita le sezioni del design che deve rispettare e ha criteri di accettazione (AC) con un id univoco.
+
+## Regole del piano
+
+- Un task è piccolo: in genere meno di 300 righe di codice cambiate, test e fixture esclusi.
+- Ogni AC ha un id, per esempio `M1-T3-AC2`. Il nome del test che lo verifica contiene l'id: `it('M1-T3-AC2: n = 2 e 15 carte danno 7 gruppi da 2 e uno da 1', …)`.
+- Un AC marcato `(manuale)` non ha un test automatico. Alex lo verifica a mano.
+- «Design» indica le sezioni di `02-design-tecnico-v1.md` (o di `01-requisiti-v1.md`) da rispettare.
+- «Parallelo con» indica i task che possono girare insieme, in worktree separati.
+- Tutto in locale. Nessun deploy. Nessuna chiamata a servizi esterni reali nei test: si usano i fake e le fixture.
+- Domande aperte: implementare l'assunzione di default scritta in `decisions.md` e tenerla facile da cambiare.
+- Una deviazione dal design si scrive in `decisions.md` prima di implementarla, e va segnalata ad Alex.
+
+## Struttura del repository
+
+```
+apps/worker        API (Hono), cron, migrazioni D1
+apps/web           React + Vite, mobile first
+packages/engine    motore del draft, TypeScript puro
+packages/shared    tipi, schemi di validazione, parser cubeJSON
+fakes/             fake Discord, fixture CubeCobra e Scryfall
+scripts/           ac-coverage e utilità
+docs/              requisiti, design, piano, decisioni, avanzamento
+```
+
+## Comandi (definiti in M0)
+
+| Comando | Cosa fa |
+| --- | --- |
+| `npm run dev` | Avvia Worker e web in locale, con i fake |
+| `npm run check` | Typecheck, lint, test unit e di integrazione, copertura degli AC |
+| `npm run test:unit` | Test unit (Vitest, Node) |
+| `npm run test:int` | Test di integrazione nel runtime dei Worker, con D1 locale |
+| `npm run test:e2e` | Test end-to-end con Playwright, viewport telefono 390×844 |
+| `npm run db:reset` | Ricrea il D1 locale e applica le migrazioni |
+| `npm run ac:coverage` | Controlla che ogni AC dei task completati abbia un test |
+
+## Dipendenze tra milestone
+
+| Milestone | Dipende da | Può andare in parallelo con |
+| --- | --- | --- |
+| M0 Setup locale e harness | — | — |
+| M1 Motore del draft | M0 | M2, M3-T1 |
+| M2 Login e gruppi | M0 | M1, M3-T1 |
+| M3 Import del cubo | M0, M2-T3 | M1 |
+| M4 Draft giocabile | M1, M2, M3 | M5-T1, M7-T1 |
+| M5 Notifiche | M1, M2-T4, M4-T2 | M6 |
+| M6 Fine draft e mazzi | M4 | M5, M7 |
+| M7 Partite e classifica | M4 | M5, M6 |
+| M8 Statistiche e replay | M6, M7 | — |
+| M9 Deploy | tutte | fuori ambito per ora |
+
+---
+
+## M0 — Setup locale e harness
+
+### M0-T1 Scaffold del monorepo
+
+Design: Hosting gratuito (stack). Dipende da: —. Test: unit.
+
+- M0-T1-AC1: su un clone pulito, `npm install` e `npm run check` finiscono con codice 0.
+- M0-T1-AC2: TypeScript è in modalità `strict` in tutti i pacchetti. Un errore di tipo fa fallire `npm run check`.
+- M0-T1-AC3: ESLint e Prettier sono attivi. Un errore di lint fa fallire `npm run check`.
+- M0-T1-AC4: le cartelle seguono la struttura sopra.
+
+### M0-T2 Worker e web in locale
+
+Design: Architettura; API dell'app. Dipende da: T1. Test: int, e2e.
+
+- M0-T2-AC1: `GET /api/health` risponde 200 con `{"ok":true}`.
+- M0-T2-AC2: `npm run dev` avvia Worker e web. La pagina web mostra lo stato di `/api/health`.
+- M0-T2-AC3: il Worker serve anche la build statica del web, sulla stessa origine delle API.
+
+### M0-T3 Migrazioni D1
+
+Design: Modello dati. Dipende da: T1. Parallelo con: T2. Test: int.
+
+- M0-T3-AC1: la migrazione `0001` crea tutte le tabelle del design con i campi elencati.
+- M0-T3-AC2: un secondo inserimento in `picks` con lo stesso `draft_id + seat_no + seat_pick_no + slot` fallisce. Lo stesso vale per `draft_id + card_idx`.
+- M0-T3-AC3: gli indici del design esistono.
+- M0-T3-AC4: `npm run db:reset` ricrea il D1 locale da zero.
+
+### M0-T4 Harness di test
+
+Design: —. Dipende da: T2, T3. Test: unit, int, e2e.
+
+- M0-T4-AC1: `test:unit` esegue Vitest in Node per `packages/*`.
+- M0-T4-AC2: `test:int` esegue Vitest nel runtime dei Worker (`@cloudflare/vitest-plugin`) con D1 locale isolato per file e migrazioni applicate. Un test d'esempio scrive e legge una riga.
+- M0-T4-AC3: `test:e2e` esegue Playwright con viewport 390×844 contro `npm run dev`. Un test d'esempio apre la home.
+- M0-T4-AC4: un test di integrazione fallisce se il codice chiama un host esterno reale. Le uscite di rete vanno solo ai fake.
+
+### M0-T5 Fake dei servizi esterni
+
+Design: Integrazione Discord; Import del cubo. Dipende da: T2. Parallelo con: T4. Test: int.
+
+- M0-T5-AC1: con `EXTERNALS=fake`, il fake Discord risponde ad authorize, token, `/users/@me` ed Execute Webhook. Salva i messaggi ricevuti. Un endpoint locale li elenca.
+- M0-T5-AC2: la fixture CubeCobra è un `cubeJSON` con almeno 540 carte nel mainboard, almeno 1 duplicato, 1 carta a due facce e 1 carta con `imgUrl`.
+- M0-T5-AC3: la fixture Scryfall contiene le risposte di `/cards/collection` per tutte le carte della fixture CubeCobra, con 1 carta in `not_found`.
+- M0-T5-AC4: `GET /auth/dev-login?user=<nome>` funziona solo con `ENV=local`. Con un altro valore risponde 404.
+- M0-T5-AC5: il repository non contiene segreti reali. `.dev.vars.example` elenca le variabili necessarie.
+
+### M0-T6 Prove tecniche
+
+Design: Promemoria e fascia notturna; Collegare il canale del gruppo; CubeCobra. Dipende da: T4.
+
+- M0-T6-AC1: nel runtime dei Worker, `Intl.DateTimeFormat` con `timeZone` dà l'ora locale giusta per `Europe/Rome`, `America/New_York` e `Asia/Tokyo` in date fisse, con e senza ora legale.
+- M0-T6-AC2 (manuale): `docs/spikes.md` descrive come provare `webhook.incoming` con una app Discord reale e `redirect_uri` su localhost, e riporta l'esito: permessi richiesti e forma della risposta.
+- M0-T6-AC3 (manuale): `docs/spikes.md` riporta la forma reale di `cubeJSON` per un cubo vero e conferma i campi usati dal design. Se la forma è diversa, aggiornare la fixture e il design.
+
+### M0-T7 Copertura dei criteri di accettazione
+
+Design: —. Dipende da: T4. Test: unit.
+
+- M0-T7-AC1: `npm run ac:coverage` legge gli id degli AC da questo file e li cerca nei nomi dei test.
+- M0-T7-AC2: per ogni task in stato `done` in `docs/progress.md`, un AC senza test fa fallire il comando, tranne gli AC `(manuale)`.
+- M0-T7-AC3: `npm run check` esegue anche `ac:coverage`.
+
+---
+
+## M1 — Motore del draft
+
+Tutto in `packages/engine`, TypeScript puro, solo test unit. Nessun accesso a D1 o alla rete.
+
+### M1-T1 Generatore pseudo-casuale e mescolamento
+
+Design: Motore del draft > Avvio. Dipende da: M0.
+
+- M1-T1-AC1: con lo stesso seed, `shuffle` dà sempre la stessa permutazione.
+- M1-T1-AC2: su 100 seed diversi e 540 elementi, nessuna coppia di permutazioni è uguale.
+- M1-T1-AC3: `shuffle` restituisce gli stessi elementi, senza perdite né duplicati.
+- M1-T1-AC4: il motore non usa `Math.random`.
+
+### M1-T2 Pacchetti e sedie
+
+Design: Motore del draft > Avvio. Dipende da: T1.
+
+- M1-T2-AC1: `buildPacks(config, cubeSize, seed)` crea `players × packs_per_player` pacchetti di `pack_size` carte, tutte distinte.
+- M1-T2-AC2: se il cubo non basta, restituisce un errore con il numero di carte mancanti.
+- M1-T2-AC3: `assignSeats(userIds, seed)` dà a ogni giocatore un `seat_no` unico da 0 a `players − 1`, sempre uguale con lo stesso seed.
+- M1-T2-AC4: con lo stesso seed, il pacchetto del round r della sedia s è sempre lo stesso.
+
+### M1-T3 Passi di un pacchetto
+
+Design: Motore del draft > Passi di un pacchetto. Dipende da: M0. Parallelo con: T1, T2.
+
+- M1-T3-AC1: n = 1 e 15 carte danno 15 gruppi da 1.
+- M1-T3-AC2: n = 2 e 15 carte danno 7 gruppi da 2 e un gruppo da 1.
+- M1-T3-AC3: n = 2 e 14 carte danno 7 gruppi da 2.
+- M1-T3-AC4: n = 3 e 15 carte danno 5 gruppi da 3.
+
+### M1-T4 Replay: code, direzione e barriera
+
+Design: Motore del draft > Round e barriera. Dipende da: T2, T3.
+
+- M1-T4-AC1: all'inizio, ogni sedia ha in coda solo il proprio pacchetto del round 1.
+- M1-T4-AC2: nei round dispari un pacchetto passa a `seat_no + 1`, nei round pari a `seat_no − 1`, modulo `players`.
+- M1-T4-AC3: i pacchetti in coda escono in ordine di arrivo.
+- M1-T4-AC4: una sedia che ha finito il round r non riceve pacchetti del round r + 1 finché tutti i pacchetti del round r non sono vuoti.
+- M1-T4-AC5: dopo l'ultimo pick dell'ultimo round lo stato è `done`.
+- M1-T4-AC6: lo stesso ingresso (configurazione, seed, pick) dà sempre lo stesso stato.
+
+### M1-T5 Validazione del pick
+
+Design: Motore del draft > Pick: procedura del server. Dipende da: T4.
+
+- M1-T5-AC1: un pick valido dà il nuovo stato e le righe da scrivere, con `seat_pick_no`, `slot`, `round`, `pack_origin_seat`, `pick_no` e `card_idx`.
+- M1-T5-AC2: una sedia senza pacchetto in testa dà l'errore `NO_PACK`.
+- M1-T5-AC3: una carta che non è nel pacchetto in testa dà l'errore `CARD_NOT_IN_PACK`.
+- M1-T5-AC4: un numero di carte diverso da `min(picks_per_pass, carte rimaste)` dà l'errore `WRONG_PICK_COUNT`.
+- M1-T5-AC5: un `seat_pick_no` diverso da quello atteso dà l'errore `STALE_PICK`.
+- M1-T5-AC6: un pick su un draft in `done` dà l'errore `DRAFT_DONE`.
+
+### M1-T6 Viste derivate
+
+Design: Requisiti > Interfaccia; Motore del draft > Tempi d'attesa. Dipende da: T4.
+
+- M1-T6-AC1: `tableView` dà per ogni sedia i pacchetti in coda, le carte prese, lo stato acceso o spento e l'arrivo del pacchetto in testa.
+- M1-T6-AC2: `infoBar(seat)` dà round corrente e totale, pick corrente e totale, direzione, carte prese, carte rimaste nel pacchetto in mano e pacchetti in coda.
+- M1-T6-AC3: l'arrivo di un pacchetto è il `created_at` del pick che lo passa. All'inizio di un round è il `created_at` dell'ultimo pick del round precedente, o `started_at` per il round 1.
+- M1-T6-AC4: `tableView` non contiene nomi o indici di carte.
+- M1-T6-AC5: `pool(seat)` dà le carte della sedia in ordine di pick.
+
+### M1-T7 Eventi da notificare
+
+Design: Integrazione Discord > Messaggi nel canale; Motore del draft > Pick. Dipende da: T6.
+
+- M1-T7-AC1: dopo un pick, `notifications(prev, next)` contiene `YOUR_TURN` per la sedia vicina solo se la sua coda passa da vuota a non vuota.
+- M1-T7-AC2: contiene `ROUND_STARTED`, con tutte le sedie, quando inizia un nuovo round.
+- M1-T7-AC3: contiene `DRAFT_DONE` dopo l'ultimo pick.
+- M1-T7-AC4: non contiene `YOUR_TURN` se la coda della vicina era già non vuota.
+
+### M1-T8 Test di proprietà
+
+Design: Motore del draft > Test del motore. Dipende da: T5, T7.
+
+- M1-T8-AC1: 500 draft casuali (2–8 giocatori, 1–4 pacchetti, 5–15 carte, pick da 1 a 3) giocati fino alla fine con pick validi casuali: ogni carta dei pacchetti è presa una sola volta.
+- M1-T8-AC2: alla fine, ogni giocatore ha `packs_per_player × pack_size` carte.
+- M1-T8-AC3: rigiocare i pick salvati dà uno stato finale identico.
+
+---
+
+## M2 — Login e gruppi
+
+Tutto con il fake Discord.
+
+### M2-T1 Sessioni e login con Discord
+
+Design: Integrazione Discord > Login con OAuth2; Permessi e sicurezza > Regole. Dipende da: M0.
+
+- M2-T1-AC1: `/auth/discord/login` reindirizza ad authorize con `response_type=code`, `scope=identify` e `state`, e imposta il cookie dello `state`.
+- M2-T1-AC2: un callback con `state` diverso dal cookie risponde 400 e non crea la sessione.
+- M2-T1-AC3: un callback con `iss` diverso da `https://discord.com` risponde 400.
+- M2-T1-AC4: un callback valido crea o aggiorna l'utente e imposta il cookie di sessione `HttpOnly`, `Secure`, `SameSite=Lax`, con scadenza.
+- M2-T1-AC5: lo scambio del code usa `application/x-www-form-urlencoded`.
+- M2-T1-AC6: il token di Discord non è salvato in D1.
+
+### M2-T2 Profilo e fuso orario
+
+Design: Modello dati (`users.timezone`). Dipende da: T1. Parallelo con: T3.
+
+- M2-T2-AC1: `PUT /api/me` con un fuso IANA valido lo salva.
+- M2-T2-AC2: un fuso non valido risponde 400.
+- M2-T2-AC3: un utente nuovo ha `Europe/Rome`.
+- M2-T2-AC4: senza sessione risponde 401.
+
+### M2-T3 Gruppi, membri e inviti
+
+Design: Requisiti > Gruppi e ruoli; API dell'app. Dipende da: T1. Parallelo con: T2.
+
+- M2-T3-AC1: `POST /api/groups` crea il gruppo. Chi lo crea è proprietario e membro.
+- M2-T3-AC2: `POST /api/groups/:id/invites` crea un token lungo con scadenza. `POST /api/invites/:token/join` aggiunge l'utente al gruppo.
+- M2-T3-AC3: un token scaduto o sconosciuto risponde 404.
+- M2-T3-AC4: un non membro che chiama `GET /api/groups/:id` riceve 404.
+- M2-T3-AC5: entrare due volte nello stesso gruppo non crea duplicati.
+
+### M2-T4 Collegamento del canale
+
+Design: Integrazione Discord > Collegare il canale del gruppo, con il WARNING sul token. Dipende da: T3.
+
+- M2-T4-AC1: il flusso `webhook.incoming` (fake) salva `webhook_id`, `discord_guild_id`, `discord_channel_id` e il token cifrato con AES-GCM. La chiave viene dai secret.
+- M2-T4-AC2: il token in chiaro non compare in D1, nelle risposte delle API né nei log catturati dal test.
+- M2-T4-AC3: dopo il collegamento, il canale riceve un messaggio di prova (visibile nel fake).
+- M2-T4-AC4: piano B: `PUT /api/groups/:id/webhook` con un URL di webhook Discord valido dà lo stesso risultato. Un URL non Discord risponde 400.
+- M2-T4-AC5: un nuovo collegamento sostituisce il webhook precedente.
+
+### M2-T5 Schermate di login e gruppo
+
+Design: Requisiti > Accesso. Dipende da: T1–T4. Test: e2e.
+
+- M2-T5-AC1: su telefono, un utente entra (dev-login), crea un gruppo e copia il link d'invito.
+- M2-T5-AC2: un secondo utente apre il link, entra e si unisce al gruppo.
+- M2-T5-AC3: dopo il login il browser manda il fuso orario a `PUT /api/me`.
+- M2-T5-AC4: la pagina del gruppo mostra i membri e lo stato del canale: collegato o da collegare.
+
+---
+
+## M3 — Import del cubo
+
+### M3-T1 Parser di cubeJSON
+
+Design: Import del cubo > CubeCobra. Dipende da: M0. Parallelo con: M1, M2. Test: unit, in `packages/shared`.
+
+- M3-T1-AC1: estrae l'id dai link `https://cubecobra.com/cube/list/<id>` e `https://cubecobra.com/cube/overview/<id>`, con short id o UUID.
+- M3-T1-AC2: dalla fixture legge solo `cards.mainboard`, con `scryfall_id`, nome, tipo, cmc, colori, `parsed_cost` e layout.
+- M3-T1-AC3: `imgUrl` e `imgBackUrl` hanno la precedenza. `details.image_normal` non è mai usato.
+- M3-T1-AC4: un duplicato produce due righe.
+- M3-T1-AC5: un JSON con forma inattesa dà un errore leggibile, senza crash.
+
+### M3-T2 Creazione e configurazione del draft
+
+Design: Requisiti > Configurazione del draft; API dell'app. Dipende da: M2-T3. Parallelo con: T1.
+
+- M3-T2-AC1: `POST /api/groups/:id/drafts` crea un draft in `setup`. Chi lo crea è l'admin.
+- M3-T2-AC2: `PATCH /api/drafts/:id` accetta i valori nei limiti di `decisions.md` (A-009). Altri valori rispondono 400.
+- M3-T2-AC3: la risposta dice se il cubo basta e, se non basta, quante carte mancano.
+- M3-T2-AC4: un `PATCH` dopo l'avvio risponde 409.
+- M3-T2-AC5: l'admin apre la lobby (`setup` → `lobby`) solo con il cubo importato e la configurazione valida.
+
+### M3-T3 Import nel Worker
+
+Design: Import del cubo; Modello dati. Dipende da: T1, T2.
+
+- M3-T3-AC1: la prima chiamata con la lista compatta crea le righe in `cube_cards` senza immagini e risponde con il numero di lotti mancanti.
+- M3-T3-AC2: ogni chiamata successiva completa al massimo 75 carte con Scryfall (fake), con gli header `User-Agent` e `Accept`.
+- M3-T3-AC3: le carte in `not_found` sono riportate all'admin.
+- M3-T3-AC4: una nuova sincronizzazione sostituisce la copia precedente.
+- M3-T3-AC5: con il draft in `running` o `done`, l'import risponde 409.
+- M3-T3-AC6: solo l'admin del draft può importare. Un altro membro riceve 403, un non membro 404.
+- M3-T3-AC7: la funzione pura che trasforma un lotto da 75 carte gira in meno di 2 ms in Node. È un indicatore del limite di 10 ms di CPU.
+
+### M3-T4 Schermata di setup
+
+Design: Import del cubo; Requisiti > Configurazione del draft. Dipende da: T1–T3. Test: e2e, con le chiamate a CubeCobra intercettate e servite dalla fixture.
+
+- M3-T4-AC1: l'admin incolla il link e vede il progresso dell'import e il numero di carte.
+- M3-T4-AC2: un cubo privato (`404` dalla fixture) mostra come renderlo «non in elenco».
+- M3-T4-AC3: le carte non trovate sono elencate.
+- M3-T4-AC4: il pulsante «Sincronizza» ripete l'import. Dopo l'avvio non c'è più.
+- M3-T4-AC5: l'errore «carte insufficienti» mostra quante carte mancano.
+
+---
+
+## M4 — Draft giocabile
+
+### M4-T1 Lobby e avvio
+
+Design: Motore del draft > Avvio; API dell'app. Dipende da: M1, M3.
+
+- M4-T1-AC1: un membro si iscrive e si ritira prima dell'avvio. Un non membro riceve 404.
+- M4-T1-AC2: un avvio con iscritti diversi da `players` risponde 409 con un messaggio chiaro (assunzione A-005).
+- M4-T1-AC3: un avvio valido salva il seed, assegna i `seat_no` con il motore, mette `status = running` e `started_at`.
+- M4-T1-AC4: dopo l'avvio, l'import risponde 409.
+- M4-T1-AC5: il messaggio «draft iniziato» arriva al webhook del gruppo (fake) con le menzioni di tutti i giocatori.
+
+### M4-T2 API del draft
+
+Design: Motore del draft > Pick: procedura del server; API dell'app; Permessi e sicurezza. Dipende da: T1.
+
+- M4-T2-AC1: `GET /api/drafts/:id/pack` dà il pacchetto in testa e il `seat_pick_no` atteso. Senza pacchetto dà `{"pack":null}`.
+- M4-T2-AC2: un `POST /api/drafts/:id/picks` valido scrive le righe in un solo batch e risponde con il nuovo stato della sedia.
+- M4-T2-AC3: due `POST` con lo stesso `seat_pick_no` in parallelo: uno risponde 200, l'altro 409. In D1 c'è un solo pick.
+- M4-T2-AC4: gli errori del motore rispondono 400 con il codice (`CARD_NOT_IN_PACK`, `WRONG_PICK_COUNT`). `STALE_PICK` risponde 409.
+- M4-T2-AC5: la risposta di `GET /api/drafts/:id/table` non contiene nomi o indici di carte.
+- M4-T2-AC6: nessuna API permette a un giocatore di leggere il pacchetto di un altro.
+
+### M4-T3 Tavolo ovale e barra informazioni
+
+Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parallelo con: T4. Test: e2e e revisione UI.
+
+- M4-T3-AC1: il tavolo è ovale, con una sedia per giocatore e il nome sotto ogni sedia.
+- M4-T3-AC2: la sedia è accesa se il giocatore ha pacchetti in coda, spenta altrimenti.
+- M4-T3-AC3: toccando una sedia si vede da quanto tempo il giocatore aspetta.
+- M4-T3-AC4: la barra mostra pacchetto e pick in corso, direzione, carte prese, carte rimaste e pacchetti in coda.
+- M4-T3-AC5: la pagina si aggiorna ogni 30 secondi e quando torna in primo piano.
+- M4-T3-AC6: a 390×844 la pagina non ha scroll orizzontale.
+
+### M4-T4 Schermata del pick
+
+Design: Requisiti > Schermata del pick; Import del cubo > Immagini. Dipende da: T2. Parallelo con: T3. Test: e2e e revisione UI.
+
+- M4-T4-AC1: le carte si scorrono una alla volta, a tutto schermo, con swipe e con frecce.
+- M4-T4-AC2: un pulsante passa alla vista d'insieme del pacchetto e torna indietro.
+- M4-T4-AC3: con pick 2 si selezionano 2 carte (o quelle rimaste) prima di confermare. Il pulsante di conferma è disattivato con un numero sbagliato.
+- M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo o lo stato «in attesa».
+- M4-T4-AC5: una risposta 409 ricarica il pacchetto senza mostrare errori all'utente.
+- M4-T4-AC6: le immagini vengono da `cards.scryfall.io` o da `imgUrl`, senza tagli né sovrapposizioni.
+
+### M4-T5 Draft completo end-to-end
+
+Design: tutto il flusso del draft. Dipende da: T3, T4. Test: e2e.
+
+- M4-T5-AC1: 3 utenti (dev-login) completano un draft con pick 1 e 2 pacchetti da 5 carte.
+- M4-T5-AC2: 3 utenti completano un draft con pick 2 e 2 pacchetti da 5 carte. L'ultimo pick di ogni pacchetto è da 1 carta.
+- M4-T5-AC3: alla fine lo stato è `done` e ogni giocatore ha 10 carte.
+
+---
+
+## M5 — Notifiche
+
+### M5-T1 Costruzione dei messaggi
+
+Design: Integrazione Discord > Messaggi nel canale; Promemoria e fascia notturna. Dipende da: M1-T7. Parallelo con: M4. Test: unit.
+
+- M5-T1-AC1: ogni tipo di messaggio (inizio, tocca a te, promemoria, nuovo round, fine) ha `content` di massimo 2000 caratteri, il link al draft e `allowed_mentions.users` con solo gli utenti menzionati.
+- M5-T1-AC2: un nome di draft che contiene `@everyone` o `<@123>` non produce menzioni in più.
+- M5-T1-AC3: se il giocatore menzionato è tra le 00:00 e le 07:59 nel suo fuso, il messaggio «tocca a te» ha `flags = 4096` (assunzione A-001).
+
+### M5-T2 Notifiche sugli eventi del draft
+
+Design: Motore del draft > Pick: procedura del server, passi 6 e 7. Dipende da: T1, M4-T2.
+
+- M5-T2-AC1: un pick che riempie una coda vuota manda «tocca a te» alla sedia vicina (fake).
+- M5-T2-AC2: un pick verso una coda già piena non manda messaggi.
+- M5-T2-AC3: la fine di un round manda «nuovo round». La fine del draft manda «draft finito».
+- M5-T2-AC4: un errore del webhook non annulla il pick. Il pick resta salvato e l'errore è registrato.
+
+### M5-T3 Promemoria con il cron
+
+Design: Integrazione Discord > Promemoria e fascia notturna. Dipende da: T1. Test: int, con orologio iniettato.
+
+- M5-T3-AC1: una sedia in attesa da 3 h 59 min non riceve promemoria. Da 4 h lo riceve.
+- M5-T3-AC2: dopo un promemoria, il successivo arriva solo dopo altre 4 ore.
+- M5-T3-AC3: un giocatore a Roma con scadenza alle 02:00 locali non riceve promemoria fino al cron delle 08:00 locali.
+- M5-T3-AC4: in un draft con giocatori in fusi diversi, ognuno segue il proprio fuso.
+- M5-T3-AC5: il cron manda un solo messaggio per draft, con tutte le menzioni dovute.
+- M5-T3-AC6: un draft che non è in `running` non riceve promemoria.
+
+### M5-T4 Errori del webhook
+
+Design: Integrazione Discord > Rate limit. Dipende da: T1.
+
+- M5-T4-AC1: una risposta 429 fa ripetere la chiamata dopo `retry_after`, al massimo 3 volte.
+- M5-T4-AC2: una risposta 404 segna il canale del gruppo come non valido. Dopo, nessuna chiamata parte verso quel webhook.
+- M5-T4-AC3 (e2e): la pagina del gruppo mostra «canale da ricollegare».
+
+---
+
+## M6 — Fine draft e mazzi
+
+### M6-T1 Pool ed export
+
+Design: API dell'app (`/pool`); Requisiti > Fine del draft. Dipende da: M4.
+
+- M6-T1-AC1: `GET /api/drafts/:id/pool` dà le carte del giocatore. `pool.txt` dà una riga per carta nel formato `1 Nome carta` (assunzione A-006).
+- M6-T1-AC2: durante il draft dà il pool parziale.
+
+### M6-T2 Liste per l'admin
+
+Design: Permessi e sicurezza > Chi vede cosa. Dipende da: T1.
+
+- M6-T2-AC1: admin che gioca, draft in `running`: `/pools` risponde 403.
+- M6-T2-AC2: admin che gioca, draft in `done`: `/pools` risponde 200 con le liste di tutti.
+- M6-T2-AC3: admin che non gioca: `/pools` risponde 200 anche durante il draft.
+- M6-T2-AC4: un giocatore che non è admin riceve 403.
+
+### M6-T3 Mazzi
+
+Design: Mazzi, partite e classifica > Mazzi. Dipende da: T1.
+
+- M6-T3-AC1: `PUT /api/drafts/:id/deck` salva main, side e terre base. Una carta fuori dal proprio pool risponde 400.
+- M6-T3-AC2: un secondo `PUT` sostituisce il mazzo.
+- M6-T3-AC3: il mazzo si salva solo con il draft in `done`.
+
+### M6-T4 Schermate di fine draft
+
+Design: Requisiti > Fine del draft. Dipende da: T1–T3. Test: e2e.
+
+- M6-T4-AC1: il giocatore vede il pool ordinato per colore e costo e lo copia in testo.
+- M6-T4-AC2: il giocatore costruisce il mazzo (main, side, terre base) dal telefono.
+- M6-T4-AC3: l'admin scarica le liste di tutti in un file di testo.
+
+---
+
+## M7 — Partite e classifica
+
+### M7-T1 Abbinamenti tutti contro tutti
+
+Design: Mazzi, partite e classifica > Partite. Dipende da: M0. Parallelo con: M4, M5, M6. Test: unit.
+
+- M7-T1-AC1: con n pari ci sono n × (n − 1) / 2 partite e ogni coppia gioca una sola volta.
+- M7-T1-AC2: con n dispari vale lo stesso, con un riposo per turno.
+- M7-T1-AC3: in ogni coppia il primo giocatore è `home`.
+- M7-T1-AC4 (int): alla fine del draft il server crea le partite una sola volta, anche se l'evento arriva due volte.
+
+### M7-T2 Risultati
+
+Design: Mazzi, partite e classifica > Risultati. Dipende da: T1, M4.
+
+- M7-T2-AC1: un giocatore della partita inserisce il risultato e la partita passa a `reported`.
+- M7-T2-AC2: un secondo inserimento risponde 409 con il risultato salvato (assunzione A-002).
+- M7-T2-AC3: un giocatore che non è nella partita riceve 403.
+- M7-T2-AC4: l'admin cambia un risultato. Il server salva il nuovo risultato e `edited_by_admin_at`.
+- M7-T2-AC5: «non giocato» mette `not_played`. La partita non conta in classifica.
+- M7-T2-AC6: un risultato non valido risponde 400 (per esempio game negative, o più di 3 game in una partita al meglio di 3, assunzione A-003).
+
+### M7-T3 Classifica
+
+Design: Mazzi, partite e classifica > Classifica del draft. Dipende da: T2. Test: unit e int.
+
+- M7-T3-AC1: vittoria 3 punti, pareggio 1, sconfitta 0.
+- M7-T3-AC2: a parità di punti, l'ordine segue la percentuale di game vinte (vinte ÷ giocate, patte incluse).
+- M7-T3-AC3: le partite `pending` e `not_played` non contano.
+
+### M7-T4 Schermate di partite e classifica
+
+Design: Requisiti > Partite e risultati; Classifica. Dipende da: T2, T3. Test: e2e.
+
+- M7-T4-AC1: ogni giocatore vede le sue partite e inserisce un risultato dal telefono.
+- M7-T4-AC2: la classifica si aggiorna dopo un risultato.
+- M7-T4-AC3: l'admin modifica un risultato.
+
+---
+
+## M8 — Statistiche e replay
+
+### M8-T1 Query delle statistiche
+
+Design: Statistiche. Dipende da: M6, M7. Test: int, su un dataset fisso di 2 draft di prova.
+
+- M8-T1-AC1: posizione media di pick per `oracle_id`, uguale al valore atteso del dataset.
+- M8-T1-AC2: carte prese più spesso come primo pick.
+- M8-T1-AC3: colori dei mazzi di ogni giocatore.
+- M8-T1-AC4: record e percentuale di game vinte di ogni giocatore.
+- M8-T1-AC5: percentuale di vittorie per coppia di colori.
+- M8-T1-AC6: percentuale di vittorie delle carte giocate nel main.
+- M8-T1-AC7: le partite `not_played` e i draft non in `done` sono esclusi.
+
+### M8-T2 Replay
+
+Design: Statistiche (replay); Permessi. Dipende da: M1, M4.
+
+- M8-T2-AC1: `/replay` risponde solo con il draft in `done`. Altrimenti risponde 409.
+- M8-T2-AC2: il replay ricostruisce ogni pick in ordine e coincide con lo stato finale.
+
+### M8-T3 Schermate di statistiche e replay
+
+Test: e2e. Dipende da: T1, T2.
+
+- M8-T3-AC1: la pagina delle statistiche del gruppo si legge bene a 390×844.
+- M8-T3-AC2: il replay va avanti e indietro pick per pick.
+
+---
+
+## M9 — Deploy (fuori ambito per ora)
+
+Solo quando Alex lo chiede: account Cloudflare, `wrangler deploy`, app Discord reale, secret di produzione, dominio `*.workers.dev`, prova reale di `webhook.incoming`.
