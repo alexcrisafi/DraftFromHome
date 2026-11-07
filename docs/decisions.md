@@ -53,6 +53,7 @@ Domande aperte per Alex. Fino alla risposta, gli agenti implementano l'assunzion
 | A-010 | Come si apre la lobby. | `PATCH /api/drafts/:id` con `status: "lobby"`. È un dettaglio che il design non specifica. | M3-T2 |
 | A-011 | Con pick 2, «pick 5 di 15» conta le carte o le scelte? | Le scelte. Con 15 carte e pick 2 il totale è 8 (7 da 2 e 1 da 1). La barra mostra «pick 3 di 8». | M1-T6, M4-T3 |
 | A-012 | Tempo d'attesa sulle sedie: sempre visibile o solo toccando? | Sempre visibile sotto ogni sedia, come nei requisiti. Toccando la sedia si vede il dettaglio. | M4-T3 |
+| A-013 | Import del cubo: valori della carta o modifiche del proprietario del cubo? CubeCobra permette di cambiare `colors`, `cmc`, `type_line`, `rarity` e il nome di una carta. | I valori di `details`, come dice il design. Le modifiche del proprietario si ignorano. Da rivedere dopo la prova M0-T6-AC3. | M3-T1 |
 
 ## Deviazioni dal design
 

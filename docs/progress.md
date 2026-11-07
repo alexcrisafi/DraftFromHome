@@ -8,9 +8,9 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M0-T2 | Worker e web in locale | done | 6242011 | Dev con `@cloudflare/vite-plugin` (D-017). `check` include test:unit e test:int. |
 | M0-T3 | Migrazioni D1 | done | a4ea155 | SQL a mano + schema Drizzle allineato da test (D-018). |
 | M0-T4 | Harness di test | done | d65f363 | Guard su fetch + outboundService (D-019). 1 ciclo correttivo: URL `.invalid` nel test del secondo livello. |
-| M0-T5 | Fake dei servizi esterni | done | | Diviso in M0-T5a (bef9f3b) e M0-T5b, D-020 e D-021. Un ciclo correttivo per parte. |
-| M0-T6 | Prove tecniche | todo | | |
-| M0-T7 | Copertura dei criteri di accettazione | todo | | |
+| M0-T5 | Fake dei servizi esterni | done | c6f6744 | Diviso in M0-T5a (bef9f3b) e M0-T5b, D-020 e D-021. Un ciclo correttivo per parte. |
+| M0-T6 | Prove tecniche | done | | AC1 automatico (25 test). AC2 e AC3 manuali: procedure in docs/spikes.md, esito da fare (Alex), prima di M2-T4 e M3. |
+| M0-T7 | Copertura dei criteri di accettazione | doing | | |
 | M1-T1 | Generatore pseudo-casuale e mescolamento | todo | | |
 | M1-T2 | Pacchetti e sedie | todo | | |
 | M1-T3 | Passi di un pacchetto | todo | | |
