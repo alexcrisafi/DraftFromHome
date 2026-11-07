@@ -1,0 +1,15 @@
+# Copy to apps/worker/.dev.vars (git-ignored) for local secrets. Optional:
+# `npm run dev` and the tests already set ENV=local and EXTERNALS=fake (D-020).
+# Never commit real values.
+
+# local: enables /auth/dev-login (M0-T5). Deployed Worker: production.
+ENV=local
+# fake: external services answered by the fakes (M0-T5). real: the network.
+EXTERNALS=fake
+# Discord app OAuth2 credentials (M2-T1, M2-T4).
+DISCORD_CLIENT_ID=fake-client-id
+DISCORD_CLIENT_SECRET=fake-client-secret
+# 32 random bytes, base64, to encrypt webhook tokens (M2-T4).
+WEBHOOK_ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+# Public URL of the app, for OAuth redirect_uri and links in messages (M2-T1, M5).
+APP_BASE_URL=http://localhost:5173

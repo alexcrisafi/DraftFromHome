@@ -9,15 +9,19 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test:int": "CLOUDFLARE_CF_FETCH_ENABLED=false vitest run",
-    "types": "wrangler types",
-    "db:reset": "rm -rf \"${D1_PERSIST_DIR:-.wrangler/state}/v3/d1\" && CI=1 CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_SEND_METRICS=false wrangler d1 migrations apply DB --local --persist-to \"${D1_PERSIST_DIR:-.wrangler/state}\""
+    "types": "wrangler types --strict-vars=false",
+    "db:migrate": "CI=1 CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_SEND_METRICS=false wrangler d1 migrations apply DB --local --persist-to \"${D1_PERSIST_DIR:-.wrangler/state}\"",
+    "db:reset": "rm -rf \"${D1_PERSIST_DIR:-.wrangler/state}/v3/d1\" && npm run db:migrate"
   },
   "dependencies": {
+    "@mtg-draft/fakes": "*",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4.13.17"
+    "hono": "^4.13.17",
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.6.0",
+    "@hono/node-server": "^2.1.6",
     "wrangler": "^4.158.0"
   }
 }

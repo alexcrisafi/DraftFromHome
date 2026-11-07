@@ -9,7 +9,14 @@
   "assets": {
     // The directory is filled in by @cloudflare/vite-plugin at build time.
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/auth/*"],
+    "run_worker_first": ["/api/*", "/auth/*", "/__fakes/*"],
+  },
+  // Safe defaults for deploy (D-020): no dev-login, no fakes. `npm run dev`
+  // (apps/web/vite.config.ts) and the tests (vitest.config.ts) set
+  // ENV=local and EXTERNALS=fake.
+  "vars": {
+    "ENV": "production",
+    "EXTERNALS": "real",
   },
   "d1_databases": [
     {

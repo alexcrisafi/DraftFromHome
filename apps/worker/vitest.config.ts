@@ -1,6 +1,11 @@
 import path from "node:path";
+import type { AddressInfo } from "node:net";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import { serve } from "@hono/node-server";
 import { defineConfig } from "vitest/config";
+// Relative path, not "@mtg-draft/fakes": Vite bundles relative imports of the
+// config file, while Node would load the package's TypeScript sources itself.
+import { discordFake } from "../../fakes/src/index.ts";
 import { isAllowedTestUrl } from "./test/network-allowlist.ts";
 
 // Second network block (D-019), below the fetch guard: every outbound request
@@ -22,11 +27,32 @@ async function outboundService(request: Request): Promise<Response> {
   });
 }
 
+// The Discord fake on a local Node server, so a test can check that the
+// outboundService forwards an allowed request (M0-T5, D-019). Worker code does
+// not use it: in fake mode createExternalFetch serves the fakes in process.
+async function startLocalDiscordFake(): Promise<string> {
+  const info = await new Promise<AddressInfo>((resolve) => {
+    const server = serve(
+      {
+        fetch: (request) => discordFake.fetch(request),
+        port: 0,
+        hostname: "127.0.0.1",
+        overrideGlobalObjects: false,
+      },
+      resolve,
+    );
+    server.unref();
+  });
+  return `http://127.0.0.1:${info.port}`;
+}
+
 export default defineConfig(async () => {
   // Read in Node.js; test/apply-migrations.ts applies them inside workerd.
   const migrations = await readD1Migrations(
     path.join(import.meta.dirname, "migrations"),
   );
+
+  const localFakeOrigin = await startLocalDiscordFake();
 
   return {
     plugins: [
@@ -34,7 +60,13 @@ export default defineConfig(async () => {
         wrangler: { configPath: "./wrangler.jsonc" },
         remoteBindings: false,
         miniflare: {
-          bindings: { TEST_MIGRATIONS: migrations },
+          bindings: {
+            TEST_MIGRATIONS: migrations,
+            // Override the safe wrangler.jsonc defaults (D-020).
+            ENV: "local",
+            EXTERNALS: "fake",
+            TEST_LOCAL_FAKE_ORIGIN: localFakeOrigin,
+          },
           outboundService,
         },
       }),

@@ -2,17 +2,34 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-export default defineConfig({
-  plugins: [
-    react(),
-    cloudflare({
-      configPath: "../worker/wrangler.jsonc",
-      remoteBindings: false,
-      inspectorPort: false,
-      // Same local D1 state as `npm run db:reset` (apps/worker/.wrangler/state).
-      persistState: { path: "../worker/.wrangler/state" },
-    }),
-  ],
-  server: { port: 5173, strictPort: true },
-  preview: { port: 4173, strictPort: true },
+export default defineConfig(({ command, isPreview }) => {
+  // `npm run dev` only: local mode with fakes (D-020), so `.dev.vars` is
+  // optional. EXTERNALS=real in the shell uses the real services. Build and
+  // preview keep the wrangler.jsonc defaults (ENV=production, EXTERNALS=real).
+  // Precedence in dev (wrangler getVarsForDev): wrangler.jsonc vars, then
+  // these values, then apps/worker/.dev.vars (or .env when there is no
+  // .dev.vars), which override both.
+  const isDev = command === "serve" && isPreview !== true;
+  const devVars = {
+    ENV: "local",
+    EXTERNALS: process.env.EXTERNALS ?? "fake",
+  };
+
+  return {
+    plugins: [
+      react(),
+      cloudflare({
+        configPath: "../worker/wrangler.jsonc",
+        remoteBindings: false,
+        inspectorPort: false,
+        // Same local D1 state as `npm run db:reset` (apps/worker/.wrangler/state).
+        persistState: { path: "../worker/.wrangler/state" },
+        ...(isDev && {
+          config: (worker) => ({ vars: { ...worker.vars, ...devVars } }),
+        }),
+      }),
+    ],
+    server: { port: 5173, strictPort: true },
+    preview: { port: 4173, strictPort: true },
+  };
 });
