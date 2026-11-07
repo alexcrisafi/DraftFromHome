@@ -21,6 +21,15 @@ Decise con Alex il 7 novembre 2026.
 | D-011 | Login e notifiche solo con Discord. Nessun timer sulla scelta. Nessuna gestione degli abbandoni nella v1. |
 | D-012 | Il codice si scrive in Claude Code con un harness a più agenti, un task piccolo alla volta. |
 
+Decise da Claude il 7 novembre 2026, su delega di Alex. Da rivedere alla review di M0.
+
+| Id | Decisione |
+| --- | --- |
+| D-013 | TypeScript fissato a `6.0.x` (6.0.3). La 7 è uscita, ma typescript-eslint 8.72 supporta solo TypeScript < 6.1. |
+| D-014 | Drizzle ORM `0.45.x` e drizzle-kit `0.31.x`, le ultime stabili. La 1.0 è ancora release candidate. |
+| D-015 | Versioni di partenza (verificate su npm il 7 novembre 2026): wrangler 4.158, `@cloudflare/vitest-plugin` 1.6, vitest 5.1, hono 4.13, vite 8.3, `@vitejs/plugin-react` 6.2, react 19.3, `@playwright/test` 1.65, fast-check 4.10, zod 4.6. Node ≥ 22. |
+| D-016 | Correzioni al piano dalla review iniziale: harness di test in M0-T2, `npm run check` che cresce per task, fake locali di CubeCobra e Scryfall (M0-T5-AC6), logout (M2-T1-AC7), revoca degli inviti (M2-T3-AC6), test unico «404 ai non membri» (M4-T2-AC7), tempo d'attesa sempre visibile (M4-T3-AC3), soglia di prestazione tollerante (M3-T3-AC7). |
+
 ## Assunzioni in attesa di conferma
 
 Domande aperte per Alex. Fino alla risposta, gli agenti implementano l'assunzione di default e la tengono facile da cambiare (una costante o un'opzione, non logica sparsa).
@@ -37,6 +46,8 @@ Domande aperte per Alex. Fino alla risposta, gli agenti implementano l'assunzion
 | A-008 | Primo draft vero con gli amici. | Dopo la milestone M6. | Piano |
 | A-009 | Limiti della configurazione. | `players` 2–8, `packs_per_player` 1–5, `pack_size` 5–20, `picks_per_pass` 1–3 e mai più di `pack_size`. | M3-T2 |
 | A-010 | Come si apre la lobby. | `PATCH /api/drafts/:id` con `status: "lobby"`. È un dettaglio che il design non specifica. | M3-T2 |
+| A-011 | Con pick 2, «pick 5 di 15» conta le carte o le scelte? | Le scelte. Con 15 carte e pick 2 il totale è 8 (7 da 2 e 1 da 1). La barra mostra «pick 3 di 8». | M1-T6, M4-T3 |
+| A-012 | Tempo d'attesa sulle sedie: sempre visibile o solo toccando? | Sempre visibile sotto ogni sedia, come nei requisiti. Toccando la sedia si vede il dettaglio. | M4-T3 |
 
 ## Deviazioni dal design
 
@@ -44,3 +55,6 @@ Ogni deviazione si scrive qui prima di implementarla. Alex la approva alla revie
 
 | Id | Data | Task | Cosa cambia | Perché | Approvata |
 | --- | --- | --- | --- | --- | --- |
+| DEV-001 | 2026-11-07 | M0-T3, M5-T4 | Nuovo campo `groups.webhook_status`: `ok` o `invalid`. | Il design chiede di segnare il gruppo quando il webhook risponde 404, ma il modello dati non ha un campo. | Delegata da Alex il 7 novembre 2026. Da confermare alla review di M0. |
+| DEV-002 | 2026-11-07 | M0-T3, M2-T3 | Nuovo campo `group_invites.revoked_at` e endpoint `DELETE /api/groups/:id/invites/:token`. | Il design dice che un invito si può revocare, ma non ha né campo né endpoint. | Delegata da Alex il 7 novembre 2026. Da confermare alla review di M0. |
+| DEV-003 | 2026-11-07 | M2-T4 | Endpoint `PUT /api/groups/:id/webhook` (piano B, URL incollato) aggiunto alla tabella delle API. | Il piano lo usa in M2-T4-AC4, il design lo cita solo nel testo. | Delegata da Alex il 7 novembre 2026. Da confermare alla review di M0. |

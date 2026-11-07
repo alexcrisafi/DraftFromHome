@@ -42,9 +42,9 @@ Il database è D1 (SQLite). La tabella `picks` è il registro delle decisioni: l
 | --- | --- | --- |
 | `users` | `id`, `discord_id`, `username`, `display_name`, `avatar`, `timezone` | Il server crea la riga al primo login. `timezone` è un fuso IANA, letto dal browser a ogni login. Valore iniziale: `Europe/Rome`. |
 | `sessions` | `id`, `user_id`, `expires_at` | Sessione dell'app dopo il login. |
-| `groups` | `id`, `name`, `owner_user_id`, `discord_guild_id`, `discord_channel_id`, `webhook_id`, `webhook_token`, `created_at` | Un canale per gruppo. Il server cifra `webhook_token`. |
+| `groups` | `id`, `name`, `owner_user_id`, `discord_guild_id`, `discord_channel_id`, `webhook_id`, `webhook_token`, `webhook_status`, `created_at` | Un canale per gruppo. Il server cifra `webhook_token`. `webhook_status`: `ok` o `invalid` (DEV-001). |
 | `group_members` | `group_id`, `user_id`, `joined_at` | Chiave primaria: `group_id` + `user_id`. |
-| `group_invites` | `token`, `group_id`, `created_by`, `expires_at` | Link d'invito al gruppo. |
+| `group_invites` | `token`, `group_id`, `created_by`, `expires_at`, `revoked_at` | Link d'invito al gruppo. `revoked_at` è vuoto finché l'invito è valido (DEV-002). |
 | `drafts` | `id`, `group_id`, `admin_user_id`, `admin_plays`, `status`, `cubecobra_id`, `cube_name`, `cube_synced_at`, `players`, `packs_per_player`, `pack_size`, `picks_per_pass`, `seed`, `created_at`, `started_at`, `finished_at` | `status`: `setup`, `lobby`, `running`, `done`. In setup l'admin importa il cubo e configura il draft. In lobby i membri si iscrivono. Il `seed` è casuale e fissato all'avvio. |
 | `draft_players` | `draft_id`, `user_id`, `seat_no`, `joined_at`, `last_reminder_at` | `seat_no` è vuoto fino all'avvio, poi è casuale. |
 | `cube_cards` | `draft_id`, `card_idx`, `scryfall_id`, `oracle_id`, `name`, `mana_cost`, `type_line`, `cmc`, `colors`, `image_url`, `back_image_url` | Copia del cubo. Ogni sincronizzazione la sostituisce. Dopo l'avvio è bloccata. |
@@ -312,7 +312,9 @@ Le API sono REST e JSON, nello stesso Worker dell'app. Il draft è asincrono, qu
 | `POST /api/groups` | Utente | Crea un gruppo. Chi lo crea è il proprietario e il primo membro. |
 | `GET /api/groups/:id` | Membro | Membri, canale collegato, draft in corso e conclusi. |
 | `GET /auth/discord/webhook?group=:id` | Membro | Collega il canale del gruppo con `webhook.incoming`. |
+| `PUT /api/groups/:id/webhook` | Membro | Piano B: salva l'URL di un webhook Discord incollato dal membro (DEV-003). |
 | `POST /api/groups/:id/invites` | Membro | Crea un link d'invito al gruppo. |
+| `DELETE /api/groups/:id/invites/:token` | Proprietario del gruppo, autore dell'invito | Revoca l'invito (DEV-002). |
 | `POST /api/invites/:token/join` | Utente | Entra nel gruppo. |
 | `POST /api/groups/:id/drafts` | Membro | Crea un draft in `setup`. Chi lo crea è l'admin. |
 | `POST /api/drafts/:id/import` | Admin | Riceve la lista del cubo dal browser, poi completa con Scryfall un lotto di 75 carte a ogni chiamata. Si può ripetere fino all'avvio. |

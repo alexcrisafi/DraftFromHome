@@ -60,7 +60,7 @@ docs/              requisiti, design, piano, decisioni, avanzamento
 
 Design: Hosting gratuito (stack). Dipende da: —. Test: unit.
 
-- M0-T1-AC1: su un clone pulito, `npm install` e `npm run check` finiscono con codice 0.
+- M0-T1-AC1: su un clone pulito, `npm install` e `npm run check` finiscono con codice 0. In questo task `check` esegue typecheck e lint. I task successivi aggiungono i loro passi (D-016).
 - M0-T1-AC2: TypeScript è in modalità `strict` in tutti i pacchetti. Un errore di tipo fa fallire `npm run check`.
 - M0-T1-AC3: ESLint e Prettier sono attivi. Un errore di lint fa fallire `npm run check`.
 - M0-T1-AC4: le cartelle seguono la struttura sopra.
@@ -72,6 +72,7 @@ Design: Architettura; API dell'app. Dipende da: T1. Test: int, e2e.
 - M0-T2-AC1: `GET /api/health` risponde 200 con `{"ok":true}`.
 - M0-T2-AC2: `npm run dev` avvia Worker e web. La pagina web mostra lo stato di `/api/health`.
 - M0-T2-AC3: il Worker serve anche la build statica del web, sulla stessa origine delle API.
+- M0-T2-AC4: `test:int` (Vitest con `@cloudflare/vitest-plugin`) e `test:e2e` (Playwright, 390×844) esistono e verificano AC1–AC3. La configurazione completa resta in M0-T4 (D-016).
 
 ### M0-T3 Migrazioni D1
 
@@ -100,6 +101,7 @@ Design: Integrazione Discord; Import del cubo. Dipende da: T2. Parallelo con: T4
 - M0-T5-AC3: la fixture Scryfall contiene le risposte di `/cards/collection` per tutte le carte della fixture CubeCobra, con 1 carta in `not_found`.
 - M0-T5-AC4: `GET /auth/dev-login?user=<nome>` funziona solo con `ENV=local`. Con un altro valore risponde 404.
 - M0-T5-AC5: il repository non contiene segreti reali. `.dev.vars.example` elenca le variabili necessarie.
+- M0-T5-AC6: con `EXTERNALS=fake`, un fake Scryfall risponde a `POST /cards/collection` dalla fixture e un fake CubeCobra risponde a `GET /cube/api/cubeJSON/:id` dalla fixture (con un id che dà `404`). Il Worker e il web in `npm run dev` li usano al posto dei servizi reali (D-016).
 
 ### M0-T6 Prove tecniche
 
@@ -177,7 +179,7 @@ Design: Motore del draft > Pick: procedura del server. Dipende da: T4.
 Design: Requisiti > Interfaccia; Motore del draft > Tempi d'attesa. Dipende da: T4.
 
 - M1-T6-AC1: `tableView` dà per ogni sedia i pacchetti in coda, le carte prese, lo stato acceso o spento e l'arrivo del pacchetto in testa.
-- M1-T6-AC2: `infoBar(seat)` dà round corrente e totale, pick corrente e totale, direzione, carte prese, carte rimaste nel pacchetto in mano e pacchetti in coda.
+- M1-T6-AC2: `infoBar(seat)` dà round corrente e totale, pick corrente e totale (contati in scelte, A-011), direzione, carte prese, carte rimaste nel pacchetto in mano e pacchetti in coda.
 - M1-T6-AC3: l'arrivo di un pacchetto è il `created_at` del pick che lo passa. All'inizio di un round è il `created_at` dell'ultimo pick del round precedente, o `started_at` per il round 1.
 - M1-T6-AC4: `tableView` non contiene nomi o indici di carte.
 - M1-T6-AC5: `pool(seat)` dà le carte della sedia in ordine di pick.
@@ -215,6 +217,7 @@ Design: Integrazione Discord > Login con OAuth2; Permessi e sicurezza > Regole. 
 - M2-T1-AC4: un callback valido crea o aggiorna l'utente e imposta il cookie di sessione `HttpOnly`, `Secure`, `SameSite=Lax`, con scadenza.
 - M2-T1-AC5: lo scambio del code usa `application/x-www-form-urlencoded`.
 - M2-T1-AC6: il token di Discord non è salvato in D1.
+- M2-T1-AC7: `POST /auth/logout` chiude la sessione in D1 e cancella il cookie. Dopo, le API rispondono 401 (D-016).
 
 ### M2-T2 Profilo e fuso orario
 
@@ -234,6 +237,7 @@ Design: Requisiti > Gruppi e ruoli; API dell'app. Dipende da: T1. Parallelo con:
 - M2-T3-AC3: un token scaduto o sconosciuto risponde 404.
 - M2-T3-AC4: un non membro che chiama `GET /api/groups/:id` riceve 404.
 - M2-T3-AC5: entrare due volte nello stesso gruppo non crea duplicati.
+- M2-T3-AC6: `DELETE /api/groups/:id/invites/:token` revoca l'invito. Dopo, il join risponde 404 (DEV-002).
 
 ### M2-T4 Collegamento del canale
 
@@ -288,7 +292,7 @@ Design: Import del cubo; Modello dati. Dipende da: T1, T2.
 - M3-T3-AC4: una nuova sincronizzazione sostituisce la copia precedente.
 - M3-T3-AC5: con il draft in `running` o `done`, l'import risponde 409.
 - M3-T3-AC6: solo l'admin del draft può importare. Un altro membro riceve 403, un non membro 404.
-- M3-T3-AC7: la funzione pura che trasforma un lotto da 75 carte gira in meno di 2 ms in Node. È un indicatore del limite di 10 ms di CPU.
+- M3-T3-AC7: la funzione pura che trasforma un lotto da 75 carte gira in media in meno di 5 ms su 50 esecuzioni in Node. È un indicatore del limite di 10 ms di CPU (D-016).
 
 ### M3-T4 Schermata di setup
 
@@ -324,6 +328,7 @@ Design: Motore del draft > Pick: procedura del server; API dell'app; Permessi e 
 - M4-T2-AC4: gli errori del motore rispondono 400 con il codice (`CARD_NOT_IN_PACK`, `WRONG_PICK_COUNT`). `STALE_PICK` risponde 409.
 - M4-T2-AC5: la risposta di `GET /api/drafts/:id/table` non contiene nomi o indici di carte.
 - M4-T2-AC6: nessuna API permette a un giocatore di leggere il pacchetto di un altro.
+- M4-T2-AC7: un test unico chiama ogni endpoint `/api/drafts/:id/*` esistente con un utente che non è membro del gruppo e riceve sempre 404 (D-016).
 
 ### M4-T3 Tavolo ovale e barra informazioni
 
@@ -331,7 +336,7 @@ Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parall
 
 - M4-T3-AC1: il tavolo è ovale, con una sedia per giocatore e il nome sotto ogni sedia.
 - M4-T3-AC2: la sedia è accesa se il giocatore ha pacchetti in coda, spenta altrimenti.
-- M4-T3-AC3: toccando una sedia si vede da quanto tempo il giocatore aspetta.
+- M4-T3-AC3: sotto ogni sedia accesa si vede sempre da quanto tempo il giocatore deve scegliere (A-012).
 - M4-T3-AC4: la barra mostra pacchetto e pick in corso, direzione, carte prese, carte rimaste e pacchetti in coda.
 - M4-T3-AC5: la pagina si aggiorna ogni 30 secondi e quando torna in primo piano.
 - M4-T3-AC6: a 390×844 la pagina non ha scroll orizzontale.
