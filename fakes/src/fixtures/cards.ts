@@ -16,13 +16,14 @@ export type FixtureFace = {
 export type FixtureCard = {
   id: string;
   oracleId: string;
-  layout: "normal" | "transform";
+  layout: "normal" | "transform" | "split" | "adventure";
   cmc: number;
   colors: Color[];
   rarity: "common" | "uncommon" | "rare" | "mythic";
   artist: string;
   collectorNumber: string;
-  // One face, or front and back for a double-faced card.
+  // One face, or two: front and back of a double-faced card, the two halves
+  // of a split card, the creature and the adventure of an adventure card.
   faces: [FixtureFace] | [FixtureFace, FixtureFace];
 };
 
@@ -67,11 +68,31 @@ const DFC_INDEX = 21;
 const CUSTOM_IMAGE_INDEX = 32;
 const NOT_FOUND_INDEX = 43;
 
+// Real cube shapes found by the M0-T6-AC3 spike (D-026), far from the
+// indices above.
+const OVERRIDE_COLORS_INDEX = 56;
+const HYBRID_INDEX = 65;
+const PHYREXIAN_INDEX = 76;
+const X_COST_INDEX = 87;
+const SPLIT_INDEX = 98;
+const ADVENTURE_INDEX = 109;
+
 export const DUPLICATE_SCRYFALL_ID = cardId(DUPLICATE_INDEX);
 export const DFC_SCRYFALL_ID = cardId(DFC_INDEX);
 export const CUSTOM_IMAGE_SCRYFALL_ID = cardId(CUSTOM_IMAGE_INDEX);
 // Known to CubeCobra, not to Scryfall: the collection puts it in not_found.
 export const NOT_FOUND_SCRYFALL_ID = cardId(NOT_FOUND_INDEX);
+// The cube owner changed the colors on the card (card-level `colors` and
+// `cmc`, outside `details`). The importer ignores them (D-024).
+export const OVERRIDE_COLORS_SCRYFALL_ID = cardId(OVERRIDE_COLORS_INDEX);
+// parsed_cost symbols: hybrid "r-w", phyrexian "b-p", "x".
+export const HYBRID_SCRYFALL_ID = cardId(HYBRID_INDEX);
+export const PHYREXIAN_SCRYFALL_ID = cardId(PHYREXIAN_INDEX);
+export const X_COST_SCRYFALL_ID = cardId(X_COST_INDEX);
+// Layouts "split" and "adventure": two halves in one card, parsed_cost with
+// the "split" separator.
+export const SPLIT_SCRYFALL_ID = cardId(SPLIT_INDEX);
+export const ADVENTURE_SCRYFALL_ID = cardId(ADVENTURE_INDEX);
 
 // ---- Generator ------------------------------------------------------------
 
@@ -180,6 +201,78 @@ function manaCost(cmc: number, colors: Color[], pips: number): string {
   );
 }
 
+type CardShape = Pick<FixtureCard, "layout" | "cmc" | "colors" | "faces">;
+
+function oneFace(
+  name: string,
+  typeLine: string,
+  manaCost: string,
+  cmc: number,
+  colors: Color[],
+): CardShape {
+  return {
+    layout: "normal",
+    cmc,
+    colors,
+    faces: [{ name, typeLine, manaCost, colors }],
+  };
+}
+
+// Cards with the shapes of D-026. Mana costs are Scryfall style; the
+// CubeCobra fixture turns them into parsed_cost.
+function specialCard(index: number, name: string): CardShape | undefined {
+  switch (index) {
+    case HYBRID_INDEX:
+      return oneFace(name, "Creature — Kithkin Soldier", "{1}{R/W}{R/W}", 3, [
+        "W",
+        "R",
+      ]);
+    case PHYREXIAN_INDEX:
+      return oneFace(name, "Instant", "{1}{B/P}", 2, ["B"]);
+    case X_COST_INDEX:
+      return oneFace(name, "Sorcery", "{X}{R}{R}", 2, ["R"]);
+    case SPLIT_INDEX:
+      // Scryfall: cmc of a split card is the sum of both halves.
+      return {
+        layout: "split",
+        cmc: 10,
+        colors: ["U"],
+        faces: [
+          { name, typeLine: "Instant", manaCost: "{3}{U}", colors: ["U"] },
+          {
+            name: `${name} Rejoinder`,
+            typeLine: "Sorcery",
+            manaCost: "{4}{U}{U}",
+            colors: ["U"],
+          },
+        ],
+      };
+    case ADVENTURE_INDEX:
+      // Scryfall: cmc of an adventure card is the creature cmc.
+      return {
+        layout: "adventure",
+        cmc: 3,
+        colors: ["R"],
+        faces: [
+          {
+            name,
+            typeLine: "Creature — Giant Knight",
+            manaCost: "{2}{R}",
+            colors: ["R"],
+          },
+          {
+            name: `${name} Errand`,
+            typeLine: "Sorcery — Adventure",
+            manaCost: "{1}{R}",
+            colors: ["R"],
+          },
+        ],
+      };
+    default:
+      return undefined;
+  }
+}
+
 function buildCard(index: number): FixtureCard {
   const h = hash32(`fixture-traits-${index}`);
   const kind = pick(KINDS, index);
@@ -213,6 +306,11 @@ function buildCard(index: number): FixtureCard {
         },
       ],
     };
+  }
+
+  const special = specialCard(index, name);
+  if (special !== undefined) {
+    return { ...base, ...special };
   }
 
   if (kind === "Land") {
@@ -284,10 +382,26 @@ export class LazyMap<K, V> implements ReadonlyMap<K, V> {
   }
 }
 
-// CubeCobra `parsed_cost`: lowercase symbols in reverse order,
-// "{2}{U}{U}" -> ["u", "u", "2"].
+// Scryfall top-level mana cost: both halves for split and adventure cards
+// ("{3}{U} // {4}{U}{U}"), the front face otherwise.
+export function cardManaCost(card: FixtureCard): string {
+  const [front, back] = card.faces;
+  if (back !== undefined && card.layout !== "transform") {
+    return `${front.manaCost} // ${back.manaCost}`;
+  }
+  return front.manaCost;
+}
+
+// CubeCobra `parsed_cost` (D-026): lowercase symbols in reverse order, "/"
+// inside a symbol becomes "-", and " // " between two halves becomes
+// "split". "{2}{U}{U}" -> ["u", "u", "2"]; "{1}{R/W}" -> ["r-w", "1"];
+// "{3}{U} // {4}{U}{U}" -> ["u", "u", "4", "split", "u", "3"].
 export function parsedCost(cost: string): string[] {
-  return [...cost.matchAll(/\{([^}]+)\}/g)]
-    .map((match) => (match[1] ?? "").toLowerCase())
+  return [...cost.matchAll(/\{([^}]+)\}|\/\//g)]
+    .map((match) =>
+      match[1] === undefined
+        ? "split"
+        : match[1].toLowerCase().replaceAll("/", "-"),
+    )
     .reverse();
 }

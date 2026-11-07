@@ -4,6 +4,7 @@
 import {
   FIXTURE_SET,
   LazyMap,
+  cardManaCost,
   fixtureCards,
   NOT_FOUND_SCRYFALL_ID,
   type Color,
@@ -23,7 +24,8 @@ export type ScryfallFace = {
   type_line: string;
   colors: Color[];
   artist: string;
-  image_uris: ImageUris;
+  // Only on double-faced cards: split and adventure cards have one image.
+  image_uris?: ImageUris;
 };
 
 export type ScryfallCard = {
@@ -92,21 +94,37 @@ function scryfallCard(card: FixtureCard): ScryfallCard {
       colors: front.colors,
     };
   }
-  // Double-faced card: images per face, no top-level image_uris.
-  const faces = [front, back].map((face, i) => ({
+  const faces = [front, back].map((face) => ({
     object: "card_face" as const,
     name: face.name,
     mana_cost: face.manaCost,
     type_line: face.typeLine,
     colors: face.colors,
     artist: card.artist,
-    image_uris: imageUris(card.id, i === 0 ? "front" : "back"),
   }));
-  return {
+  const twoHalves = {
     ...common,
     name: `${front.name} // ${back.name}`,
     type_line: `${front.typeLine} // ${back.typeLine}`,
-    card_faces: faces,
+  };
+  if (card.layout !== "transform") {
+    // Split and adventure: one image for the whole card, at the top level,
+    // and both mana costs in the top-level mana_cost.
+    return {
+      ...twoHalves,
+      image_uris: imageUris(card.id, "front"),
+      mana_cost: cardManaCost(card),
+      colors: card.colors,
+      card_faces: faces,
+    };
+  }
+  // Double-faced card: images per face, no top-level image_uris.
+  return {
+    ...twoHalves,
+    card_faces: faces.map((face, i) => ({
+      ...face,
+      image_uris: imageUris(card.id, i === 0 ? "front" : "back"),
+    })),
   };
 }
 

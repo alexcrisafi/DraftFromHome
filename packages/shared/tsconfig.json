@@ -1,7 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": []
+    // Shared code runs in the browser and in the Worker. DOM gives the Web APIs
+    // both have (URL); do not use browser-only globals such as document.
+    "lib": ["ES2023", "DOM"],
+    "types": [],
+    // Tests import the fixtures of @mtg-draft/fakes, which use .ts imports.
+    "allowImportingTsExtensions": true
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]
 }

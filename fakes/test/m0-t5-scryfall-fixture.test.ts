@@ -19,12 +19,15 @@ import {
 // 75. Responses are read as plain JSON and checked with a schema of the
 // fields the importer reads.
 //
-// Double-faced cards follow the real shapes:
-// - Scryfall: top-level `name` is "Front // Back" and `type_line` is
-//   "Front type // Back type"; images are in `card_faces[].image_uris`, with
-//   no top-level `image_uris`; top-level `cmc` is the front face cmc.
-// - CubeCobra: `details.name` and `details.type` are the front face name and
-//   type line; `details.cmc` is the same cmc as Scryfall.
+// Cards with two faces or halves follow the real shapes (D-026, D-032):
+// - Scryfall: top-level `name` is "A // B" and `type_line` is
+//   "Type A // Type B". Double-faced cards (transform, modal_dfc) have images
+//   in `card_faces[].image_uris` and no top-level `image_uris`; split and
+//   adventure cards have one top-level `image_uris`.
+// - CubeCobra: `details.cmc` is the same cmc as Scryfall. `details.name` and
+//   `details.type` depend on the layout: front face name and type for
+//   transform, modal_dfc and adventure; full "A // B" name and type of the
+//   first half for split; the Scryfall name and type line otherwise.
 
 const BATCH_SIZE = 75;
 const SCRYFALL_IMAGE_ORIGIN = "https://cards.scryfall.io/";
@@ -88,6 +91,24 @@ function readCollection(ids: string[]) {
     JSON.stringify(collectionResponse(ids.map((id) => ({ id })))),
   );
   return collectionSchema.parse(json);
+}
+
+// CubeCobra name and type for a Scryfall card, by layout (D-032).
+function expectedCubeCobraNameAndType(card: ScryfallCard): {
+  name: string | undefined;
+  type: string | undefined;
+} {
+  const front = card.card_faces?.[0];
+  switch (card.layout) {
+    case "transform":
+    case "modal_dfc":
+    case "adventure":
+      return { name: front?.name, type: front?.type_line };
+    case "split":
+      return { name: card.name, type: card.type_line.split(" // ")[0] };
+    default:
+      return { name: card.name, type: card.type_line };
+  }
 }
 
 // Normal image URLs of a card: top-level, or one per face for a DFC.
@@ -169,26 +190,28 @@ describe("M0-T5 Scryfall fixture", () => {
     const ids = [...byId.keys()].filter((id) => id !== NOT_FOUND_SCRYFALL_ID);
 
     let checked = 0;
+    const layouts = new Set<string>();
     for (const batch of batches(ids, BATCH_SIZE)) {
       for (const card of readCollection(batch).data) {
         const detail = byId.get(card.id);
         if (detail === undefined) {
           throw new Error(`card ${card.id} is not in the CubeCobra fixture`);
         }
-        const front = card.card_faces?.[0];
-        const isDoubleFaced = card.image_uris === undefined;
-        // DFC: CubeCobra keeps the front face name and type line.
-        const expectedName = isDoubleFaced ? front?.name : card.name;
-        const expectedType = isDoubleFaced ? front?.type_line : card.type_line;
+        const expected = expectedCubeCobraNameAndType(card);
 
-        expect(detail.name, card.id).toBe(expectedName);
-        expect(detail.type, card.id).toBe(expectedType);
+        expect(detail.name, card.id).toBe(expected.name);
+        expect(detail.type, card.id).toBe(expected.type);
         expect(detail.cmc, card.id).toBe(card.cmc);
         expect(detail.layout, card.id).toBe(card.layout);
+        layouts.add(card.layout);
         checked += 1;
       }
     }
     expect(checked).toBe(ids.length);
+    // Every layout rule above is exercised by the fixture.
+    for (const layout of ["normal", "transform", "split", "adventure"]) {
+      expect(layouts.has(layout), layout).toBe(true);
+    }
   });
 
   it("M0-T5-AC3: the fixture is deterministic", () => {

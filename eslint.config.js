@@ -81,5 +81,22 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // Shared code runs in the browser and the Worker: fakes are for tests only.
+    files: ["packages/shared/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@mtg-draft/fakes", "@mtg-draft/fakes/*"],
+              message: "Fakes and fixtures are for tests only.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   eslintConfigPrettier,
 ]);

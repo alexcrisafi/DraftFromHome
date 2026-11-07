@@ -1,13 +1,18 @@
 // CubeCobra `GET /cube/api/cubeJSON/:id` fixture (design: Import del cubo >
-// CubeCobra; D-020). Only the fields the importer reads plus a few real ones
-// around them. 540 mainboard cards: the 539 fixture cards and one duplicate.
+// CubeCobra; D-020, D-026). Only the fields the importer reads plus a few real
+// ones around them. 540 mainboard cards: the 539 fixture cards and one
+// duplicate. Shapes from the M0-T6-AC3 spike: `cards.id` and `cards.basics`,
+// `addedTmsp` as a string, card-level `colors` and `cmc` set by the cube owner.
 import {
   CUSTOM_IMAGE_SCRYFALL_ID,
   DUPLICATE_SCRYFALL_ID,
   FIXTURE_CUBE_ID,
   FIXTURE_CUBE_SHORT_ID,
   FIXTURE_SET,
+  OVERRIDE_COLORS_SCRYFALL_ID,
+  cardManaCost,
   fixtureCards,
+  fixtureUuid,
   parsedCost,
   type Color,
   type FixtureCard,
@@ -18,6 +23,11 @@ const CUBECOBRA_CONTENT = "https://cubecobra.com/content/fixture";
 // Reserved, never-resolving host (RFC 6761): nothing can load it by mistake.
 const CUSTOM_IMAGE_BASE = "https://cube-owner.invalid/images";
 const ADDED_AT = 1_761_955_200_000;
+// Card-level changes of the cube owner on OVERRIDE_COLORS_SCRYFALL_ID: they
+// differ from `details` on purpose.
+const OVERRIDE_COLORS: Color[] = ["U", "R"];
+const OVERRIDE_CMC = "7";
+const BASIC_COLORS = ["W", "U", "B", "R", "G", ""] as const;
 
 export type CubeCobraCard = {
   cardID: string;
@@ -27,9 +37,14 @@ export type CubeCobraCard = {
   finish: string;
   tags: string[];
   notes: string;
-  addedTmsp: number;
+  // Milliseconds, as a string like the real API.
+  addedTmsp: string;
   imgUrl?: string;
   imgBackUrl?: string;
+  // Changes of the cube owner, outside `details`. CubeCobra sends `cmc` as a
+  // string or a number.
+  colors?: Color[];
+  cmc?: string | number;
   details: {
     scryfall_id: string;
     oracle_id: string;
@@ -52,6 +67,24 @@ export type CubeCobraCard = {
   };
 };
 
+// Basic lands that CubeCobra offers for deck building, in `cards.basics`.
+export type CubeCobraBasic = {
+  cardID: string;
+  status: string;
+  finish: string;
+  index: number;
+  board: "basics";
+  details: {
+    scryfall_id: string;
+    name: string;
+    type: string;
+    cmc: number;
+    colors: Color[];
+    parsed_cost: string[];
+    layout: string;
+  };
+};
+
 export type CubeJson = {
   id: string;
   shortId: string;
@@ -60,7 +93,14 @@ export type CubeJson = {
   visibility: string;
   date: number;
   cardCount: number;
-  cards: { mainboard: CubeCobraCard[]; maybeboard: CubeCobraCard[] };
+  // Scryfall ids of the basic lands.
+  basics: string[];
+  cards: {
+    id: string;
+    mainboard: CubeCobraCard[];
+    maybeboard: CubeCobraCard[];
+    basics: CubeCobraBasic[];
+  };
 };
 
 function cubeCard(
@@ -70,6 +110,12 @@ function cubeCard(
 ): CubeCobraCard {
   const [front, back] = card.faces;
   const content = `${CUBECOBRA_CONTENT}/${card.id}`;
+  const isDoubleFaced = back !== undefined && card.layout === "transform";
+  // Transform and adventure: the front face name. Split: "A // B".
+  const name =
+    back !== undefined && card.layout === "split"
+      ? `${front.name} // ${back.name}`
+      : front.name;
   return {
     cardID: card.id,
     board,
@@ -78,30 +124,56 @@ function cubeCard(
     finish: "Non-foil",
     tags: [],
     notes: "",
-    addedTmsp: ADDED_AT,
+    addedTmsp: String(ADDED_AT),
     ...(card.id === CUSTOM_IMAGE_SCRYFALL_ID && {
       imgUrl: `${CUSTOM_IMAGE_BASE}/${card.id}.jpg`,
+    }),
+    ...(card.id === OVERRIDE_COLORS_SCRYFALL_ID && {
+      colors: OVERRIDE_COLORS,
+      cmc: OVERRIDE_CMC,
     }),
     details: {
       scryfall_id: card.id,
       oracle_id: card.oracleId,
-      // Double-faced card: CubeCobra keeps the front face name and type.
-      name: front.name,
-      name_lower: front.name.toLowerCase(),
-      full_name: `${front.name} [${FIXTURE_SET}-${card.collectorNumber}]`,
+      name,
+      name_lower: name.toLowerCase(),
+      full_name: `${name} [${FIXTURE_SET}-${card.collectorNumber}]`,
       set: FIXTURE_SET,
       collector_number: card.collectorNumber,
       rarity: card.rarity,
       artist: card.artist,
       cmc: card.cmc,
-      colors: front.colors,
+      colors: isDoubleFaced ? front.colors : card.colors,
       color_identity: card.colors,
+      // Transform, split, adventure: the type line of the front face or of
+      // the first half only.
       type: front.typeLine,
       layout: card.layout,
-      parsed_cost: parsedCost(front.manaCost),
+      parsed_cost: parsedCost(cardManaCost(card)),
       image_small: `${content}/small.jpg`,
       image_normal: `${content}/normal.jpg`,
-      ...(back !== undefined && { image_flip: `${content}/back.jpg` }),
+      ...(isDoubleFaced && { image_flip: `${content}/back.jpg` }),
+    },
+  };
+}
+
+function basicCard(color: Color | "", index: number): CubeCobraBasic {
+  const name = `Fixture Basic ${color === "" ? "Colorless" : color}`;
+  const id = fixtureUuid(`fixture-basic-${index}`);
+  return {
+    cardID: id,
+    status: "Not Owned",
+    finish: "Non-foil",
+    index,
+    board: "basics",
+    details: {
+      scryfall_id: id,
+      name,
+      type: "Basic Land",
+      cmc: 0,
+      colors: [],
+      parsed_cost: [],
+      layout: "normal",
     },
   };
 }
@@ -118,6 +190,7 @@ export function buildCubeJson(): CubeJson {
   const maybeboard = cards
     .slice(0, 3)
     .map((card, i) => cubeCard(card, "maybeboard", i));
+  const basics = BASIC_COLORS.map((color, i) => basicCard(color, i));
   return {
     id: FIXTURE_CUBE_ID,
     shortId: FIXTURE_CUBE_SHORT_ID,
@@ -126,6 +199,7 @@ export function buildCubeJson(): CubeJson {
     visibility: "pu",
     date: ADDED_AT,
     cardCount: mainboard.length,
-    cards: { mainboard, maybeboard },
+    basics: basics.map((card) => card.cardID),
+    cards: { id: FIXTURE_CUBE_ID, mainboard, maybeboard, basics },
   };
 }
