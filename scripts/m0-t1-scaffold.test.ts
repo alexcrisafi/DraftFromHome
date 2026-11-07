@@ -30,7 +30,15 @@ const WORKSPACES = [
   "apps/web",
   "packages/engine",
   "packages/shared",
+  "fakes",
 ] as const;
+
+// Relative path from a workspace folder to the root tsconfig.base.json:
+// "../../" for apps/* and packages/*, "../" for fakes.
+function expectedBaseTsconfig(workspace: string): string {
+  const depth = workspace.split("/").length;
+  return `${"../".repeat(depth)}tsconfig.base.json`;
+}
 
 interface RunResult {
   status: number | null;
@@ -289,7 +297,7 @@ describe(
     );
 
     it("M0-T1-AC4: repository folders follow the plan structure", () => {
-      const folders = [...WORKSPACES, "fakes", "scripts", "docs"];
+      const folders = [...WORKSPACES, "scripts", "docs"];
       for (const folder of folders) {
         const fullPath = join(repoRoot, folder);
         expect(
@@ -304,7 +312,7 @@ describe(
         "package.json workspaces must be an array",
       ).toBe(true);
       expect(workspaces).toEqual(
-        expect.arrayContaining(["apps/*", "packages/*"]),
+        expect.arrayContaining(["apps/*", "packages/*", "fakes"]),
       );
 
       expect(
@@ -319,7 +327,7 @@ describe(
         );
         const tsconfig = readJsonFile(join(workspace, "tsconfig.json"));
         expect(tsconfig.extends, `${workspace}/tsconfig.json extends`).toBe(
-          "../../tsconfig.base.json",
+          expectedBaseTsconfig(workspace),
         );
       }
     });

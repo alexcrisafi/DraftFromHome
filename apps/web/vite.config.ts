@@ -8,7 +8,8 @@ export default defineConfig(({ command, isPreview }) => {
   // preview keep the wrangler.jsonc defaults (ENV=production, EXTERNALS=real).
   // Precedence in dev (wrangler getVarsForDev): wrangler.jsonc vars, then
   // these values, then apps/worker/.dev.vars (or .env when there is no
-  // .dev.vars), which override both.
+  // .dev.vars), which override both. So .dev.vars must not set ENV or
+  // EXTERNALS (see .dev.vars.example): `vite build` also copies it into dist.
   const isDev = command === "serve" && isPreview !== true;
   const devVars = {
     ENV: "local",

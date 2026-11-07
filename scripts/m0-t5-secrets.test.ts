@@ -13,22 +13,28 @@ import { describe, expect, it } from "vitest";
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const devVarsExample = join(repoRoot, "apps/worker/.dev.vars.example");
 
+// Active KEY=VALUE assignments, with placeholder values.
 const REQUIRED_VARS = [
-  "ENV",
-  "EXTERNALS",
   "DISCORD_CLIENT_ID",
   "DISCORD_CLIENT_SECRET",
   "WEBHOOK_ENCRYPTION_KEY",
   "APP_BASE_URL",
 ] as const;
 
+// Present only as commented-out lines ("# ENV=local", "# EXTERNALS=fake"),
+// never as active assignments: `vite build` copies .dev.vars into dist, and an
+// active ENV=local or EXTERNALS=fake would switch the built preview to local
+// mode. The commented value must still be the local one.
+const COMMENTED_VARS: Record<string, readonly string[]> = {
+  ENV: ["", "local"],
+  EXTERNALS: ["", "fake"],
+};
+
 // A placeholder value is one of:
 // - empty;
 // - a value that says it is not real: it contains "fake", "local",
 //   "localhost", "example", "placeholder", "changeme" or "dummy";
 // - only zeros ("000000"), or all-zero base64 ("AAAA...", "AAAA...=").
-// ENV and EXTERNALS must also keep the example local: ENV is empty or "local",
-// EXTERNALS is empty or "fake".
 const PLACEHOLDER_WORDS = [
   "fake",
   "local",
@@ -74,6 +80,25 @@ function parseDotenv(text: string): Map<string, string> {
       value = value.replace(/\s+#.*$/, "");
     }
     vars.set(key, value);
+  }
+  return vars;
+}
+
+// Parses commented-out assignments ("# KEY=VALUE"), the form used to document
+// a variable without setting it.
+function parseCommentedAssignments(text: string): Map<string, string> {
+  const vars = new Map<string, string>();
+  for (const rawLine of text.split(/\r?\n/)) {
+    const match =
+      /^#\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\S*)\s*$/.exec(
+        rawLine.trim(),
+      );
+    if (match !== null) {
+      vars.set(
+        match[1] ?? "",
+        (match[2] ?? "").replace(/^(["'])(.*)\1$/, "$2"),
+      );
+    }
   }
   return vars;
 }
@@ -160,7 +185,9 @@ const SECRET_PATTERNS: [string, RegExp][] = [
 describe("M0-T5 secrets", () => {
   it("M0-T5-AC5: .dev.vars.example lists the needed variables with placeholder values", () => {
     expect(existsSync(devVarsExample), devVarsExample).toBe(true);
-    const vars = parseDotenv(readFileSync(devVarsExample, "utf8"));
+    const text = readFileSync(devVarsExample, "utf8");
+    const vars = parseDotenv(text);
+    const commented = parseCommentedAssignments(text);
 
     for (const key of REQUIRED_VARS) {
       expect(vars.has(key), `${key} in .dev.vars.example`).toBe(true);
@@ -170,8 +197,17 @@ describe("M0-T5 secrets", () => {
         true,
       );
     }
-    expect(["", "local"]).toContain(vars.get("ENV"));
-    expect(["", "fake"]).toContain(vars.get("EXTERNALS"));
+    for (const [key, allowed] of Object.entries(COMMENTED_VARS)) {
+      expect(
+        vars.has(key),
+        `${key} must not be an active assignment in .dev.vars.example`,
+      ).toBe(false);
+      expect(
+        commented.has(key),
+        `"# ${key}=..." commented line in .dev.vars.example`,
+      ).toBe(true);
+      expect(allowed, `# ${key} value`).toContain(commented.get(key));
+    }
   });
 
   it("M0-T5-AC5: no real secrets in the repository", () => {

@@ -37,6 +37,9 @@ function localEnv(persistDir: string): NodeJS.ProcessEnv {
     CI: "1",
     CLOUDFLARE_CF_FETCH_ENABLED: "false",
     WRANGLER_SEND_METRICS: "false",
+    // Without this, wrangler checks registry.npmjs.org for a newer version:
+    // a real network call.
+    WRANGLER_HIDE_BANNER: "true",
     D1_PERSIST_DIR: persistDir,
     [NESTED_ENV_FLAG]: "1",
   };
