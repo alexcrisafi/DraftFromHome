@@ -28,5 +28,58 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // Engine purity (D-027): the engine must be deterministic. Flat config
+    // replaces rule options per block, so the Math.random entry is repeated.
+    files: ["packages/engine/src/**/*.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "Math",
+          property: "random",
+          message: "Use the seeded PRNG from the engine.",
+        },
+        {
+          object: "Date",
+          property: "now",
+          message: "The engine is pure: pass the time in as an argument.",
+        },
+        {
+          object: "globalThis",
+          property: "Math",
+          message: "Use Math directly, so the purity rules can check it.",
+        },
+        {
+          property: "getRandomValues",
+          message: "The engine is pure: use the seeded PRNG from the engine.",
+        },
+      ],
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "crypto",
+          message: "The engine is pure: use the seeded PRNG from the engine.",
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "MemberExpression[object.name='Math'][computed=true]",
+          message: "Use Math.<name> with a static property name.",
+        },
+        {
+          selector:
+            "Identifier[name='Math']:not(MemberExpression > Identifier.object)",
+          message:
+            "Do not alias or destructure Math: call Math.<name> directly.",
+        },
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+          message: "The engine is pure: pass the time in as an argument.",
+        },
+      ],
+    },
+  },
   eslintConfigPrettier,
 ]);

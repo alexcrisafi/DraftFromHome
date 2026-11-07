@@ -138,7 +138,7 @@ Design: Motore del draft > Avvio. Dipende da: M0.
 
 Design: Motore del draft > Avvio. Dipende da: T1.
 
-- M1-T2-AC1: `buildPacks(config, cubeSize, seed)` crea `players × packs_per_player` pacchetti di `pack_size` carte, tutte distinte.
+- M1-T2-AC1: `buildPacks(config, cardIdxs, seed)` (indici delle carte trovate, D-029) crea `players × packs_per_player` pacchetti di `pack_size` carte, tutte distinte.
 - M1-T2-AC2: se il cubo non basta, restituisce un errore con il numero di carte mancanti.
 - M1-T2-AC3: `assignSeats(userIds, seed)` dà a ogni giocatore un `seat_no` unico da 0 a `players − 1`, sempre uguale con lo stesso seed.
 - M1-T2-AC4: con lo stesso seed, il pacchetto del round r della sedia s è sempre lo stesso.
