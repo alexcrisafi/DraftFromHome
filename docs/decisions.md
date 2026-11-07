@@ -57,7 +57,7 @@ Domande aperte per Alex. Fino alla risposta, gli agenti implementano l'assunzion
 | A-009 | Limiti della configurazione. | `players` 2–8, `packs_per_player` 1–5, `pack_size` 5–20, `picks_per_pass` 1–3, `pack_size` multiplo esatto di `picks_per_pass` (D-023). | M3-T2 |
 | A-010 | Come si apre la lobby. | `PATCH /api/drafts/:id` con `status: "lobby"`. È un dettaglio che il design non specifica. | M3-T2 |
 | A-011 | Con pick 2, la barra conta le carte o le scelte? | **Deciso da Alex il 7/11/2026:** le scelte. Con D-023 ogni scelta prende esattamente n carte: 14 carte e pick 2 danno «pick 3 di 7». | M1-T6, M4-T3 |
-| A-012 | Tempo d'attesa sulle sedie: sempre visibile o solo toccando? | Sempre visibile sotto ogni sedia, come nei requisiti. Toccando la sedia si vede il dettaglio. | M4-T3 |
+| A-012 | Tempo d'attesa sulle sedie: sempre visibile o solo toccando? | **Deciso da Alex il 7/11/2026:** sempre visibile sotto ogni sedia accesa, per esempio «da 3 h». Toccando la sedia si vede il dettaglio. | M4-T3 |
 | A-013 | Import del cubo: valori della carta o modifiche del proprietario del cubo? CubeCobra permette di cambiare `colors`, `cmc`, `type_line`, `rarity` e il nome di una carta. | I valori di `details`, come dice il design. Le modifiche del proprietario si ignorano. Da rivedere dopo la prova M0-T6-AC3. | M3-T1 |
 | A-014 | Approvi le assunzioni di prodotto A-011…A-013 prese in M0? Le scelte tecniche D-013…D-022 e DEV-001…DEV-003 sono approvate per delega. | Sì. | M0 review |
 | A-015 | Le prove manuali M0-T6-AC2 e AC3 le fa Alex? Posso leggere io il JSON pubblico del suo cubo? | Alex fa AC2 con un suo server Discord di prova. Per AC3 Claude legge il cubo con una sola richiesta in sola lettura, se Alex manda il link. | M2-T4, M3-T1 |
