@@ -14,9 +14,9 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M1-T1 | Generatore pseudo-casuale e mescolamento | done | d219fa6 | sfc32 + xmur3, flussi separati, valori fissi (D-027). |
 | M1-T2 | Pacchetti e sedie | done | da37c8f | Lista di card_idx, flussi separati, valori fissi (D-029). |
 | M1-T3 | Passi di un pacchetto | done | b721707 | Errori come valori, `INVALID_CONFIG` in più (D-028). |
-| M1-T4 | Replay: code, direzione e barriera | done | | Verifica dei campi salvati, INVALID_LOG (D-030). |
-| M1-T5 | Validazione del pick | todo | | |
-| M1-T6 | Viste derivate | todo | | |
+| M1-T4 | Replay: code, direzione e barriera | done | dd6ab6b | Verifica dei campi salvati, INVALID_LOG (D-030). |
+| M1-T5 | Validazione del pick | done | | Rigioca il log; STALE prima di NO_PACK (D-033). |
+| M1-T6 | Viste derivate | done | | Viste pure; A-017 provvisoria. |
 | M1-T7 | Eventi da notificare | todo | | |
 | M1-T8 | Test di proprietà | todo | | |
 | M2-T1 | Sessioni e login con Discord | doing | | |

@@ -15,8 +15,17 @@ export type EngineError =
       available: number;
       missing: number;
     }
-  | { code: "INVALID_INPUT"; field: "seed" | "cardIdxs" | "userIds" }
-  | { code: "INVALID_LOG"; index: number; reason: InvalidLogReason };
+  | {
+      code: "INVALID_INPUT";
+      field: "seed" | "cardIdxs" | "userIds" | "seatNo";
+    }
+  | { code: "INVALID_LOG"; index: number; reason: InvalidLogReason }
+  // Pick request errors (D-033). HTTP mapping is done by the worker.
+  | { code: "DRAFT_DONE" }
+  | { code: "STALE_PICK"; expected: number }
+  | { code: "NO_PACK" }
+  | { code: "WRONG_PICK_COUNT"; expected: number; received: number }
+  | { code: "CARD_NOT_IN_PACK"; cardIdx: number };
 
 /**
  * Why a pick log does not replay (D-030). `index` is the offending row, or

@@ -19,3 +19,7 @@ export type {
   ReplayInput,
   SeatState,
 } from "./replay";
+export { applyPick } from "./pick";
+export type { PickOutcome, PickRequest } from "./pick";
+export { infoBar, pool, tableView } from "./views";
+export type { Direction, InfoBar, SeatView, TableView } from "./views";

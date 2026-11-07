@@ -2,6 +2,7 @@ import { buildPacks, packFor } from "../../src/index";
 import type {
   DraftConfig,
   DraftState,
+  EngineResult,
   PackInPlay,
   PickRecord,
 } from "../../src/index";
@@ -283,4 +284,39 @@ export function indices(length: number): number[] {
 /** Smallest cube for `config`. */
 export function cubeFor(config: DraftConfig): number[] {
   return indices(config.players * config.packsPerPlayer * config.packSize);
+}
+
+/** The error type carried by a failed `EngineResult<T>`. */
+export type EngineErrorOf<T> = Extract<EngineResult<T>, { ok: false }>["error"];
+
+/** The value of an ok result, or a thrown error with the engine error. */
+export function expectOk<T>(result: EngineResult<T>): T {
+  if (!result.ok) {
+    throw new Error(`expected ok, got error ${JSON.stringify(result.error)}`);
+  }
+  return result.value;
+}
+
+/** The error of a failed result, or a thrown error with the value. */
+export function expectErr<T>(result: EngineResult<T>): EngineErrorOf<T> {
+  if (result.ok) {
+    throw new Error(`expected error, got ok ${JSON.stringify(result.value)}`);
+  }
+  return result.error;
+}
+
+/**
+ * A `playDraft` clock that gives every row of a decision the same time:
+ * decision k (rows k·n .. k·n + n − 1) is at startedAt + 1000 × (k + 1) plus
+ * an optional gap from `gaps`.
+ */
+export function decisionClock(
+  startedAt: number,
+  picksPerPass: number,
+  gaps: readonly number[] = [0],
+): (rowIndex: number) => number {
+  return (rowIndex) => {
+    const k = Math.floor(rowIndex / picksPerPass);
+    return startedAt + 1000 * (k + 1) + at(gaps, k % gaps.length);
+  };
 }
