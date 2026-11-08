@@ -88,8 +88,8 @@ Un round inizia solo quando tutti i giocatori hanno finito il round precedente.
 
 ### Schermata del pick
 
-- Le carte si scorrono una alla volta, a tutto schermo.
-- Un comando passa a una vista d'insieme di tutte le carte del pacchetto.
+- La schermata si apre sulla vista d'insieme di tutte le carte del pacchetto (D-053).
+- Toccando una carta la si vede a tutto schermo; da lì le carte si scorrono una alla volta.
 
 ## Fine del draft
 

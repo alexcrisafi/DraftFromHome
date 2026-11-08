@@ -15,30 +15,35 @@ import {
 
 // Acceptance tests for M4-T4, Playwright project "dev": the pick screen
 // (requirements: Interfaccia > Schermata del pick; design: Import del cubo >
-// Immagini, API dell'app; A-011, A-021, D-021, D-023, D-024, D-040, D-041).
-// The drafts are seeded and played through the API (fixtures.ts). The card
-// images of cards.scryfall.io are served by a local 488×680 image
+// Immagini, API dell'app; A-011, A-021, D-021, D-023, D-024, D-040, D-041,
+// D-053). The drafts are seeded and played through the API (fixtures.ts).
+// The card images of cards.scryfall.io are served by a local 488×680 image
 // (routeCardImages): no request leaves localhost.
 //
 // UI contract (texts in Italian), page /d/<id>/pick for a player:
 // - a header with «Pacchetto r · Pick p» (p counts decisions, A-011) and
 //   «Selezionate k di n» (n = picks_per_pass);
-// - single view (the default): exactly one card <img> (alt = card name)
-//   inside [data-testid="card-frame"], buttons «Carta precedente» and
-//   «Carta successiva», a counter «i / N». A horizontal swipe on the frame
-//   (more than 50 px) changes card: to the left the next one, to the right
-//   the previous one. The swipe is a real touch (touch and pointer events);
-//   the frame must leave horizontal moves to the app (touch-action: pan-y
-//   or none);
-// - a button «Vista d'insieme» shows a grid with every card image of the
-//   pack; «Una carta alla volta» goes back. Tapping a card of the grid opens
-//   it in the single view;
-// - a toggle button «Seleziona» / «Selezionata» with aria-pressed. With n
-//   cards selected the toggle of an unselected card is disabled;
-// - «Conferma» is enabled only with exactly n cards selected. It sends
-//   POST /picks {seatPickNo, cardIdxs}. After it the screen shows the next
-//   pack (new pick number, nothing selected) or «In attesa del prossimo
-//   pacchetto»;
+// - overview (the default, D-053): a grid with one <button data-selected=
+//   "true|false"> per card of the pack, in pack order, each holding the card
+//   <img> (alt = card name); aria-label «Nome» or «Nome, selezionata». No
+//   [data-testid="card-frame"] in the overview;
+// - tapping a card of the grid opens it alone, full width (single view):
+//   exactly one card <img> inside [data-testid="card-frame"], buttons «Carta
+//   precedente» and «Carta successiva», a counter «i / N». A horizontal swipe
+//   on the frame (more than 50 px) changes card: to the left the next one, to
+//   the right the previous one. The swipe is a real touch (touch and pointer
+//   events); the frame leaves horizontal moves to the app (touch-action:
+//   pan-y or none);
+// - in the single view a toggle button «Seleziona» / «Selezionata» with
+//   aria-pressed; both go straight back to the overview (D-053). With n
+//   cards selected the toggle of an unselected card is disabled (n ≥ 2). A
+//   button «Torna alla vista d'insieme» goes back without changing the
+//   selection. The old buttons «Vista d'insieme» and «Una carta alla volta»
+//   are gone;
+// - «Conferma», in both views, is enabled only with exactly n cards
+//   selected. It sends POST /picks {seatPickNo, cardIdxs}. After it the
+//   screen shows the next pack (new pick number, overview, nothing selected)
+//   or «In attesa del prossimo pacchetto»;
 // - a 409 answer reloads the pack silently: no role="alert";
 // - the page reloads the pack when it returns to the foreground (D-041);
 // - images only from cards.scryfall.io (imageUrl of the API), object-fit:
@@ -122,14 +127,74 @@ function button(page: Page, name: string | RegExp): Locator {
 
 const nextButton = (page: Page) => button(page, "Carta successiva");
 const previousButton = (page: Page) => button(page, "Carta precedente");
-const overviewButton = (page: Page) => button(page, /^Vista d.insieme$/);
-const singleButton = (page: Page) => button(page, "Una carta alla volta");
+const backToOverview = (page: Page) =>
+  button(page, /^Torna alla vista d.insieme$/);
+// The toggles of the old screen (before D-053): gone.
+const oldOverviewButton = (page: Page) => button(page, /^Vista d.insieme$/);
+const oldSingleButton = (page: Page) => button(page, "Una carta alla volta");
 const selectToggle = (page: Page) => button(page, /^Seleziona(ta)?$/);
 const confirmButton = (page: Page) => button(page, "Conferma");
 
+// The cards of the overview grid, in pack order.
+function gridItems(page: Page): Locator {
+  return page.locator("main button[data-selected]").filter({ visible: true });
+}
+
+function gridItem(page: Page, index: number): Locator {
+  return gridItems(page).nth(index);
+}
+
+async function gridName(page: Page, index: number): Promise<string> {
+  const alt = await gridItem(page, index).locator("img").getAttribute("alt");
+  if (alt === null || alt === "") {
+    throw new Error(`grid card ${index} without alt`);
+  }
+  return alt;
+}
+
+async function gridNames(page: Page): Promise<string[]> {
+  return gridItems(page)
+    .locator("img")
+    .evaluateAll((images) =>
+      images.map((image) => image.getAttribute("alt") ?? ""),
+    );
+}
+
+// The overview with `total` cards and no single card frame.
+async function expectOverview(page: Page, total: number): Promise<void> {
+  await expect(gridItems(page)).toHaveCount(total);
+  await expect(frameOf(page)).toHaveCount(0);
+}
+
+// data-selected of every grid card, in order.
+async function expectGridSelection(
+  page: Page,
+  selected: readonly number[],
+): Promise<void> {
+  const total = await gridItems(page).count();
+  for (let i = 0; i < total; i += 1) {
+    await expect(
+      gridItem(page, i),
+      `data-selected of card ${i + 1}`,
+    ).toHaveAttribute("data-selected", selected.includes(i) ? "true" : "false");
+  }
+}
+
 async function openPick(page: Page, draftId: string): Promise<void> {
   await page.goto(`/d/${draftId}/pick`);
+  await expect(gridItems(page).first()).toBeVisible();
+}
+
+// From the overview: opens card `index` and taps «Seleziona»; the screen
+// goes back to the overview with the card selected (D-053).
+async function selectFromGrid(page: Page, index: number): Promise<void> {
+  await gridItem(page, index).click();
   await expect(frameImage(page)).toBeVisible();
+  await expect(selectToggle(page)).toHaveAccessibleName("Seleziona");
+  await expect(selectToggle(page)).toHaveAttribute("aria-pressed", "false");
+  await selectToggle(page).click();
+  await expect(frameOf(page)).toHaveCount(0);
+  await expect(gridItem(page, index)).toHaveAttribute("data-selected", "true");
 }
 
 async function currentName(page: Page): Promise<string> {
@@ -300,7 +365,7 @@ async function swipe(page: Page, target: Locator, dx: number): Promise<void> {
 // ---- AC1 ------------------------------------------------------------------
 
 test.describe("M4-T4 single card view", () => {
-  test("M4-T4-AC1: the cards scroll one at a time, full width, with arrows and with swipes", async ({
+  test("M4-T4-AC1: a card tapped in the overview opens alone, full width; from there the cards scroll one at a time with arrows and swipes", async ({
     page,
     openContext,
   }) => {
@@ -321,8 +386,14 @@ test.describe("M4-T4 single card view", () => {
     await openPick(view, run.draftId);
     await expect(headerText(view, 1, 1)).toBeVisible();
     await expect(selectedText(view, 0, 1)).toBeVisible();
+    await expectOverview(view, total);
+    const names = await gridNames(view);
+
+    // Tapping the first card opens it alone.
+    await gridItem(view, 0).click();
     await expect(counter(view, 1, total)).toBeVisible();
     await expect(visibleCardImages(view)).toHaveCount(1);
+    await expect(frameImage(view)).toHaveAttribute("alt", nameAt(names, 0));
 
     // Full screen: the drawn image takes at least 90% of the content width.
     const painted = paintedRect(await boxOf(frameImage(view)));
@@ -371,8 +442,8 @@ test.describe("M4-T4 single card view", () => {
 
 // ---- AC2 ------------------------------------------------------------------
 
-test.describe("M4-T4 overview", () => {
-  test("M4-T4-AC2: a button switches to the overview of the pack and back", async ({
+test.describe("M4-T4 back to the overview", () => {
+  test("M4-T4-AC2: in the single view «Torna alla vista d'insieme» goes back to the grid without changing the selection", async ({
     page,
     openContext,
   }) => {
@@ -390,41 +461,48 @@ test.describe("M4-T4 overview", () => {
     const total = cards.length;
 
     await openPick(view, run.draftId);
-    await expect(visibleCardImages(view)).toHaveCount(1);
-
-    // Overview: every card of the pack at once.
-    await overviewButton(view).click();
-    await expect(visibleCardImages(view)).toHaveCount(total);
-    const alts = await visibleCardImages(view).evaluateAll((images) =>
-      images.map((image) => image.getAttribute("alt") ?? ""),
+    await expectOverview(view, total);
+    expect(sorted(await gridNames(view))).toEqual(
+      sorted(cards.map((card) => card.name)),
     );
-    expect(sorted(alts)).toEqual(sorted(cards.map((card) => card.name)));
-    await expect(singleButton(view)).toBeVisible();
-    await view.screenshot({
-      path: "test-results/m4-t4-ac2-overview.png",
-      fullPage: true,
-    });
-
-    // Back to one card at a time.
-    await singleButton(view).click();
-    await expect(visibleCardImages(view)).toHaveCount(1);
-    await expect(frameImage(view)).toBeVisible();
-    await expect(overviewButton(view)).toBeVisible();
+    await expect(oldOverviewButton(view)).toHaveCount(0);
+    await expect(oldSingleButton(view)).toHaveCount(0);
 
     // Tapping the third card of the overview opens it alone.
-    await overviewButton(view).click();
-    await expect(visibleCardImages(view)).toHaveCount(total);
-    const third = visibleCardImages(view).nth(2);
-    const thirdName = await third.getAttribute("alt");
-    if (thirdName === null) {
-      throw new Error("card image without alt");
-    }
-    await third.click();
+    const thirdName = await gridName(view, 2);
+    await gridItem(view, 2).click();
     await expect(visibleCardImages(view)).toHaveCount(1);
     await expect(frameImage(view)).toHaveAttribute("alt", thirdName);
     await expect(counter(view, 3, total)).toBeVisible();
+    await expect(backToOverview(view)).toBeVisible();
+    await expect(oldOverviewButton(view)).toHaveCount(0);
+    await expect(oldSingleButton(view)).toHaveCount(0);
     await view.screenshot({
       path: "test-results/m4-t4-ac2-opened-from-overview.png",
+      fullPage: true,
+    });
+
+    // Back: every card again, no single frame, nothing selected.
+    await backToOverview(view).click();
+    await expectOverview(view, total);
+    await expect(visibleCardImages(view)).toHaveCount(total);
+    await expectGridSelection(view, []);
+    await expect(selectedText(view, 0, 1)).toBeVisible();
+
+    // With the first card selected, a look at the fourth card and back
+    // keeps the selection as it was.
+    await selectFromGrid(view, 0);
+    await expect(selectedText(view, 1, 1)).toBeVisible();
+    await gridItem(view, 3).click();
+    await expect(counter(view, 4, total)).toBeVisible();
+    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "false");
+    await backToOverview(view).click();
+    await expectOverview(view, total);
+    await expectGridSelection(view, [0]);
+    await expect(selectedText(view, 1, 1)).toBeVisible();
+    await expect(confirmButton(view)).toBeEnabled();
+    await view.screenshot({
+      path: "test-results/m4-t4-ac2-overview.png",
       fullPage: true,
     });
   });
@@ -433,7 +511,7 @@ test.describe("M4-T4 overview", () => {
 // ---- AC3 ------------------------------------------------------------------
 
 test.describe("M4-T4 selection", () => {
-  test("M4-T4-AC3: with pick 2 exactly 2 cards are selected before the confirm; the confirm is disabled otherwise", async ({
+  test("M4-T4-AC3: with pick 2 exactly 2 cards are selected with «Seleziona» from the single view before the confirm; the confirm is disabled otherwise", async ({
     page,
     openContext,
   }) => {
@@ -452,33 +530,29 @@ test.describe("M4-T4 selection", () => {
 
     await openPick(view, run.draftId);
     await expect(headerText(view, 1, 1)).toBeVisible();
-    await expect(counter(view, 1, 6)).toBeVisible();
+    await expectOverview(view, 6);
 
     // 0 selected: confirm disabled.
     await expect(selectedText(view, 0, 2)).toBeVisible();
     await expect(confirmButton(view)).toBeDisabled();
-    await expect(selectToggle(view)).toHaveAccessibleName("Seleziona");
-    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "false");
+    await expectGridSelection(view, []);
 
     // 1 selected: still disabled.
-    const first = await currentName(view);
-    await selectToggle(view).click();
-    await expect(selectToggle(view)).toHaveAccessibleName("Selezionata");
-    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "true");
+    const first = await gridName(view, 0);
+    await selectFromGrid(view, 0);
     await expect(selectedText(view, 1, 2)).toBeVisible();
     await expect(confirmButton(view)).toBeDisabled();
+    await expectGridSelection(view, [0]);
 
     // 2 selected: enabled.
-    await nextButton(view).click();
-    await expect(counter(view, 2, 6)).toBeVisible();
-    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "false");
-    await selectToggle(view).click();
-    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "true");
+    await selectFromGrid(view, 1);
     await expect(selectedText(view, 2, 2)).toBeVisible();
     await expect(confirmButton(view)).toBeEnabled();
+    await expectGridSelection(view, [0, 1]);
 
     // A third card cannot be selected.
-    await nextButton(view).click();
+    const third = await gridName(view, 2);
+    await gridItem(view, 2).click();
     await expect(counter(view, 3, 6)).toBeVisible();
     await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "false");
     await expect(selectToggle(view)).toBeDisabled();
@@ -487,21 +561,28 @@ test.describe("M4-T4 selection", () => {
       path: "test-results/m4-t4-ac3-two-selected.png",
       fullPage: true,
     });
+    await backToOverview(view).click();
+    await expectOverview(view, 6);
+    await expectGridSelection(view, [0, 1]);
 
     // Unselecting the second card disables the confirm again.
-    await previousButton(view).click();
+    await gridItem(view, 1).click();
     await expect(counter(view, 2, 6)).toBeVisible();
+    await expect(selectToggle(view)).toHaveAccessibleName("Selezionata");
+    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "true");
     await selectToggle(view).click();
-    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "false");
+    await expectOverview(view, 6);
+    await expectGridSelection(view, [0]);
     await expect(selectedText(view, 1, 2)).toBeVisible();
     await expect(confirmButton(view)).toBeDisabled();
 
     // The third card instead: 2 selected, the confirm sends both.
-    await nextButton(view).click();
+    await gridItem(view, 2).click();
     await expect(counter(view, 3, 6)).toBeVisible();
     await expect(selectToggle(view)).toBeEnabled();
-    const third = await currentName(view);
     await selectToggle(view).click();
+    await expectOverview(view, 6);
+    await expectGridSelection(view, [0, 2]);
     await expect(selectedText(view, 2, 2)).toBeVisible();
     await expect(confirmButton(view)).toBeEnabled();
 
@@ -523,7 +604,7 @@ test.describe("M4-T4 selection", () => {
 // ---- AC4 ------------------------------------------------------------------
 
 test.describe("M4-T4 after the confirm", () => {
-  test("M4-T4-AC4: after the confirm the next pack in the queue appears, with the new pick number and no selection", async ({
+  test("M4-T4-AC4: after the confirm the next pack in the queue appears in the overview, with the new pick number and no selection", async ({
     page,
     openContext,
   }) => {
@@ -542,8 +623,8 @@ test.describe("M4-T4 after the confirm", () => {
 
     await openPick(view, run.draftId);
     await expect(headerText(view, 1, 1)).toBeVisible();
-    await expect(counter(view, 1, 5)).toBeVisible();
-    await selectToggle(view).click();
+    await expectOverview(view, 5);
+    await selectFromGrid(view, 0);
     await expect(selectedText(view, 1, 1)).toBeVisible();
     await expect(confirmButton(view)).toBeEnabled();
 
@@ -551,16 +632,18 @@ test.describe("M4-T4 after the confirm", () => {
     await confirmButton(view).click();
     await sent;
 
-    // The next pack: pick 2, 4 cards, nothing selected.
+    // The next pack: pick 2, the overview of its 4 cards, nothing selected.
     await expect(headerText(view, 1, 2)).toBeVisible();
-    await expect(counter(view, 1, 4)).toBeVisible();
+    await expectOverview(view, 4);
+    await expectGridSelection(view, []);
     await expect(selectedText(view, 0, 1)).toBeVisible();
-    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "false");
     await expect(confirmButton(view)).toBeDisabled();
     await expect(view.getByText(WAITING_TEXT)).toHaveCount(0);
     const next = await packCards(view, run.draftId);
     expect(next).toHaveLength(4);
-    expect(next.map((card) => card.name)).toContain(await currentName(view));
+    expect(sorted(await gridNames(view))).toEqual(
+      sorted(next.map((card) => card.name)),
+    );
     await view.screenshot({
       path: "test-results/m4-t4-ac4-next-pack.png",
       fullPage: true,
@@ -584,7 +667,7 @@ test.describe("M4-T4 after the confirm", () => {
 
     await openPick(view, run.draftId);
     await expect(headerText(view, 1, 1)).toBeVisible();
-    await selectToggle(view).click();
+    await selectFromGrid(view, 0);
     const sent = picksRequest(view, run.draftId);
     await confirmButton(view).click();
     await sent;
@@ -598,13 +681,14 @@ test.describe("M4-T4 after the confirm", () => {
       fullPage: true,
     });
 
-    // The upstream seat picks; the page shows the pack when it comes back.
+    // The upstream seat picks; the page shows the pack when it comes back,
+    // in the overview with nothing selected.
     await pickViaApi(upstreamOfFirst(run).page, run.draftId);
     await returnToForeground(view);
     await expect(headerText(view, 1, 2)).toBeVisible();
-    await expect(counter(view, 1, 4)).toBeVisible();
+    await expectOverview(view, 4);
+    await expectGridSelection(view, []);
     await expect(selectedText(view, 0, 1)).toBeVisible();
-    await expect(frameImage(view)).toBeVisible();
     await expect(view.getByText(WAITING_TEXT)).toHaveCount(0);
   });
 });
@@ -637,7 +721,7 @@ test.describe("M4-T4 stale pick", () => {
     await expect(headerText(tabB, 1, 1)).toBeVisible();
 
     // Tab B confirms first.
-    await selectToggle(tabB).click();
+    await selectFromGrid(tabB, 0);
     const sentB = tabB.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
@@ -649,7 +733,7 @@ test.describe("M4-T4 stale pick", () => {
 
     // Tab A still shows pick 1 and confirms: 409, then a silent reload.
     await expect(headerText(tabA, 1, 1)).toBeVisible();
-    await selectToggle(tabA).click();
+    await selectFromGrid(tabA, 0);
     await expect(selectedText(tabA, 1, 1)).toBeVisible();
     const stale = tabA.waitForResponse(
       (response) =>
@@ -665,10 +749,11 @@ test.describe("M4-T4 stale pick", () => {
     expect((await stale).status()).toBe(409);
     expect((await reloaded).status()).toBe(200);
 
+    // The new pack, in the overview, nothing selected, no error.
     await expect(headerText(tabA, 1, 2)).toBeVisible();
-    await expect(counter(tabA, 1, 4)).toBeVisible();
+    await expectOverview(tabA, 4);
+    await expectGridSelection(tabA, []);
     await expect(selectedText(tabA, 0, 1)).toBeVisible();
-    await expect(selectToggle(tabA)).toHaveAttribute("aria-pressed", "false");
     await expect(tabA.getByRole("alert")).toHaveCount(0);
     await expect(tabA.getByText(/errore/i)).toHaveCount(0);
     await tabA.screenshot({
@@ -689,6 +774,23 @@ async function expectCardImage(
   expect(urls.has(src ?? ""), `src ${src} comes from the API`).toBe(true);
   await expectNoFilterOrFade(image);
   await expectNothingOver(image);
+}
+
+// A grid image: proportions kept (object-fit contain or a 488×680 box),
+// then the checks of expectCardImage.
+async function expectGridImage(
+  item: Locator,
+  urls: ReadonlySet<string>,
+  index: number,
+): Promise<void> {
+  if ((await computedStyle(item, "object-fit")) !== "contain") {
+    const box = await boxOf(item);
+    expect(
+      Math.abs(box.width / box.height / CARD_RATIO - 1),
+      `grid image ${index} proportions`,
+    ).toBeLessThanOrEqual(RATIO_TOLERANCE);
+  }
+  await expectCardImage(item, urls);
 }
 
 test.describe("M4-T4 card images", () => {
@@ -722,7 +824,24 @@ test.describe("M4-T4 card images", () => {
     });
 
     await openPick(view, run.draftId);
+
+    // The overview (the default): every image keeps its proportions,
+    // nothing over it.
+    const grid = visibleCardImages(view);
+    await expect(grid).toHaveCount(cards.length);
+    await expect(gridItems(view)).toHaveCount(cards.length);
+    for (let i = 0; i < cards.length; i += 1) {
+      await expectGridImage(grid.nth(i), urls, i);
+    }
+    await view.screenshot({
+      path: "test-results/m4-t4-ac6-overview.png",
+      fullPage: true,
+    });
+
+    // The single view of the first card.
+    await gridItem(view, 0).click();
     const image = frameImage(view);
+    await expect(image).toBeVisible();
 
     // The frame keeps the 488×680 proportions; the image is contained.
     const frameBox = await boxOf(frameOf(view));
@@ -746,32 +865,15 @@ test.describe("M4-T4 card images", () => {
     await expectCardImage(image, urls);
     await view.screenshot({ path: "test-results/m4-t4-ac6-single.png" });
 
-    // Selected: the outline goes around the card, never over it.
+    // Selected: back to the overview; the outline goes around the card,
+    // never over it.
     await selectToggle(view).click();
-    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "true");
-    await expectCardImage(image, urls);
+    await expectOverview(view, cards.length);
+    const selected = view.locator('main button[data-selected="true"]');
+    await expect(selected).toHaveCount(1);
+    await expectGridImage(selected.locator("img"), urls, 0);
     await view.screenshot({
-      path: "test-results/m4-t4-ac6-single-selected.png",
-    });
-
-    // The overview: every image keeps its proportions, nothing over it.
-    await overviewButton(view).click();
-    const grid = visibleCardImages(view);
-    await expect(grid).toHaveCount(cards.length);
-    for (let i = 0; i < cards.length; i += 1) {
-      const item = grid.nth(i);
-      const box = await boxOf(item);
-      const fit = await computedStyle(item, "object-fit");
-      if (fit !== "contain") {
-        expect(
-          Math.abs(box.width / box.height / CARD_RATIO - 1),
-          `grid image ${i} proportions`,
-        ).toBeLessThanOrEqual(RATIO_TOLERANCE);
-      }
-      await expectCardImage(item, urls);
-    }
-    await view.screenshot({
-      path: "test-results/m4-t4-ac6-overview.png",
+      path: "test-results/m4-t4-ac6-overview-selected.png",
       fullPage: true,
     });
 

@@ -1,10 +1,13 @@
 // Pick screen /d/:id/pick (M4-T4; requirements: Schermata del pick; design:
-// Import del cubo > Immagini; A-011, D-023, D-040, D-041). The cards of the
-// pack in hand scroll one at a time, full width, with arrows and swipes; a
-// button switches to the overview of the pack. The player selects exactly
-// n = picks_per_pass cards and confirms. A 409 reloads the pack silently.
-// The page reloads the pack every 30 seconds and back in the foreground.
-// «Le mie carte (N)» opens the cards picked so far over the pack (D-049).
+// Import del cubo > Immagini; A-011, D-023, D-040, D-041, D-053). The screen
+// opens on the overview of the pack in hand. A tap on a card opens it alone,
+// full width; from there the cards scroll one at a time with arrows and
+// swipes. «Seleziona» / «Selezionata» go straight back to the overview. The
+// player selects exactly n = picks_per_pass cards and confirms; «Conferma»
+// stays at the bottom of the screen in both views. A 409 reloads the pack
+// silently. The page reloads the pack every 30 seconds and back in the
+// foreground. «Le mie carte (N)» opens the cards picked so far over the pack
+// (D-049).
 import {
   useCallback,
   useEffect,
@@ -224,7 +227,7 @@ function PickScreen({ draftId }: { draftId: string }) {
         </section>
       );
     case "pack":
-      // A new pick starts from the first card, with nothing selected.
+      // A new pick starts on the overview, with nothing selected (D-053).
       return (
         <PackView
           key={screen.body.seatPickNo}
@@ -256,13 +259,17 @@ function PackView({
   const total = cards.length;
   const needed = pack.picksPerPass;
   const [index, setIndex] = useState(0);
-  const [overview, setOverview] = useState(false);
+  // D-053: the overview first; polling keeps the view (same key).
+  const [overview, setOverview] = useState(true);
   const [selected, setSelected] = useState<readonly number[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   // The picked cards dialog: local, so index and selection survive it.
   const [pickedOpen, setPickedOpen] = useState(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  // The grid buttons by card, and the card to show again in the overview.
+  const gridButtons = useRef(new Map<number, HTMLButtonElement>());
+  const revealCard = useRef<number | null>(null);
 
   const at = Math.min(index, total - 1);
   const card = cards[at];
@@ -290,6 +297,17 @@ function PackView({
     return () => window.removeEventListener("keydown", onKey);
   }, [overview, pickedOpen, previous, next]);
 
+  // Back on the overview after a selection: the card stays in sight.
+  useEffect(() => {
+    if (!overview || revealCard.current === null) {
+      return;
+    }
+    gridButtons.current
+      .get(revealCard.current)
+      ?.scrollIntoView({ block: "nearest" });
+    revealCard.current = null;
+  }, [overview]);
+
   if (card === undefined) {
     return <p className="muted">Caricamento…</p>;
   }
@@ -300,8 +318,17 @@ function PackView({
   const full = selected.length >= needed;
   const toggleDisabled = busy || (!isSelected && full && needed > 1);
 
+  function openCard(position: number): void {
+    setIndex(position);
+    setOverview(false);
+    window.scrollTo(0, 0);
+  }
+
+  // Selects or unselects a card, then back to the overview (D-053).
   function toggle(cardIdx: number): void {
     setMessage(null);
+    revealCard.current = cardIdx;
+    setOverview(true);
     setSelected((current) => {
       if (current.includes(cardIdx)) {
         return current.filter((value) => value !== cardIdx);
@@ -403,24 +430,31 @@ function PackView({
 
       {overview ? (
         <ul className="card-grid">
-          {cards.map((item, position) => (
-            <li key={item.cardIdx}>
-              <button
-                type="button"
-                className={
-                  selected.includes(item.cardIdx)
-                    ? "card-grid-item is-selected"
-                    : "card-grid-item"
-                }
-                onClick={() => {
-                  setIndex(position);
-                  setOverview(false);
-                }}
-              >
-                <CardImage card={item} />
-              </button>
-            </li>
-          ))}
+          {cards.map((item, position) => {
+            const chosen = selected.includes(item.cardIdx);
+            return (
+              <li key={item.cardIdx}>
+                <button
+                  type="button"
+                  ref={(element) => {
+                    if (element === null) {
+                      gridButtons.current.delete(item.cardIdx);
+                    } else {
+                      gridButtons.current.set(item.cardIdx, element);
+                    }
+                  }}
+                  className={
+                    chosen ? "card-grid-item is-selected" : "card-grid-item"
+                  }
+                  data-selected={chosen ? "true" : "false"}
+                  aria-label={chosen ? `${item.name}, selezionata` : item.name}
+                  onClick={() => openCard(position)}
+                >
+                  <CardImage card={item} />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <>
@@ -456,43 +490,42 @@ function PackView({
               ›
             </button>
           </div>
+          <div className="pick-actions">
+            <button
+              type="button"
+              className={isSelected ? "button button-selected" : "button"}
+              aria-pressed={isSelected}
+              disabled={toggleDisabled}
+              onClick={() => toggle(card.cardIdx)}
+            >
+              {isSelected ? "Selezionata" : "Seleziona"}
+            </button>
+            <button
+              type="button"
+              className="button pick-to-overview"
+              onClick={() => setOverview(true)}
+            >
+              Torna alla vista d&apos;insieme
+            </button>
+          </div>
         </>
       )}
 
-      <div className="pick-actions">
-        {!overview && (
-          <button
-            type="button"
-            className={isSelected ? "button button-selected" : "button"}
-            aria-pressed={isSelected}
-            disabled={toggleDisabled}
-            onClick={() => toggle(card.cardIdx)}
-          >
-            {isSelected ? "Selezionata" : "Seleziona"}
-          </button>
-        )}
-        <button
-          type="button"
-          className="button"
-          onClick={() => setOverview((value) => !value)}
-        >
-          {overview ? "Una carta alla volta" : "Vista d'insieme"}
-        </button>
-      </div>
-
-      <button
-        type="button"
-        className="button button-primary"
-        disabled={busy || selected.length !== needed}
-        onClick={confirm}
-      >
-        Conferma
-      </button>
       {message !== null && (
         <p role="alert" className="error">
           {message}
         </p>
       )}
+      <div className="confirm-bar" data-testid="confirm-bar">
+        <button
+          type="button"
+          className="button button-primary"
+          disabled={busy || selected.length !== needed}
+          onClick={confirm}
+        >
+          Conferma
+        </button>
+      </div>
     </div>
   );
 }

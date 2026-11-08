@@ -451,7 +451,6 @@ select {
   inset: 14% 17%;
   border-radius: 50%;
   border: 6px solid #b9a27c;
-  background: #2f6b4a;
   box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.3);
 }
 
@@ -618,6 +617,7 @@ select {
    outline around the box. */
 
 .pick {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -640,8 +640,6 @@ select {
 }
 
 .card-frame {
-  /* Full width; on short screens smaller, so the controls stay close. */
-  width: min(100%, max(240px, calc((100dvh - 370px) * 488 / 680)));
   aspect-ratio: 488 / 680;
   margin: 0 auto;
   border-radius: 4.5% / 3.2%;
@@ -692,12 +690,6 @@ select {
   font-weight: 700;
 }
 
-.card-frame.is-selected,
-.card-grid-item.is-selected {
-  outline: 4px solid var(--color-primary);
-  outline-offset: 3px;
-}
-
 .pick-nav,
 .pick-actions {
   display: flex;
@@ -732,7 +724,6 @@ select {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
 }
 
 .card-grid-item {
@@ -1219,3 +1210,74 @@ html:has(dialog[open]) {
 }
 
 /* --- end M8-T3 stats --- */
+
+/* ---- D-053/D-054: pick overview and table ---- */
+
+:root {
+  --color-table: #383e42;
+  --color-table-symbol: #f7931e;
+  /* Height of the single view outside the card: header, pick head, card
+     controls and confirm bar. The card shrinks by this much on short
+     screens so «Seleziona» and «Conferma» stay on screen. */
+  --pick-single-reserve: 380px;
+}
+
+/* Full width; on short screens smaller, so the controls stay on screen. */
+.card-frame {
+  width: min(
+    100%,
+    max(240px, calc((100dvh - var(--pick-single-reserve)) * 488 / 680))
+  );
+}
+
+/* The selection: a purple outline with a white ring between it and the
+   card, never over the image (D-053). The grid gap keeps the outlines of
+   two selected neighbours apart. */
+.card-frame.is-selected,
+.card-grid-item.is-selected {
+  outline: 4px solid var(--color-primary);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #ffffff;
+}
+
+.card-grid {
+  gap: var(--space-4);
+}
+
+/* Back in the overview the card scrolls into sight above the confirm bar. */
+.card-grid-item {
+  scroll-margin-bottom: 96px;
+}
+
+.pick-to-overview {
+  font-size: var(--font-sm);
+  white-space: nowrap;
+}
+
+/* «Conferma» stays at the bottom of the screen in both views. */
+.confirm-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: auto calc(-1 * var(--space-4)) 0;
+  padding: var(--space-3) var(--space-4)
+    calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.confirm-bar .button {
+  width: 100%;
+}
+
+/* D-054: an anthracite table with the orange planeswalker symbol. */
+.table-oval {
+  background: var(--color-table);
+}
+
+.table-symbol {
+  display: block;
+  width: 72px;
+  height: 72px;
+  color: var(--color-table-symbol);
+}

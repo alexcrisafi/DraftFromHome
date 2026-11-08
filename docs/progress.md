@@ -50,3 +50,5 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M8-T2 | Replay | done | | Review PASS. Dopo: niente `throw` nel ramo irraggiungibile di `replaySteps`; test di `cardViews` oltre 90 carte. |
 | M8-T3 | Schermate di statistiche e replay | done | 3e52ded | T3b replay in 3e52ded; T3a statistiche nel commit di M8-T3a. Review PASS. Dopo: barra del replay con safe-area iPhone; bordi delle carte prese che si toccano; 404 del gruppo come componente condiviso. |
 | M9 | Deploy | doing | f6603ab | Primo deploy l'8/11 su https://draftfromhome.drafters.workers.dev (D1 `mtg-draft` in WEUR, segreti impostati, cron orario). App Discord «MTG Draft test» riusata. Da fare: cancellare il worker vecchio `mtg-draft`, ridurre le letture del polling prima di gruppi più grandi. |
+| D-053 | Pick rivisto e tavolo antracite (D-053, D-054) | done | | AC M4-T4-AC1..AC13 e M4-T3-AC8. Le righe degli AC sono finite per errore nel commit 3a54567. |
+| M10-T1 | Home con i draft in corso | doing | | Parte server fatta (motore `seatProgress`, `GET /api/me/drafts`, indice 0004). Manca la parte web. |

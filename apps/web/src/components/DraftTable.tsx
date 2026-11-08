@@ -7,6 +7,7 @@
 // get their pool and deck, the admin the lists of everyone (M6-T4, D-042),
 // every member the matches, the standings (M7-T4) and the replay (M8-T3).
 // While the draft runs a player also opens the cards picked so far (D-049).
+// The oval is anthracite with the planeswalker symbol at the centre (D-054).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -28,6 +29,7 @@ import { POLL_INTERVAL_MS, usePolling } from "../use-polling";
 import { Avatar } from "./Avatar";
 import { InfoBar } from "./InfoBar";
 import { MyCardsButton, PickedCardsDialog } from "./PickedCards";
+import { PlaneswalkerSymbol } from "./PlaneswalkerSymbol";
 
 const SEAT_DETAIL_ID = "seat-detail";
 
@@ -154,6 +156,7 @@ export function DraftTable({
               {directionSymbol(table.direction)}
             </span>
           )}
+          <PlaneswalkerSymbol className="table-symbol" />
           <span>
             {done
               ? "Draft finito"

@@ -45,9 +45,14 @@ import {
 //   488×680 proportions, nothing over them, no filter or fade; without a
 //   usable image the card shows as text (name, cost, type);
 // - 0 cards: the text «Nessuna carta scelta finora.»;
-// - «Chiudi» and Esc close the dialog. Back on the pick screen the same card
-//   and the same selection are there; nothing is sent. While the dialog is
-//   open the arrow keys do not move the card behind it.
+// - «Chiudi» and Esc close the dialog. Back on the pick screen the same view
+//   (overview or single card, D-053), the same card and the same selection
+//   are there; nothing is sent. While the dialog is open the arrow keys do
+//   not move the card behind it;
+// - the pick screen opens on the overview (D-053): one <button
+//   data-selected="true|false"> per card; tapping one opens it alone in
+//   [data-testid="card-frame"], where «Seleziona» selects it and goes back
+//   to the overview.
 
 const IMAGE_HOST = "cards.scryfall.io";
 const PHONE_WIDTH = 390;
@@ -242,9 +247,29 @@ async function altsOf(images: Locator): Promise<string[]> {
   );
 }
 
-// Pick screen: the frame of the current card.
+// Pick screen: the frame of the current card (single view).
+function frameOf(page: Page): Locator {
+  return page.getByTestId("card-frame");
+}
+
 function frameImage(page: Page): Locator {
-  return page.getByTestId("card-frame").locator("img");
+  return frameOf(page).locator("img");
+}
+
+// Pick screen: the cards of the overview grid, in pack order (D-053).
+function gridItems(page: Page): Locator {
+  return page.locator("main button[data-selected]").filter({ visible: true });
+}
+
+async function gridName(page: Page, index: number): Promise<string> {
+  const alt = await gridItems(page)
+    .nth(index)
+    .locator("img")
+    .getAttribute("alt");
+  if (alt === null || alt === "") {
+    throw new Error(`grid card ${index} without alt`);
+  }
+  return alt;
 }
 
 function counter(page: Page, i: number, total: number): Locator {
@@ -262,7 +287,20 @@ const confirmButton = (page: Page) => button(page, "Conferma");
 
 async function openPick(page: Page, draftId: string): Promise<void> {
   await page.goto(`/d/${draftId}/pick`);
+  await expect(gridItems(page).first()).toBeVisible();
+}
+
+// From the overview: opens card `index`, taps «Seleziona», back to the grid.
+async function selectFromGrid(page: Page, index: number): Promise<void> {
+  await gridItems(page).nth(index).click();
   await expect(frameImage(page)).toBeVisible();
+  await expect(selectToggle(page)).toHaveAttribute("aria-pressed", "false");
+  await selectToggle(page).click();
+  await expect(frameOf(page)).toHaveCount(0);
+  await expect(gridItems(page).nth(index)).toHaveAttribute(
+    "data-selected",
+    "true",
+  );
 }
 
 async function openTable(page: Page, draftId: string): Promise<void> {
@@ -610,7 +648,7 @@ test.describe("D-049 picked cards on the pick screen", () => {
 
   // ---- M4-T4-AC9 ------------------------------------------------------------
 
-  test("M4-T4-AC9: closing the picked cards («Chiudi» or Esc) goes back to the same card and selection, and sends no pick", async ({
+  test("M4-T4-AC9: closing the picked cards («Chiudi» or Esc) goes back to the same view, card and selection, and sends no pick", async ({
     page,
     openContext,
   }) => {
@@ -633,39 +671,76 @@ test.describe("D-049 picked cards on the pick screen", () => {
     const total = current.pack.cards.length;
     expect(total).toBe(8);
 
+    // From the overview, select cards 2 and 3.
     await openPick(view, run.draftId);
-    await expect(counter(view, 1, total)).toBeVisible();
-    // Select cards 2 and 3; stay on card 3.
-    await nextCard(view).click();
-    await expect(counter(view, 2, total)).toBeVisible();
-    const second = await frameImage(view).getAttribute("alt");
-    await selectToggle(view).click();
-    await nextCard(view).click();
-    await expect(counter(view, 3, total)).toBeVisible();
-    const third = await frameImage(view).getAttribute("alt");
-    await selectToggle(view).click();
+    await expect(gridItems(view)).toHaveCount(total);
+    const second = await gridName(view, 1);
+    const third = await gridName(view, 2);
+    await selectFromGrid(view, 1);
+    await selectFromGrid(view, 2);
     await expect(selectedText(view, 2, 2)).toBeVisible();
     await expect(confirmButton(view)).toBeEnabled();
-    expect(second).not.toBeNull();
-    expect(third).not.toBeNull();
 
-    const expectSameState = async (): Promise<void> => {
+    const dialog = dialogOf(view);
+
+    // The same overview: the same cards, 2 and 3 selected, no single frame.
+    const expectSameOverview = async (): Promise<void> => {
+      await expect(gridItems(view)).toHaveCount(total);
+      await expect(frameOf(view)).toHaveCount(0);
+      for (let i = 0; i < total; i += 1) {
+        await expect(
+          gridItems(view).nth(i),
+          `data-selected of card ${i + 1}`,
+        ).toHaveAttribute(
+          "data-selected",
+          i === 1 || i === 2 ? "true" : "false",
+        );
+      }
+      expect(await gridName(view, 1)).toBe(second);
+      expect(await gridName(view, 2)).toBe(third);
+      await expect(selectedText(view, 2, 2)).toBeVisible();
+      await expect(confirmButton(view)).toBeEnabled();
+    };
+
+    // Overview, «Chiudi».
+    await myCardsButton(view, 2).click();
+    await expect(dialog).toBeVisible();
+    await view.keyboard.press("ArrowRight");
+    await view.keyboard.press("ArrowLeft");
+    await closeButton(dialog).click();
+    await expect(dialog).toBeHidden();
+    expect(pathnameOf(view.url())).toBe(`/d/${run.draftId}/pick`);
+    await expectSameOverview();
+
+    // Overview, Esc.
+    await myCardsButton(view, 2).click();
+    await expect(dialog).toBeVisible();
+    await view.keyboard.press("ArrowRight");
+    await view.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    expect(pathnameOf(view.url())).toBe(`/d/${run.draftId}/pick`);
+    await expectSameOverview();
+    await view.screenshot({
+      path: "test-results/d049-m4-t4-ac9-after-overview.png",
+    });
+
+    // The single view of card 3.
+    await gridItems(view).nth(2).click();
+    await expect(counter(view, 3, total)).toBeVisible();
+
+    const expectSameCard = async (): Promise<void> => {
+      await expect(frameImage(view)).toHaveCount(1);
       await expect(counter(view, 3, total)).toBeVisible();
-      await expect(frameImage(view)).toHaveAttribute("alt", third ?? "");
+      await expect(frameImage(view)).toHaveAttribute("alt", third);
       await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "true");
       await expect(selectedText(view, 2, 2)).toBeVisible();
       await expect(confirmButton(view)).toBeEnabled();
-      await previousCard(view).click();
-      await expect(counter(view, 2, total)).toBeVisible();
-      await expect(frameImage(view)).toHaveAttribute("alt", second ?? "");
-      await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "true");
-      await nextCard(view).click();
-      await expect(counter(view, 3, total)).toBeVisible();
     };
+    await expectSameCard();
 
-    // «Chiudi». The arrow keys while open do not move the card behind.
+    // Single view, «Chiudi». The arrow keys while open do not move the card
+    // behind.
     await myCardsButton(view, 2).click();
-    const dialog = dialogOf(view);
     await expect(dialog).toBeVisible();
     await view.keyboard.press("ArrowRight");
     await view.keyboard.press("ArrowRight");
@@ -675,17 +750,27 @@ test.describe("D-049 picked cards on the pick screen", () => {
     await closeButton(dialog).click();
     await expect(dialog).toBeHidden();
     expect(pathnameOf(view.url())).toBe(`/d/${run.draftId}/pick`);
-    await expectSameState();
+    await expectSameCard();
 
-    // Esc.
+    // Single view, Esc.
     await myCardsButton(view, 2).click();
     await expect(dialog).toBeVisible();
     await view.keyboard.press("ArrowRight");
     await view.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     expect(pathnameOf(view.url())).toBe(`/d/${run.draftId}/pick`);
-    await expectSameState();
-    await view.screenshot({ path: "test-results/d049-m4-t4-ac9-after.png" });
+    await expectSameCard();
+
+    // The neighbours are still where they were: card 2 selected.
+    await previousCard(view).click();
+    await expect(counter(view, 2, total)).toBeVisible();
+    await expect(frameImage(view)).toHaveAttribute("alt", second);
+    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "true");
+    await nextCard(view).click();
+    await expect(counter(view, 3, total)).toBeVisible();
+    await view.screenshot({
+      path: "test-results/d049-m4-t4-ac9-after-single.png",
+    });
 
     // Nothing sent; the seat still has the same pick to make.
     expect(spy.picks, "POST /picks").toEqual([]);
