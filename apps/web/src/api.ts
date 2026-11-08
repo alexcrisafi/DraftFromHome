@@ -284,3 +284,50 @@ export function leaveDraft(draftId: string): Promise<DraftPlayer[]> {
 export function startDraft(draftId: string): Promise<DraftView> {
   return request<DraftView>("POST", `/api/drafts/${segment(draftId)}/start`);
 }
+
+// --- M4-T3 table ---
+
+// Passing direction: 1 to seat + 1 (odd rounds), −1 to seat − 1 (even).
+export type PassDirection = 1 | -1;
+
+// One seat of GET /table: counts and times, never cards (D-033).
+export type TableSeat = {
+  seatNo: number;
+  queueLength: number;
+  cardsTaken: number;
+  lit: boolean;
+  // Arrival of the head pack (server time, ms), null when unlit.
+  headArrivedAt: number | null;
+};
+
+// The info bar of the caller's seat (A-011, A-017).
+export type InfoBarView = {
+  round: number;
+  totalRounds: number;
+  // Decisions, not cards (A-011).
+  pick: number;
+  totalPicks: number;
+  direction: PassDirection;
+  cardsTaken: number;
+  cardsInHand: number;
+  // Head pack included (A-017).
+  packsInQueue: number;
+};
+
+// GET /api/drafts/:id/table (D-040). `me` is null for a member who does not
+// play; `now` is the server time, for the waits (D-041).
+export type TableResponse = {
+  status: "running" | "done";
+  round: number;
+  totalRounds: number;
+  direction: PassDirection;
+  seats: TableSeat[];
+  me: { seatNo: number; info: InfoBarView } | null;
+  now: number;
+};
+
+export function getTable(draftId: string): Promise<TableResponse> {
+  return request<TableResponse>("GET", `/api/drafts/${segment(draftId)}/table`);
+}
+
+// --- end M4-T3 table ---

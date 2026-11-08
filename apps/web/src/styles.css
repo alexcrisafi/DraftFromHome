@@ -397,3 +397,177 @@ select {
 .health[data-status="error"] {
   color: var(--color-error);
 }
+
+/* --- M4-T3 table --- */
+
+/* The seats are placed in % of this box (table-layout.ts). */
+.table {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 6 / 7;
+  overflow-x: clip;
+}
+
+.table-oval {
+  position: absolute;
+  inset: 14% 17%;
+  border-radius: 50%;
+  border: 6px solid #b9a27c;
+  background: #2f6b4a;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.3);
+}
+
+.table-centre {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  color: #ffffff;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.table-direction {
+  font-size: 36px;
+  line-height: 1;
+}
+
+.seat {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 84px;
+  min-height: var(--touch-min);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.seat[aria-expanded="true"] {
+  background: var(--color-badge-bg);
+}
+
+.seat-avatar {
+  position: relative;
+  display: inline-flex;
+}
+
+.seat .avatar {
+  width: 40px;
+  height: 40px;
+  background: var(--color-off);
+  border: 3px solid var(--color-bg);
+}
+
+.seat[data-lit="true"] .avatar {
+  background: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary);
+}
+
+.seat-me {
+  position: absolute;
+  top: -6px;
+  right: -14px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.seat-name {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* Name and wait stay readable over the rim of the oval. */
+.seat-name,
+.seat-wait {
+  max-width: 100%;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background: rgba(245, 244, 240, 0.92);
+}
+
+.seat-wait:empty {
+  background: none;
+}
+
+.seat[data-lit="false"] .seat-name {
+  color: var(--color-muted);
+}
+
+/* Always the same height, so lit and unlit seats line up. */
+.seat-wait {
+  min-height: 16px;
+  color: var(--color-primary-hover);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.seat-detail {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.info-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.info-item {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.info-item dt {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.info-item dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.info-towards {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+
+/* --- end M4-T3 table --- */

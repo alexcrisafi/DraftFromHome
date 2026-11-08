@@ -2,7 +2,7 @@
 // setup and lobby: cube import and configuration. In the lobby every member
 // sees the lobby panel: who joined, join and leave, and the admin starts.
 // The page loads the draft again every 30 seconds and when it returns to
-// the foreground. The table of a started draft comes with M4-T3.
+// the foreground. A started or finished draft shows the table (M4-T3).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -16,6 +16,7 @@ import {
 } from "../api";
 import { ConfigForm, draftPatchErrorText } from "../components/ConfigForm";
 import { CubePanel } from "../components/CubePanel";
+import { DraftTable } from "../components/DraftTable";
 import { LobbyPanel } from "../components/LobbyPanel";
 import { LoginGate } from "../components/LoginGate";
 import { DRAFT_STATUS_TEXT } from "../draft-status";
@@ -167,8 +168,14 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
       {!isAdmin && draft.status === "setup" && (
         <p className="muted">L&apos;admin sta preparando il draft.</p>
       )}
-      {draft.status === "running" && <p>Il draft è iniziato.</p>}
-      {draft.status === "done" && <p>Il draft è finito.</p>}
+      {(draft.status === "running" || draft.status === "done") && (
+        <DraftTable
+          draftId={draftId}
+          status={draft.status}
+          players={players}
+          user={user}
+        />
+      )}
     </>
   );
 }
