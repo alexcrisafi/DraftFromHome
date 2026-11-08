@@ -343,20 +343,25 @@ Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parall
 - M4-T3-AC5: la pagina si aggiorna ogni 30 secondi e quando torna in primo piano.
 - M4-T3-AC6: a 390×844 la pagina non ha scroll orizzontale.
 - M4-T3-AC7: durante il draft un giocatore vede sul tavolo «Le mie carte (N)», con N = «carte prese», anche mentre aspetta un pacchetto; apre la stessa vista. Chi non gioca non lo vede. A draft finito resta «Le tue carte».
+- M4-T3-AC8: il tavolo ovale ha lo sfondo grigio antracite (non verde) con il simbolo planeswalker arancione al centro. Le scritte sul tavolo restano leggibili: contrasto almeno 4,5:1 con lo sfondo (D-054).
 
 ### M4-T4 Schermata del pick
 
 Design: Requisiti > Schermata del pick; Import del cubo > Immagini. Dipende da: T2. Parallelo con: T3. Test: e2e e revisione UI.
 
-- M4-T4-AC1: le carte si scorrono una alla volta, a tutto schermo, con swipe e con frecce.
-- M4-T4-AC2: un pulsante passa alla vista d'insieme del pacchetto e torna indietro.
-- M4-T4-AC3: con pick 2 si selezionano esattamente 2 carte prima di confermare. Il pulsante di conferma è disattivato con un numero sbagliato.
-- M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo o lo stato «in attesa».
+- M4-T4-AC1: toccando una carta della vista d'insieme la si vede da sola, a tutto schermo. Da lì le carte si scorrono una alla volta, con swipe e con frecce.
+- M4-T4-AC2: nella vista a carta singola il pulsante «Torna alla vista d'insieme» riporta alla griglia senza cambiare la selezione.
+- M4-T4-AC3: con pick 2 si selezionano esattamente 2 carte prima di confermare; ogni carta si seleziona con «Seleziona» dalla vista a carta singola. Il pulsante di conferma è disattivato con un numero sbagliato.
+- M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo, nella vista d'insieme e senza selezione, o lo stato «in attesa».
 - M4-T4-AC5: una risposta 409 ricarica il pacchetto senza mostrare errori all'utente.
 - M4-T4-AC6: le immagini vengono solo da `cards.scryfall.io`, senza tagli né sovrapposizioni (D-024).
 - M4-T4-AC7: nella schermata del pick un pulsante «Le mie carte (N)» mostra quante carte sono state scelte finora e le apre, ordinate per colore e costo come il pool (A-023, D-049).
 - M4-T4-AC8: le carte scelte si vedono in griglia di immagini, con le stesse regole di M4-T4-AC6 (carta di testo se manca l'immagine); un interruttore passa a una lista compatta con nome e costo e ritorno. A 390×844 nessuno scroll orizzontale.
-- M4-T4-AC9: chiudendo le carte scelte («Chiudi» o Esc) si torna al pacchetto con la stessa carta e la stessa selezione. Nessun pick inviato.
+- M4-T4-AC9: chiudendo le carte scelte («Chiudi» o Esc) si torna alla stessa vista (d'insieme o carta singola), con la stessa carta e la stessa selezione. Nessun pick inviato.
+- M4-T4-AC10: la schermata del pick si apre sempre sulla vista d'insieme: tutte le carte del pacchetto in griglia, nessuna selezione. Vale anche per il pacchetto successivo e dopo una risposta 409 (D-053).
+- M4-T4-AC11: dopo «Seleziona» si torna subito alla vista d'insieme; lo stesso dopo «Selezionata», che toglie la selezione (D-053).
+- M4-T4-AC12: nella vista d'insieme la carta selezionata ha un contorno dello stesso viola di oggi (`--color-primary`), con qualche pixel di spazio bianco tra carta e contorno. Le carte non selezionate non hanno contorno. Con pick 2 i contorni di due carte vicine non si toccano (D-053).
+- M4-T4-AC13: «Conferma» resta visibile in basso in entrambe le viste. A 390×844, con un pacchetto da 16 carte, è nello schermo e non coperto in cima alla griglia, in fondo alla griglia e nella vista a carta singola. Nella vista a carta singola anche «Seleziona» e «Torna alla vista d'insieme» non sono coperti. Nessuno scroll orizzontale (D-053).
 
 ### M4-T5 Draft completo end-to-end
 
