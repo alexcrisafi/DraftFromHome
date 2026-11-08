@@ -4,6 +4,7 @@ import type { PickRecord } from "@mtg-draft/engine";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { cubeCards, picks } from "../db/schema";
+import { insertMatchesStatement, type NewMatchRow } from "../matches/schedule";
 import type { Draft } from "./store";
 
 // Rows of `picks` of the draft in insertion order: the replay input.
@@ -118,11 +119,15 @@ export type CommitResult = "ok" | "conflict";
 // batch sets the draft to done when the log holds every card of the draft,
 // counted in SQL, so the last of two racing picks still flips it (D-040).
 // A UNIQUE violation rolls the whole batch back: "conflict" (step 5).
+// `matchRows`, given with the last decision of a seat, are inserted after the
+// done update and only if the draft is done, so the pick that ends the draft
+// creates the matches (step 7, D-043).
 export async function commitPick(
   db: D1Database,
   draft: Pick<Draft, "id">,
   rows: readonly PickRecord[],
   now: number,
+  matchRows: readonly NewMatchRow[] = [],
 ): Promise<CommitResult> {
   const insert = db.prepare(
     `INSERT INTO picks (draft_id, seat_no, seat_pick_no, slot, round,
@@ -153,6 +158,9 @@ export async function commitPick(
         ),
       ),
       done,
+      ...(matchRows.length > 0
+        ? [insertMatchesStatement(db, draft.id, matchRows)]
+        : []),
     ]);
   } catch (error) {
     if (isUniqueViolation(error)) {

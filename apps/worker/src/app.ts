@@ -9,6 +9,7 @@ import { draftPlayRoutes, type DraftEventsFactory } from "./api/draft-play";
 import { draftPoolRoutes } from "./api/draft-pool";
 import { draftRoutes } from "./api/drafts";
 import { groupRoutes } from "./api/groups";
+import { matchRoutes } from "./api/matches";
 import { getMe, putMe } from "./api/me";
 import { devLogin } from "./auth/dev-login";
 import { discordLoginRoutes } from "./auth/discord-login";
@@ -59,6 +60,7 @@ export function createApp(deps: AppDeps = {}) {
   api.route("/", draftPlayRoutes(deps.draftEvents));
   api.route("/", draftPoolRoutes());
   api.route("/", draftDeckRoutes());
+  api.route("/", matchRoutes());
   api.post(
     "/drafts/:id/import",
     postDraftImport((env) => catalog(env, externalFetch(env))),

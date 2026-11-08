@@ -1341,6 +1341,9 @@ describe("M4-T2 non-members", () => {
         path: "/api/drafts/:id/deck",
         json: { main: [], basics: {} },
       },
+      // M7-T2, M7-T3 (D-043).
+      { method: "GET", path: "/api/drafts/:id/matches" },
+      { method: "GET", path: "/api/drafts/:id/standings" },
     ];
 
     // The list covers every route of the app under /api/drafts/:id, so a

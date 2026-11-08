@@ -105,3 +105,10 @@ export function isPicksInsert(sql: string): boolean {
 export function isDraftsUpdate(sql: string): boolean {
   return /\bupdate\s+["`[]?drafts["`\]]?(?=\s)/i.test(sql);
 }
+
+// An INSERT into the matches table (raw SQL or Drizzle, quoted or not).
+export function isMatchesInsert(sql: string): boolean {
+  return /\binsert\b(?:\s+or\s+\w+)?\s+into\s+["`[]?matches["`\]]?(?=[\s(])/i.test(
+    sql,
+  );
+}

@@ -32,3 +32,7 @@ export type {
 } from "./views";
 export { notifications } from "./notifications";
 export type { DraftEvent } from "./notifications";
+export { roundRobin } from "./round-robin";
+export type { Pairing } from "./round-robin";
+export { POINTS_DRAW, POINTS_WIN, standings } from "./standings";
+export type { StandingMatch, StandingPlayer, StandingRow } from "./standings";

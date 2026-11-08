@@ -263,6 +263,12 @@ export const matches = sqliteTable(
       sql`${t.status} IN ('pending', 'reported', 'not_played')`,
     ),
     index("matches_draft_id_idx").on(t.draftId),
+    // Migration 0003 (D-043).
+    uniqueIndex("matches_draft_pair_uq").on(
+      t.draftId,
+      t.homeUserId,
+      t.awayUserId,
+    ),
   ],
 );
 

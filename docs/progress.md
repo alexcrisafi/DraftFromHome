@@ -41,11 +41,11 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M6-T1 | Pool ed export | done | 362db5e | Commit unico con T2 e T3 (file condivisi). cardViews a blocchi (D-042). |
 | M6-T2 | Liste per l'admin | done | 362db5e | Commit unico con T1 e T3. |
 | M6-T3 | Mazzi | done | 362db5e | Commit unico con T1 e T2. DEV-008. |
-| M6-T4 | Schermate di fine draft | done | | T4a e T4b insieme (~920 righe). Ordine A-023, copia A-024. |
-| M7-T1 | Abbinamenti tutti contro tutti | doing | | |
-| M7-T2 | Risultati | doing | | |
-| M7-T3 | Classifica | doing | | |
-| M7-T4 | Schermate di partite e classifica | todo | | |
+| M6-T4 | Schermate di fine draft | done | c7ee6e0 | T4a e T4b insieme (~920 righe). Ordine A-023, copia A-024. |
+| M7-T1 | Abbinamenti tutti contro tutti | done | | Commit unico con T2 e T3. Migrazione 0003; partite nel batch dell'ultimo pick (D-043). |
+| M7-T2 | Risultati | done | | Commit unico con T1 e T3. |
+| M7-T3 | Classifica | done | | Commit unico con T1 e T2. Rank 1, 1, 3 (A-025). |
+| M7-T4 | Schermate di partite e classifica | doing | | |
 | M8-T1 | Query delle statistiche | todo | | |
 | M8-T2 | Replay | todo | | |
 | M8-T3 | Schermate di statistiche e replay | todo | | |

@@ -19,6 +19,7 @@ import { commitPick } from "../drafts/picks-store";
 import { loadPlay, seatPackBody } from "../drafts/play";
 import { guardStartedDraft, requireSeat } from "../drafts/guard";
 import type { Draft } from "../drafts/store";
+import { newMatchRows } from "../matches/schedule";
 import { parseJsonBody } from "./json-body";
 
 type UserContext = Context<UserEnv>;
@@ -84,7 +85,7 @@ function postPicks(events: DraftEventsFactory) {
     if (!guarded.ok) {
       return guarded.response;
     }
-    const { draft } = guarded;
+    const { draft, players } = guarded;
     const seatNo = requireSeat(guarded.seatNo);
     const body = await parseJsonBody(c, pickSchema);
     if (!body.ok) {
@@ -100,7 +101,15 @@ function postPicks(events: DraftEventsFactory) {
       return engineErrorResponse(c, outcome.error);
     }
     const { rows, previous, state } = outcome.value;
-    if ((await commitPick(c.env.DB, draft, rows, now)) === "conflict") {
+    // The seat's last decision may end the draft: it carries the matches
+    // (step 7, D-043).
+    const seatDecisions =
+      (draft.packsPerPlayer * draft.packSize) / draft.picksPerPass;
+    const matchRows =
+      body.data.seatPickNo === seatDecisions ? newMatchRows(players) : [];
+    if (
+      (await commitPick(c.env.DB, draft, rows, now, matchRows)) === "conflict"
+    ) {
       return c.json({ error: "stale_pick", code: "STALE_PICK" }, 409);
     }
     await events(c.env)(draft, notifications(previous, state));

@@ -90,7 +90,7 @@ Domande aperte per Alex. Fino alla risposta, gli agenti implementano l'assunzion
 | A-022 | Terre base nel mazzo. | Provvisoria (notte 8/11), da confermare con Alex: solo W, U, B, R, G, da 0 a 60 per colore; niente Wastes. | M6-T3 |
 | A-023 | Ordine del pool «per colore e costo». | Provvisoria: Bianco, Blu, Nero, Rosso, Verde (un solo colore), poi Multicolore, Incolore, Terre (tipo della faccia anteriore con «Land»); dentro ogni gruppo costo crescente, poi nome. | M6-T4 |
 | A-024 | Ordine del testo copiato. | Provvisoria: il testo copiato segue l'ordine della schermata; `pool.txt` segue l'ordine dei pick; le carte doppie restano righe separate (A-006). | M6-T1, M6-T4 |
-| A-025 | Spareggio finale in classifica e formato dei risultati. | Provvisoria (notte 8/11), da confermare con Alex: a parità di punti e percentuale di game vinte il rank è condiviso; nell'elenco vale la sedia. Risultati al meglio di 3: game vinte da ciascuno 0–2 (non entrambi 2), totale 1–3 game comprese le patte; 0-0-0 non è ammesso (si usa «non giocato»). | M7 |
+| A-025 | Spareggio finale in classifica e formato dei risultati. | Provvisoria (notte 8/11), da confermare con Alex: a parità di punti e percentuale di game vinte il rank è condiviso (1, 1, 3); nell'elenco vale la sedia. Risultati al meglio di 3: game vinte da ciascuno 0–2 (non entrambi 2), totale 1–3 game comprese le patte; 0-0-0 non è ammesso (si usa «non giocato»). | M7 |
 
 ## Deviazioni dal design
 
