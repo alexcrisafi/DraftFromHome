@@ -159,7 +159,7 @@ export function buildRoundStartedMessage(
 // No mentions (A-026).
 export function buildDraftDoneMessage(draft: MsgDraft): WebhookMessage {
   return message(
-    `Il draft${draftTitle(draft)} è finito. Ora potete costruire i mazzi. ${draftLink(draft)}`,
+    `Il draft${draftTitle(draft)} è finito: costruite i mazzi! ${draftLink(draft)}`,
     [],
   );
 }

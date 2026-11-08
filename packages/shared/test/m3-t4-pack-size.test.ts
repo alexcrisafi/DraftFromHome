@@ -12,8 +12,9 @@ import {
 //   within the packSize limits of A-009 (5..20), in ascending order.
 // - fitPackSize(packSize, picksPerPass): the pack size kept when the format
 //   changes: the largest option <= packSize, else the smallest option.
+// - D-047: the formats are only Pick 1 and Pick 2 (picksPerPass 1..2).
 
-const PICKS = [1, 2, 3] as const;
+const PICKS = [1, 2] as const;
 const { min: PACK_MIN, max: PACK_MAX } = DRAFT_CONFIG_LIMITS.packSize;
 
 function range(from: number, to: number, step = 1): number[] {
@@ -25,11 +26,15 @@ function range(from: number, to: number, step = 1): number[] {
 }
 
 describe("M3-T4 pack size options", () => {
+  it("M3-T4-AC6: the formats are only Pick 1 and Pick 2 (D-047)", () => {
+    const { min, max } = DRAFT_CONFIG_LIMITS.picksPerPass;
+    expect(range(min, max)).toEqual([...PICKS]);
+  });
+
   it("M3-T4-AC6: packSizeOptions and fitPackSize follow D-023 and A-009", () => {
     // Exact values per format.
     expect(packSizeOptions(1)).toEqual(range(5, 20));
     expect(packSizeOptions(2)).toEqual(range(6, 20, 2));
-    expect(packSizeOptions(3)).toEqual(range(6, 18, 3));
 
     // Every option is an exact multiple of the format, within the limits.
     for (const picks of PICKS) {
@@ -52,14 +57,13 @@ describe("M3-T4 pack size options", () => {
 
     // Changing the format keeps the closest size that does not grow.
     expect(fitPackSize(15, 2)).toBe(14);
-    expect(fitPackSize(15, 3)).toBe(15);
-    expect(fitPackSize(14, 3)).toBe(12);
-    expect(fitPackSize(20, 3)).toBe(18);
+    expect(fitPackSize(17, 2)).toBe(16);
     expect(fitPackSize(19, 2)).toBe(18);
+    expect(fitPackSize(20, 2)).toBe(20);
     expect(fitPackSize(15, 1)).toBe(15);
+    expect(fitPackSize(14, 1)).toBe(14);
     // Below the smallest option: the smallest option.
     expect(fitPackSize(5, 2)).toBe(6);
-    expect(fitPackSize(5, 3)).toBe(6);
 
     // Every pack size within the limits, for every format.
     for (const picks of PICKS) {

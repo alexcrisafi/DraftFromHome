@@ -72,11 +72,11 @@ const SECTION_TITLES = [
   "Carte nel main",
 ] as const;
 
-// 4 players, 2 packs of 15, pick 3: 10 decisions per seat, 30-card pools
-// and 120 cards per draft, so the two drafts share some cards (pick order
-// with at least 2 picks). Each deck plays 3 matches per draft, so every main
-// card reaches MIN_MATCHES.
-const CONFIG = { players: 4, packsPerPlayer: 2, packSize: 15, picksPerPass: 3 };
+// 4 players, 2 packs of 14, pick 2 (D-047: Pick 3 is gone): 14 decisions
+// per seat, 28-card pools and 112 cards per draft, so the two drafts share
+// some cards (pick order with at least 2 picks). Each deck plays 3 matches
+// per draft, so every main card reaches MIN_MATCHES.
+const CONFIG = { players: 4, packsPerPlayer: 2, packSize: 14, picksPerPass: 2 };
 
 // 17 characters: the admin's user name is `${PREFIX}_admin_<8 hex>`, the
 // longest dev-login allows (32), with no space to break on.

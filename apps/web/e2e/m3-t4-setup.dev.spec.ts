@@ -9,7 +9,8 @@ import { expect, loginAs, test, uniqueUserName } from "./fixtures";
 
 // Acceptance tests for M3-T4, Playwright project "dev": the setup screen of a
 // draft (requirements: Configurazione del draft, Interfaccia; design: Import
-// del cubo; A-009, A-019, D-023, D-024, D-036, D-037, D-038, D-039, DEV-005).
+// del cubo; A-009, A-019, D-023, D-024, D-036, D-037, D-038, D-039, D-047,
+// DEV-005).
 // CubeCobra is the fake on the same origin (/__fakes/cubecobra), Scryfall is
 // the fake behind the Worker: no request leaves localhost.
 //
@@ -27,7 +28,7 @@ import { expect, loginAs, test, uniqueUserName } from "./fixtures";
 //     how to make the cube «non in elenco»;
 //   - at least 100 ms between two POST /import calls (D-037);
 //   - <select> fields labelled, in this DOM order, «Giocatori», «Formato»
-//     («Pick 1», «Pick 2», «Pick 3»), «Carte per pacchetto» (only the exact
+//     (only «Pick 1» and «Pick 2», D-047), «Carte per pacchetto» (only the exact
 //     multiples of the format, D-023), «Pacchetti per giocatore»; every
 //     change is a PATCH at once, a format change sends picksPerPass and the
 //     fitted packSize together;
@@ -665,11 +666,11 @@ test.describe("M3-T4 configuration", () => {
     // A-009 limits; A-019 defaults: 8 players, pick 1, 15 cards, 3 packs.
     expect(await optionValues(players)).toEqual(range(2, 8));
     expect(await optionValues(packs)).toEqual(range(1, 5));
-    await expect(format.locator("option")).toHaveText([
-      "Pick 1",
-      "Pick 2",
-      "Pick 3",
-    ]);
+    // D-047: only Pick 1 and Pick 2; Pick 3 is not a format.
+    await expect(format.locator("option")).toHaveText(["Pick 1", "Pick 2"]);
+    await expect(format.locator("option", { hasText: "Pick 3" })).toHaveCount(
+      0,
+    );
     await expect(players).toHaveValue("8");
     await expect(packSize).toHaveValue("15");
     await expect(packs).toHaveValue("3");
@@ -698,20 +699,37 @@ test.describe("M3-T4 configuration", () => {
       fullPage: true,
     });
 
-    // «Pick 3»: multiples of 3 from 6 to 18; 14 becomes 12.
+    // Back to «Pick 1»: 14 is an option, so it stays; every size 5..20.
     patched = waitForPatch(page, draftId);
-    await format.selectOption({ label: "Pick 3" });
+    await format.selectOption({ label: "Pick 1" });
     response = await patched;
     expect(response.status()).toBe(200);
     expect(response.request().postDataJSON()).toMatchObject({
-      picksPerPass: 3,
-      packSize: 12,
+      picksPerPass: 1,
+      packSize: 14,
     });
-    await expect(packSize).toHaveValue("12");
-    expect(await optionValues(packSize)).toEqual(range(6, 18, 3));
+    await expect(packSize).toHaveValue("14");
+    expect(await optionValues(packSize)).toEqual(range(5, 20));
+
+    // 17 cards with pick 1, then «Pick 2»: 17 becomes 16.
+    patched = waitForPatch(page, draftId);
+    await packSize.selectOption("17");
+    response = await patched;
+    expect(response.status()).toBe(200);
+    expect(response.request().postDataJSON()).toMatchObject({ packSize: 17 });
+    patched = waitForPatch(page, draftId);
+    await format.selectOption({ label: "Pick 2" });
+    response = await patched;
+    expect(response.status()).toBe(200);
+    expect(response.request().postDataJSON()).toMatchObject({
+      picksPerPass: 2,
+      packSize: 16,
+    });
+    await expect(packSize).toHaveValue("16");
+    expect(await optionValues(packSize)).toEqual(range(6, 20, 2));
     view = await getDraftViaApi(page, draftId);
-    expect(view.config.picksPerPass).toBe(3);
-    expect(view.config.packSize).toBe(12);
+    expect(view.config.picksPerPass).toBe(2);
+    expect(view.config.packSize).toBe(16);
 
     // Players and packs change at once too.
     patched = waitForPatch(page, draftId);
@@ -724,17 +742,17 @@ test.describe("M3-T4 configuration", () => {
     expect(view.config).toEqual({
       players: 4,
       packsPerPlayer: 2,
-      packSize: 12,
-      picksPerPass: 3,
+      packSize: 16,
+      picksPerPass: 2,
     });
 
     // The saved configuration comes back after a reload.
     await openDraftPage(page, draftId);
     await expect(players).toHaveValue("4");
-    await expect(format.locator("option:checked")).toHaveText("Pick 3");
-    await expect(packSize).toHaveValue("12");
+    await expect(format.locator("option:checked")).toHaveText("Pick 2");
+    await expect(packSize).toHaveValue("16");
     await expect(packs).toHaveValue("2");
-    expect(await optionValues(packSize)).toEqual(range(6, 18, 3));
+    expect(await optionValues(packSize)).toEqual(range(6, 20, 2));
     await page.screenshot({
       path: "test-results/m3-t4-ac6-reload.png",
       fullPage: true,

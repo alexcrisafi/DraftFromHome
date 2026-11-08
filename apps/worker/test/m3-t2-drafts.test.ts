@@ -548,11 +548,12 @@ describe("M3-T2 draft creation and configuration", () => {
   });
 
   it("M3-T2-AC2: the configuration limits are the ones of A-009", () => {
+    // D-047: only Pick 1 and Pick 2, so picksPerPass goes from 1 to 2.
     expect(DRAFT_CONFIG_LIMITS).toEqual({
       players: { min: 2, max: 8 },
       packsPerPlayer: { min: 1, max: 5 },
       packSize: { min: 5, max: 20 },
-      picksPerPass: { min: 1, max: 3 },
+      picksPerPass: { min: 1, max: 2 },
     });
   });
 
@@ -619,6 +620,17 @@ describe("M3-T2 draft creation and configuration", () => {
       );
     }
     cases.push(
+      // D-047: Pick 3 is not a format, even with a packSize that is an
+      // exact multiple of 3 (the draft starts with packSize 15).
+      ["picksPerPass 3 (D-047)", { json: { picksPerPass: 3 } }],
+      [
+        "picksPerPass 3 with packSize 12 (D-047)",
+        { json: { picksPerPass: 3, packSize: 12 } },
+      ],
+      [
+        "picksPerPass 3 with packSize 18 (D-047)",
+        { json: { picksPerPass: 3, packSize: 18 } },
+      ],
       ["players 0", { json: { players: 0 } }],
       ["players negative", { json: { players: -4 } }],
       ['players "8"', { json: { players: "8" } }],
@@ -656,7 +668,7 @@ describe("M3-T2 draft creation and configuration", () => {
     const notMultiple: [string, unknown][] = [
       ["picksPerPass 2 alone with packSize 15", { picksPerPass: 2 }],
       ["both in the body", { picksPerPass: 2, packSize: 15 }],
-      ["picksPerPass 3 with packSize 14", { picksPerPass: 3, packSize: 14 }],
+      ["picksPerPass 2 with packSize 17", { picksPerPass: 2, packSize: 17 }],
     ];
     for (const [label, body] of notMultiple) {
       await expectJsonError(

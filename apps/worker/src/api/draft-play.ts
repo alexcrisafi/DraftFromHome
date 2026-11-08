@@ -22,11 +22,11 @@ type UserContext = Context<UserEnv>;
 
 // Strict: unknown keys (seatNo, userId, ...) are 400. An empty cardIdxs is
 // valid here and answered by the engine (WRONG_PICK_COUNT). Upper bound of
-// cardIdxs: the largest picks_per_pass (A-009); the engine checks the exact
-// count.
+// cardIdxs: the largest pack (A-009), so any count a pack can hold reaches
+// the engine, which checks the exact count.
 const pickSchema = z.strictObject({
   seatPickNo: z.int().min(1),
-  cardIdxs: z.array(z.int().min(0)).max(DRAFT_CONFIG_LIMITS.picksPerPass.max),
+  cardIdxs: z.array(z.int().min(0)).max(DRAFT_CONFIG_LIMITS.packSize.max),
 });
 
 // GET /drafts/:id/table: counts and times only, never cards (D-033).
