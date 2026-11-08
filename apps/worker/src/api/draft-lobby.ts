@@ -189,9 +189,8 @@ async function postStart(
     startedAt,
     adminPlays,
   };
-  const sink = events(c.env);
   runInBackground(c, "draft started notice", () =>
-    sink(running, [{ type: "DRAFT_STARTED" }]),
+    events(c.env)(running, () => Promise.resolve([{ type: "DRAFT_STARTED" }])),
   );
   return c.json(toDraftView(running, cardIdxs.length));
 }

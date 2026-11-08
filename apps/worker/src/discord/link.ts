@@ -5,7 +5,8 @@
 import type { ExternalFetch } from "../externals";
 import { saveGroupWebhook, type Group } from "../groups/store";
 import { buildChannelLinkedMessage } from "../notify/messages";
-import { executeWebhook, type WebhookCredentials } from "./webhook-client";
+import { channelSender, logSendFailure } from "./channel-sender";
+import type { Sleep, WebhookCredentials } from "./webhook-client";
 import { encryptWebhookToken } from "./webhook-crypto";
 
 export type ChannelLink = {
@@ -17,30 +18,29 @@ export type ChannelLink = {
 export type LinkContext = {
   db: D1Database;
   fetch: ExternalFetch;
+  // The wait before a 429 retry (M5-T4); default realSleep.
+  sleep?: Sleep | undefined;
   // From readWebhookKey (config.ts).
   rawKey: Uint8Array;
   // Background work after the response (ExecutionContext.waitUntil).
   waitUntil: (promise: Promise<unknown>) => void;
 };
 
-// Sends the test message; failures are logged without details and never
-// change the response (D-044).
+// Sends the test message through the shared channel sender (429 retried, 404
+// marks the new channel invalid); failures are logged without details and
+// never change the response (D-044).
 async function sendTestMessage(
-  fetch: ExternalFetch,
+  context: LinkContext,
+  groupId: string,
   credentials: WebhookCredentials,
   groupName: string,
 ): Promise<void> {
   try {
-    const result = await executeWebhook(
-      fetch,
-      credentials,
-      buildChannelLinkedMessage({ groupName }),
+    const sender = channelSender(context, groupId, credentials);
+    logSendFailure(
+      "channel test message",
+      await sender.send(buildChannelLinkedMessage({ groupName })),
     );
-    if (!result.ok) {
-      console.error(
-        `channel test message failed: status ${String(result.status)}`,
-      );
-    }
   } catch (err) {
     const name = err instanceof Error ? err.name : "UnknownError";
     console.error(`channel test message failed: ${name}`);
@@ -66,7 +66,7 @@ export async function linkGroupChannel(
     channelId: link.channelId,
   });
   context.waitUntil(
-    sendTestMessage(context.fetch, link.credentials, group.name),
+    sendTestMessage(context, group.id, link.credentials, group.name),
   );
   return updated;
 }

@@ -18,6 +18,7 @@ import { requireUser, type UserEnv } from "./auth/require-user";
 import type { CardCatalog } from "./catalog/catalog";
 import { createScryfallCatalog } from "./catalog/scryfall";
 import { readRuntimeConfig } from "./config";
+import type { Sleep } from "./discord/webhook-client";
 import { onError } from "./errors";
 import { createExternalFetch, type ExternalFetch } from "./externals";
 import {
@@ -35,6 +36,9 @@ export type AppDeps = {
   // background; default the group's Discord channel over the external
   // fetch (M4-T1-AC5, M5-T2, D-044).
   draftEvents?: DraftEventsFactory;
+  // The wait before retrying a Discord 429 (M5-T4, D-045); default a real
+  // setTimeout.
+  sleep?: Sleep;
 };
 
 // The only place that knows the catalog is Scryfall (D-025).
@@ -44,14 +48,15 @@ const defaultCatalog = (_env: Env, fetch: ExternalFetch): CardCatalog =>
 export function createApp(deps: AppDeps = {}) {
   const externalFetch = deps.externalFetch ?? createExternalFetch;
   const catalog = deps.catalog ?? defaultCatalog;
-  const draftEvents = deps.draftEvents ?? discordDraftEvents(externalFetch);
+  const draftEvents =
+    deps.draftEvents ?? discordDraftEvents(externalFetch, deps.sleep);
   const app = new Hono<{ Bindings: Env }>();
   app.onError(onError);
 
   // Public. Registered before the authenticated /api routes.
   app.get("/api/health", (c) => c.json({ ok: true }));
 
-  app.route("/auth/discord", discordLoginRoutes(externalFetch));
+  app.route("/auth/discord", discordLoginRoutes(externalFetch, deps.sleep));
   app.post("/auth/logout", logout);
   app.get("/auth/dev-login", devLogin);
 
@@ -60,7 +65,7 @@ export function createApp(deps: AppDeps = {}) {
   api.use(requireUser);
   api.get("/me", getMe);
   api.put("/me", putMe);
-  api.route("/", groupRoutes(externalFetch));
+  api.route("/", groupRoutes(externalFetch, deps.sleep));
   api.route("/", draftRoutes());
   api.route("/", lobbyRoutes(draftEvents));
   api.route("/", draftPlayRoutes(draftEvents));

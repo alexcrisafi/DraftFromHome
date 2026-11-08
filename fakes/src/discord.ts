@@ -1,12 +1,14 @@
 // Fake of the Discord endpoints the app uses (D-020): OAuth2 authorize and
-// token, GET /users/@me, Get Webhook with Token and Execute Webhook. Paths are the real Discord paths,
+// token, GET /users/@me, Get Webhook with Token, Execute Webhook and Delete
+// Webhook with Token. Paths are the real Discord paths,
 // so the same app answers `https://discord.com/...` in process and
 // `/__fakes/discord/...` in the browser.
 //
 // OAuth is stateless: codes and access tokens carry the user and the scopes,
 // so a token from one instance is valid on another. Webhook messages are kept
-// in memory (at most MAX_MESSAGES) and listed by GET /messages. Webhook
-// tokens are never stored or logged.
+// in memory (at most MAX_MESSAGES) and listed by GET /messages. A deleted
+// webhook answers 404 Unknown Webhook (10015) from then on, like Discord
+// (M5-T4). Webhook tokens are never stored or logged.
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { DEFAULT_FAKE_USER, fakeDiscordProfile } from "./users.ts";
@@ -40,6 +42,8 @@ export type StoredWebhookMessage = {
 };
 
 const messages: StoredWebhookMessage[] = [];
+// Ids of the webhooks deleted with Delete Webhook with Token.
+const deletedWebhooks = new Set<string>();
 
 // ---- Encoding -------------------------------------------------------------
 
@@ -166,6 +170,10 @@ function invalidWebhookToken(c: Context) {
   return c.json({ message: "Invalid Webhook Token", code: 50027 }, 401);
 }
 
+function unknownWebhook(c: Context) {
+  return c.json({ message: "Unknown Webhook", code: 10015 }, 404);
+}
+
 function storeMessage(message: StoredWebhookMessage): void {
   messages.push(message);
   if (messages.length > MAX_MESSAGES) {
@@ -264,6 +272,9 @@ for (const base of API_BASES) {
   discordFake.get(`${base}/webhooks/:id/:token`, (c) => {
     const webhookId = c.req.param("id");
     const token = c.req.param("token");
+    if (deletedWebhooks.has(webhookId)) {
+      return unknownWebhook(c);
+    }
     if (token !== WEBHOOK_TOKEN_PREFIX + webhookId) {
       return invalidWebhookToken(c);
     }
@@ -279,8 +290,24 @@ for (const base of API_BASES) {
     });
   });
 
+  // Delete Webhook with Token: 204, then the webhook is gone for good.
+  discordFake.delete(`${base}/webhooks/:id/:token`, (c) => {
+    const webhookId = c.req.param("id");
+    if (deletedWebhooks.has(webhookId)) {
+      return unknownWebhook(c);
+    }
+    if (c.req.param("token") !== WEBHOOK_TOKEN_PREFIX + webhookId) {
+      return invalidWebhookToken(c);
+    }
+    deletedWebhooks.add(webhookId);
+    return c.body(null, 204);
+  });
+
   discordFake.post(`${base}/webhooks/:id/:token`, async (c) => {
     const webhookId = c.req.param("id");
+    if (deletedWebhooks.has(webhookId)) {
+      return unknownWebhook(c);
+    }
     if (c.req.param("token") !== WEBHOOK_TOKEN_PREFIX + webhookId) {
       return invalidWebhookToken(c);
     }

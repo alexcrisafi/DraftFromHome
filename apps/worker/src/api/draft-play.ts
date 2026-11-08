@@ -100,16 +100,12 @@ function postPicks(events: DraftEventsFactory) {
     ) {
       return c.json({ error: "stale_pick", code: "STALE_PICK" }, 409);
     }
-    const sink = events(c.env);
-    runInBackground(c, "pick notices", async () => {
-      await sink(
-        draft,
-        await committedPickNotices(c.env.DB, draft, {
-          seatNo,
-          seatPickNo: body.data.seatPickNo,
-        }),
-      );
-    });
+    const decision = { seatNo, seatPickNo: body.data.seatPickNo };
+    runInBackground(c, "pick notices", () =>
+      events(c.env)(draft, () =>
+        committedPickNotices(c.env.DB, draft, decision),
+      ),
+    );
     return c.json(await seatPackBody(c.env.DB, draft.id, state, seatNo));
   };
 }

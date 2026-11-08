@@ -21,6 +21,11 @@
     // until the first deploy in M9; `npm run dev` and the tests override it.
     "APP_BASE_URL": "https://mtg-draft.invalid",
   },
+  // Hourly reminders (design: Promemoria e fascia notturna; D-044). Cron
+  // expressions are in UTC; the night check uses each player's time zone.
+  "triggers": {
+    "crons": ["0 * * * *"],
+  },
   // Secrets are not declared here: their types are in src/env.d.ts.
   "d1_databases": [
     {

@@ -171,6 +171,20 @@ export async function saveGroupWebhook(
   return { ...group, ...fields };
 }
 
+// Marks the channel invalid after Discord answered 404 for `webhookId`
+// (design: Rate limit, step 3; M5-T4). Only while the group still uses that
+// webhook: a channel linked again in the meantime stays ok.
+export async function markGroupWebhookInvalid(
+  db: D1Database,
+  groupId: string,
+  webhookId: string,
+): Promise<void> {
+  await drizzle(db)
+    .update(groups)
+    .set({ webhookStatus: "invalid" })
+    .where(and(eq(groups.id, groupId), eq(groups.webhookId, webhookId)));
+}
+
 export type NewInvite = {
   // Raw token for the link. D1 stores only its hash.
   token: string;

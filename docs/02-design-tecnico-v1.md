@@ -188,8 +188,8 @@ Notte e «tocca a te» (proposta, da confermare): se il giocatore menzionato è 
 
 Il volume è basso, ma il server deve rispettare i limiti:
 
-1. Leggere gli header `X-RateLimit-*` di ogni risposta.
-2. Se la risposta è `429`, aspettare `retry_after` secondi prima di riprovare.
+1. Leggere gli header `X-RateLimit-*` di ogni risposta. In V1 non si leggono (DEV-009).
+2. Se la risposta è `429`, aspettare `retry_after` secondi prima di riprovare. In V1: al massimo 10 s, al massimo 3 nuovi tentativi (DEV-009).
 3. Se il webhook risponde `404`, non usarlo più. Segnare il gruppo e chiedere ai membri di collegare di nuovo il canale.
 
 Discord blocca per un tempo l'IP che fa troppe richieste non valide (`401`, `403`, `429`). Il limite è 10.000 richieste ogni 10 minuti.

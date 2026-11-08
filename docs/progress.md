@@ -36,8 +36,8 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M4-T6 | Schermata della lobby | done | e9bb7f0 | Aggiunto il 8/11 (D-039). usePolling condiviso (D-041). |
 | M5-T1 | Costruzione dei messaggi | done | | Commit unico con la parte server di M2-T4 (il messaggio di prova usa i builder). A-001, A-026. |
 | M5-T2 | Notifiche sugli eventi del draft | done | | Con M4-T1-AC5. Eventi ricalcolati dopo il commit (D-044). Dopo: controllare il canale prima di rileggere il log; non rileggere le carte; `events(c.env)` dentro il task. Da valutare: letture D1 del polling a 30 s (circa 0,8 M righe/ora con 8 giocatori). |
-| M5-T3 | Promemoria con il cron | todo | | |
-| M5-T4 | Errori del webhook | todo | | |
+| M5-T3 | Promemoria con il cron | done | | Commit unico con T4 (file condivisi). Attesa come da design (A-027 da confermare). Massimo 12 messaggi per cron. |
+| M5-T4 | Errori del webhook | done | | Commit unico con T3. DEV-009. Dopo: sul pick i 3 tentativi da 10 s possono superare il tempo di `waitUntil`; con `retry_after` > 10 s forse meglio rinunciare. |
 | M6-T1 | Pool ed export | done | 362db5e | Commit unico con T2 e T3 (file condivisi). cardViews a blocchi (D-042). |
 | M6-T2 | Liste per l'admin | done | 362db5e | Commit unico con T1 e T3. |
 | M6-T3 | Mazzi | done | 362db5e | Commit unico con T1 e T2. DEV-008. |

@@ -1,9 +1,14 @@
 // Discord webhook client (design: Integrazione Discord; D-044): Get Webhook
 // with Token, Execute Webhook and the parser of a pasted webhook URL (plan
 // B). The token is a secret: it only appears in the request URL, never in
-// errors or logs. Retries and 429 handling belong to M5-T4.
+// errors or logs. Execute Webhook retries a 429 (M5-T4, D-045).
 import { z } from "zod";
-import { DISCORD_API_BASE } from "../config";
+import {
+  DEFAULT_RATE_LIMIT_WAIT_MS,
+  DISCORD_API_BASE,
+  MAX_RATE_LIMIT_RETRIES,
+  MAX_RATE_LIMIT_WAIT_MS,
+} from "../config";
 import type { ExternalFetch } from "../externals";
 import type { WebhookMessage } from "../notify/messages";
 
@@ -115,18 +120,60 @@ export async function getWebhook(
 
 export type ExecuteWebhookResult = { ok: boolean; status: number };
 
-// POST /webhooks/{id}/{token}?wait=true: sends a message to the channel.
+// Waits `ms` milliseconds; injectable so tests do not wait (M5-T4).
+export type Sleep = (ms: number) => Promise<void>;
+
+export const realSleep: Sleep = (ms) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+const rateLimitBodySchema = z.object({
+  retry_after: z.number().nonnegative(),
+});
+
+// The wait before retrying a 429, in ms: `retry_after` seconds from the JSON
+// body, else the Retry-After header, else the default; at most
+// MAX_RATE_LIMIT_WAIT_MS (D-045). Consumes the body.
+export async function rateLimitWaitMs(res: Response): Promise<number> {
+  const body = rateLimitBodySchema.safeParse(
+    await res.json().catch(() => undefined),
+  );
+  const header = Number(res.headers.get("retry-after") ?? Number.NaN);
+  const seconds = body.success
+    ? body.data.retry_after
+    : Number.isFinite(header) && header >= 0
+      ? header
+      : undefined;
+  const waitMs =
+    seconds === undefined
+      ? DEFAULT_RATE_LIMIT_WAIT_MS
+      : Math.round(seconds * 1000);
+  return Math.min(waitMs, MAX_RATE_LIMIT_WAIT_MS);
+}
+
+// POST /webhooks/{id}/{token}?wait=true: sends a message to the channel. A
+// 429 is retried after its wait, at most MAX_RATE_LIMIT_RETRIES times; any
+// other status is returned at once (a 404 is handled by the caller).
 export async function executeWebhook(
   fetch: ExternalFetch,
   credentials: WebhookCredentials,
   message: WebhookMessage,
+  sleep: Sleep = realSleep,
 ): Promise<ExecuteWebhookResult> {
-  const res = await fetch(`${webhookUrl(credentials)}?wait=true`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(message),
-  });
-  // The body is not needed; release it.
-  await res.body?.cancel();
-  return { ok: res.ok, status: res.status };
+  const url = `${webhookUrl(credentials)}?wait=true`;
+  const body = JSON.stringify(message);
+  for (let retries = 0; ; retries += 1) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    });
+    if (res.status !== 429 || retries >= MAX_RATE_LIMIT_RETRIES) {
+      // The body is not needed; release it.
+      await res.body?.cancel();
+      return { ok: res.ok, status: res.status };
+    }
+    await sleep(await rateLimitWaitMs(res));
+  }
 }

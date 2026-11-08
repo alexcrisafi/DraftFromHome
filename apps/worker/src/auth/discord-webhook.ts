@@ -13,6 +13,7 @@ import {
 } from "../config";
 import { linkGroupChannel } from "../discord/link";
 import { isValidWebhookCredentials } from "../discord/webhook-client";
+import type { Sleep } from "../discord/webhook-client";
 import type { ExternalFetch } from "../externals";
 import { findMemberGroup } from "../groups/store";
 import {
@@ -106,6 +107,7 @@ export async function startWebhookLink(c: AuthContext): Promise<Response> {
 export async function webhookCallback(
   c: AuthContext,
   externalFetch: ExternalFetch,
+  sleep?: Sleep,
 ): Promise<Response> {
   // The state is single use: always delete the cookie.
   appendSetCookie(c, clearOauthWebhookCookie());
@@ -156,6 +158,7 @@ export async function webhookCallback(
     {
       db: c.env.DB,
       fetch: externalFetch,
+      sleep,
       rawKey,
       waitUntil: (promise) => {
         c.executionCtx.waitUntil(promise);

@@ -1,11 +1,16 @@
 // Sends the notices of a draft to the group's Discord channel (design:
 // Integrazione Discord > Messaggi nel canale; D-034, D-044, A-001, A-026).
 // Runs in the background (runInBackground): nothing here changes a
-// response. The webhook token is decrypted here only and never logged.
-// Retries on 429 and marking a 404 channel invalid belong to M5-T4.
+// response. The webhook token is never logged. Sends go through the shared
+// channel sender: 429 retried, 404 marks the channel invalid and stops the
+// remaining notices (M5-T4).
 import { readAppBaseUrl, readWebhookKey } from "../config";
-import { executeWebhook } from "../discord/webhook-client";
-import { decryptWebhookToken } from "../discord/webhook-crypto";
+import {
+  hasWorkingChannel,
+  logSendFailure,
+  openGroupChannel,
+} from "../discord/channel-sender";
+import type { Sleep } from "../discord/webhook-client";
 import { errorName } from "../background";
 import type { ExternalFetch } from "../externals";
 import {
@@ -24,10 +29,12 @@ import {
   type WebhookMessage,
 } from "./messages";
 
-// Receives the notices of a started draft or of a committed pick.
+// Receives the notices of a started draft or of a committed pick. The
+// notices are loaded only when there is somewhere to send them, so a group
+// without a working channel costs no read of the pick log.
 export type DraftEventsSink = (
   draft: Draft,
-  notices: readonly DraftNotice[],
+  loadNotices: () => Promise<readonly DraftNotice[]>,
 ) => Promise<void>;
 
 export type DraftEventsFactory = (env: Env) => DraftEventsSink;
@@ -83,18 +90,15 @@ function buildNoticeMessage(
 // channel or the channel is not `ok`.
 export function discordDraftEvents(
   fetchFor: (env: Env) => ExternalFetch,
+  sleep?: Sleep,
 ): DraftEventsFactory {
-  return (env) => async (draft, notices) => {
-    if (notices.length === 0) {
+  return (env) => async (draft, loadNotices) => {
+    const channel = await findGroupChannel(env.DB, draft.groupId);
+    if (channel === undefined || !hasWorkingChannel(channel)) {
       return;
     }
-    const channel = await findGroupChannel(env.DB, draft.groupId);
-    if (
-      channel === undefined ||
-      channel.webhookId === null ||
-      channel.webhookToken === null ||
-      channel.webhookStatus !== "ok"
-    ) {
+    const notices = await loadNotices();
+    if (notices.length === 0) {
       return;
     }
     const baseUrl = readAppBaseUrl(env);
@@ -103,11 +107,14 @@ export function discordDraftEvents(
       console.error("draft notices skipped: Discord settings missing");
       return;
     }
-    const token = await decryptWebhookToken(rawKey, channel.webhookToken, {
-      groupId: channel.id,
-      webhookId: channel.webhookId,
-    });
-    const credentials = { id: channel.webhookId, token };
+    const sender = await openGroupChannel(
+      { db: env.DB, fetch: fetchFor(env), sleep },
+      rawKey,
+      channel,
+    );
+    if (sender === undefined) {
+      return;
+    }
     const recipients = await listSeatRecipients(env.DB, draft.id);
     const msgDraft: NoticeDraft = {
       id: draft.id,
@@ -115,7 +122,6 @@ export function discordDraftEvents(
       baseUrl,
       totalRounds: draft.packsPerPlayer,
     };
-    const fetch = fetchFor(env);
     for (const notice of notices) {
       const message = buildNoticeMessage(
         msgDraft,
@@ -126,13 +132,12 @@ export function discordDraftEvents(
       if (message === undefined) {
         continue;
       }
-      // One failed message does not stop the others.
+      // One failed message does not stop the others; a dead channel does.
       try {
-        const result = await executeWebhook(fetch, credentials, message);
-        if (!result.ok) {
-          console.error(
-            `draft notice ${notice.type} failed: Discord status ${String(result.status)}`,
-          );
+        const sent = await sender.send(message);
+        logSendFailure(`draft notice ${notice.type}`, sent);
+        if (sent.outcome === "invalid") {
+          return;
         }
       } catch (err) {
         console.error(`draft notice ${notice.type} failed: ${errorName(err)}`);

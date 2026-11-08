@@ -112,6 +112,25 @@ export function readWebhookKey(env: object): Uint8Array | undefined {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
+// Errors of Execute Webhook (design: Rate limit; D-044, D-045). A 429 is
+// retried at most MAX_RATE_LIMIT_RETRIES times, after `retry_after` seconds
+// from the JSON body (else the Retry-After header, else the default), capped
+// at MAX_RATE_LIMIT_WAIT_MS.
+export const MAX_RATE_LIMIT_RETRIES = 3;
+export const MAX_RATE_LIMIT_WAIT_MS = 10_000;
+export const DEFAULT_RATE_LIMIT_WAIT_MS = 1_000;
+
+// ---- Reminders (M5-T3; design: Promemoria e fascia notturna) ---------------
+
+// A seat is reminded after this much waiting since the later of its head
+// pack's arrival and its last reminder (A-027: the design rule for now).
+export const REMINDER_AFTER_MS = 4 * 60 * 60 * 1000;
+// Cap of reminder messages per cron run. Free plan: 50 subrequests and 50 D1
+// queries per invocation. Each message is at most 1 + MAX_RATE_LIMIT_RETRIES
+// calls and one D1 update; the reads are one D1 batch (one query). Drafts
+// left over are still due at the next run, oldest wait first.
+export const MAX_REMINDER_MESSAGES_PER_RUN = 12;
+
 // A-001: «tocca a te» during the player's night (local 00:00–07:59, see
 // time-zone.ts) is sent with SUPPRESS_NOTIFICATIONS.
 export const SILENT_YOUR_TURN_AT_NIGHT = true;

@@ -9,6 +9,7 @@ import {
   DISCORD_ISSUER,
   readDiscordOAuthConfig,
 } from "../config";
+import type { Sleep } from "../discord/webhook-client";
 import type { ExternalFetch } from "../externals";
 import {
   appendSetCookie,
@@ -133,13 +134,14 @@ async function loginCallback(
 // starts with "wh." belongs to the channel link (D-044).
 export function discordLoginRoutes(
   externalFetchFor: (env: Env) => ExternalFetch,
+  sleep?: Sleep,
 ) {
   return new Hono<{ Bindings: Env }>()
     .get("/login", login)
     .get("/webhook", startWebhookLink)
     .get("/callback", (c) =>
       isWebhookState(c.req.query("state"))
-        ? webhookCallback(c, externalFetchFor(c.env))
+        ? webhookCallback(c, externalFetchFor(c.env), sleep)
         : loginCallback(c, externalFetchFor(c.env)),
     );
 }

@@ -12,6 +12,9 @@ import {
 // - Execute Webhook refuses `allowed_mentions.parse` with "users" together
 //   with a non-empty `users` list, like Discord (50035). An empty list is
 //   allowed.
+// - Delete Webhook with Token answers 204; afterwards Get Webhook, Execute
+//   Webhook and a second delete answer 404 Unknown Webhook (10015), which
+//   the app turns into an invalid channel (M5-T4).
 //
 // The message store is shared in the process: every check uses its own
 // webhook id.
@@ -123,5 +126,48 @@ describe("Discord fake: allowed_mentions in Execute Webhook", () => {
       expect(res.status, JSON.stringify(extra)).toBe(200);
     }
     expect(await listMessages(id)).toHaveLength(bodies.length);
+  });
+});
+
+describe("Discord fake: Delete Webhook with Token", () => {
+  it("answers 204, then 404 Unknown Webhook for every call to that webhook", async () => {
+    const id = webhookId();
+    const url = `https://discord.com/api/v10/webhooks/${id}/${PREFIX}${id}`;
+    expect((await execute(id, { content: "before" })).status).toBe(200);
+
+    const wrongToken = await discordFake.fetch(
+      new Request(`${url}x`, { method: "DELETE" }),
+    );
+    expect(wrongToken.status).toBe(401);
+
+    const deleted = await discordFake.fetch(
+      new Request(url, { method: "DELETE" }),
+    );
+    expect(deleted.status).toBe(204);
+
+    const sent = await execute(id, { content: "after" });
+    expect(sent.status).toBe(404);
+    expect(await sent.json()).toEqual({
+      message: "Unknown Webhook",
+      code: 10015,
+    });
+    const got = await discordFake.fetch(new Request(url));
+    expect(got.status).toBe(404);
+    const again = await discordFake.fetch(
+      new Request(url, { method: "DELETE" }),
+    );
+    expect(again.status).toBe(404);
+    expect(await listMessages(id)).toHaveLength(1);
+  });
+
+  it("leaves the other webhooks working", async () => {
+    const gone = webhookId();
+    const other = webhookId();
+    await discordFake.fetch(
+      new Request(`https://discord.com/api/webhooks/${gone}/${PREFIX}${gone}`, {
+        method: "DELETE",
+      }),
+    );
+    expect((await execute(other, { content: "still here" })).status).toBe(200);
   });
 });

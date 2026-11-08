@@ -8,7 +8,11 @@ import type { UserEnv } from "../auth/require-user";
 import { RANDOM_TOKEN_PATTERN } from "../auth/tokens";
 import { readAppBaseUrl, readWebhookKey } from "../config";
 import { linkGroupChannel } from "../discord/link";
-import { getWebhook, parseWebhookUrl } from "../discord/webhook-client";
+import {
+  getWebhook,
+  parseWebhookUrl,
+  type Sleep,
+} from "../discord/webhook-client";
 import type { ExternalFetch } from "../externals";
 import {
   createGroup,
@@ -74,6 +78,7 @@ async function getGroup(c: UserContext): Promise<Response> {
 async function putWebhook(
   c: UserContext,
   externalFetch: ExternalFetch,
+  sleep: Sleep | undefined,
 ): Promise<Response> {
   const group = await findMemberGroup(
     c.env.DB,
@@ -105,6 +110,7 @@ async function putWebhook(
     {
       db: c.env.DB,
       fetch: externalFetch,
+      sleep,
       rawKey,
       waitUntil: (promise) => {
         c.executionCtx.waitUntil(promise);
@@ -184,12 +190,17 @@ async function postJoin(c: UserContext): Promise<Response> {
 }
 
 // Routes under /api; the session check is done by the parent router.
-export function groupRoutes(externalFetchFor: (env: Env) => ExternalFetch) {
+export function groupRoutes(
+  externalFetchFor: (env: Env) => ExternalFetch,
+  sleep?: Sleep,
+) {
   return new Hono<UserEnv>()
     .get("/groups", getGroups)
     .post("/groups", postGroup)
     .get("/groups/:id", getGroup)
-    .put("/groups/:id/webhook", (c) => putWebhook(c, externalFetchFor(c.env)))
+    .put("/groups/:id/webhook", (c) =>
+      putWebhook(c, externalFetchFor(c.env), sleep),
+    )
     .post("/groups/:id/invites", postInvite)
     .delete("/groups/:id/invites/:token", deleteInvite)
     .post("/invites/:token/join", postJoin);
