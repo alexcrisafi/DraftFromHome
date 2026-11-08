@@ -417,3 +417,137 @@ describe("M5-T3 only running drafts", () => {
     }
   });
 });
+
+describe("M5-T3 wait counted from the seat's last pick (A-027)", () => {
+  // TRI, round 1 passes to seat + 1. Seat 0 plays its own pack at
+  // `passedAt`, so seat 1 holds two packs: its own (since the start) and
+  // seat 0's (since passedAt). Seat 1 then plays its own pack at
+  // `pickedAt`: its head is now seat 0's pack, queued before that pick.
+  // Seat 2 never picks and holds its own pack since the start.
+  async function seedQueuedAfterPick(
+    tag: string,
+    startedAt: number,
+    passedAt: number,
+    pickedAt: number,
+  ) {
+    const group = await seedReminderGroup(`m5t3_${tag}`, 3);
+    const draft = await seedReminderDraft(group, {
+      tag: `m5t3${tag}`,
+      config: TRI,
+      startedAt,
+      decisions: [
+        { seatNo: 0, at: passedAt },
+        { seatNo: 1, at: pickedAt },
+      ],
+    });
+    const state = stateOf(draft, draft.log);
+    expect(at(state.seats, 0).queue).toHaveLength(0);
+    expect(
+      at(state.seats, 1).queue.map((p) => p.arrivedAt),
+      "seat 1 head: seat 0's pack, queued before seat 1's pick",
+    ).toEqual([passedAt]);
+    expect(at(state.seats, 1).decisions).toBe(1);
+    expect(at(at(state.seats, 2).queue, 0).arrivedAt).toBe(startedAt);
+    expect(at(state.seats, 2).decisions).toBe(0);
+    const webhookId = await linkChannel(at(group.players, 0), group.groupId);
+    return { group, draft, webhookId };
+  }
+
+  it("M5-T3-AC7: a seat that picked 1 h ago gets no reminder for a pack queued 5 h ago", async () => {
+    // 13:00 in Rome: daytime.
+    const now = utc("2026-11-16T12:00:00Z");
+    expect(localHourIn(ROME, now)).toBe(13);
+    const { group, draft, webhookId } = await seedQueuedAfterPick(
+      "ac7recent",
+      now - 10 * HOUR,
+      now - 5 * HOUR,
+      now - HOUR,
+    );
+
+    const message = only(await runAndRead(webhookId, now), "run at 13:00");
+    // Seat 1's head pack arrived 5 h ago, but seat 1 picked 1 h ago.
+    expectReminder(message, draft.draftId, idsOf(group, [2]));
+    expect(await lastReminders(draft.draftId)).toEqual([null, null, now]);
+  });
+
+  it("M5-T3-AC7: a seat that picked 4 h ago is due again; at 3 h 59 min it is not", async () => {
+    const pickedAt = utc("2026-11-17T09:00:00Z");
+    const due = pickedAt + 4 * HOUR;
+    // 13:59 and 14:00 in Rome.
+    expect(localHourIn(ROME, due)).toBe(14);
+    const { group, draft, webhookId } = await seedQueuedAfterPick(
+      "ac7four",
+      pickedAt - 10 * HOUR,
+      pickedAt - HOUR,
+      pickedAt,
+    );
+
+    const early = only(
+      await runAndRead(webhookId, due - MINUTE),
+      "3 h 59 min after seat 1's pick",
+    );
+    expectReminder(early, draft.draftId, idsOf(group, [2]));
+    expect(await lastReminders(draft.draftId)).toEqual([
+      null,
+      null,
+      due - MINUTE,
+    ]);
+
+    const onTime = only(
+      await runAndRead(webhookId, due),
+      "4 h after seat 1's pick",
+    );
+    // Seat 2 was reminded a minute ago.
+    expectReminder(onTime, draft.draftId, idsOf(group, [1]));
+    expect(await lastReminders(draft.draftId)).toEqual([
+      null,
+      due,
+      due - MINUTE,
+    ]);
+  });
+
+  it("M5-T3-AC7: a seat that never picked keeps the rule of head arrival and last reminder, whatever the other seats did", async () => {
+    // 13:00 in Rome.
+    const now = utc("2026-11-18T12:00:00Z");
+    const startedAt = now - 10 * HOUR;
+    const group = await seedReminderGroup("m5t3_ac7never", 3);
+    // Seat 0 picks 30 min ago and passes its pack to seat 1. Seats 1 and 2
+    // never pick: their heads are their own packs, held since the start.
+    const draft = await seedReminderDraft(group, {
+      tag: "m5t3ac7never",
+      config: TRI,
+      startedAt,
+      decisions: [{ seatNo: 0, at: now - 30 * MINUTE }],
+    });
+    const state = stateOf(draft, draft.log);
+    expect(at(state.seats, 0).queue).toHaveLength(0);
+    expect(at(state.seats, 1).queue.map((p) => p.arrivedAt)).toEqual([
+      startedAt,
+      now - 30 * MINUTE,
+    ]);
+    expect(at(at(state.seats, 2).queue, 0).arrivedAt).toBe(startedAt);
+    // Seat 2 was reminded 3 h 59 min ago.
+    await setLastReminder(
+      draft.draftId,
+      at(group.players, 2),
+      now - 4 * HOUR + MINUTE,
+    );
+    const webhookId = await linkChannel(at(group.players, 0), group.groupId);
+
+    // Seat 1: due from its head's arrival, although another seat picked
+    // 30 min ago. Seat 2: not yet, 3 h 59 min after its last reminder.
+    const first = only(await runAndRead(webhookId, now), "run at 13:00");
+    expectReminder(first, draft.draftId, idsOf(group, [1]));
+
+    const second = only(
+      await runAndRead(webhookId, now + MINUTE),
+      "one minute later",
+    );
+    expectReminder(second, draft.draftId, idsOf(group, [2]));
+    expect(await lastReminders(draft.draftId)).toEqual([
+      null,
+      now,
+      now + MINUTE,
+    ]);
+  });
+});

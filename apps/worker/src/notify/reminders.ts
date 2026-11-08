@@ -3,13 +3,15 @@
 //
 // For every running draft whose group has a working channel: replay the log;
 // a seat with a pack in hand is due when it has waited REMINDER_AFTER_MS since
-// the later of its head pack's arrival and its last reminder, and it is not
-// night (00:00–07:59) in the player's time zone. One message per draft with
+// the latest of its head pack's arrival, its last reminder and its own last
+// pick in this draft (A-027), and it is not night (00:00–07:59) in the
+// player's time zone. One message per draft with
 // every due seat; last_reminder_at is written only after a successful send,
 // so a failed send is tried again at the next run (D-045).
 //
 // D1 work is bounded for the free plan (50 queries per invocation): every
-// read is in one batch, which counts as one query; then one update per sent
+// read is in one batch, which counts as one query (the last pick of each
+// seat comes from the pick log the replay already loads); then one update per sent
 // message and one per 404. Sends are capped by MAX_REMINDER_MESSAGES_PER_RUN
 // (also bounded by the 50 subrequests). The replays use CPU (10 ms per cron
 // on the free plan): fine for a few drafts of friends; many concurrent
@@ -55,7 +57,19 @@ export type ReminderSeat = {
   discordId: string;
   timeZone: string;
   lastReminderAt: number | null;
+  // When the seat last picked in this draft; null if it never picked.
+  lastPickAt: number | null;
 };
+
+// When a seat's wait starts: the latest of its head pack's arrival, its last
+// reminder and its own last pick (A-027). Pure.
+export function waitStartOf(headArrivedAt: number, seat: ReminderSeat) {
+  return Math.max(
+    headArrivedAt,
+    seat.lastReminderAt ?? 0,
+    seat.lastPickAt ?? 0,
+  );
+}
 
 // The due seats of a draft at `now`, in seat order, with the start of their
 // wait. Pure.
@@ -69,7 +83,7 @@ export function dueSeats(
     if (head === undefined) {
       return [];
     }
-    const waitStart = Math.max(head.arrivedAt, seat.lastReminderAt ?? 0);
+    const waitStart = waitStartOf(head.arrivedAt, seat);
     if (
       now - waitStart < REMINDER_AFTER_MS ||
       isNightHour(seat.timeZone, now)
@@ -95,7 +109,8 @@ type RunningDraft = {
 type DueDraft = {
   draft: RunningDraft;
   seats: ReminderSeat[];
-  // The oldest wait of its due seats: the longest waiting drafts go first.
+  // The oldest wait start of its due seats (same effective wait as
+  // dueSeats, A-027): the longest waiting drafts go first.
   oldestWait: number;
 };
 
@@ -236,8 +251,24 @@ async function findDueDrafts(db: D1Database, now: number) {
       console.error(`reminders: engine error ${state.error.code}`);
       continue;
     }
+    // Each seat's own last pick; the log is in id order, but max is safer.
+    const lastPickOf = new Map<number, number>();
+    for (const pick of log) {
+      const previous = lastPickOf.get(pick.seatNo);
+      if (previous === undefined || pick.createdAt > previous) {
+        lastPickOf.set(pick.seatNo, pick.createdAt);
+      }
+    }
     const seats = (seatsOf.get(draft.id) ?? []).flatMap((row) =>
-      row.seatNo === null ? [] : [{ ...row, seatNo: row.seatNo }],
+      row.seatNo === null
+        ? []
+        : [
+            {
+              ...row,
+              seatNo: row.seatNo,
+              lastPickAt: lastPickOf.get(row.seatNo) ?? null,
+            },
+          ],
     );
     const chosen = dueSeats(state.value, seats, now);
     if (chosen.length > 0) {

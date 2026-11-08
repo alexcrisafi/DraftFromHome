@@ -174,7 +174,7 @@ Tipi di messaggio: draft iniziato, tocca a te, promemoria, nuovo round, draft fi
 Il Cron Trigger gira ogni ora, al minuto 0 (`0 * * * *`):
 
 1. Per ogni draft in `running`, calcolare lo stato con il motore.
-2. Per ogni sedia con la coda non vuota, prendere il più recente tra l'arrivo del pacchetto in testa e `last_reminder_at`.
+2. Per ogni sedia con la coda non vuota, prendere il più recente tra l'arrivo del pacchetto in testa, `last_reminder_at` e l'ultima scelta della sedia (A-027, deciso da Alex l'8/11).
 3. Se sono passate almeno 4 ore, calcolare l'ora locale del giocatore con `Intl.DateTimeFormat` e `users.timezone`.
 4. Se l'ora locale è tra le 00:00 e le 07:59, saltare la sedia. Il cron delle 08:00 locali la prende.
 5. Mandare un solo messaggio per draft, con le menzioni delle sedie scelte.

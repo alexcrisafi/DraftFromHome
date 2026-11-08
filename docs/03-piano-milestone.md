@@ -401,6 +401,7 @@ Design: Integrazione Discord > Promemoria e fascia notturna. Dipende da: T1. Tes
 - M5-T3-AC4: in un draft con giocatori in fusi diversi, ognuno segue il proprio fuso.
 - M5-T3-AC5: il cron manda un solo messaggio per draft, con tutte le menzioni dovute.
 - M5-T3-AC6: un draft che non è in `running` non riceve promemoria.
+- M5-T3-AC7: le 4 ore contano anche dall'ultima scelta della sedia (A-027): chi ha appena scelto non riceve promemoria per le 4 ore successive, anche se il pacchetto successivo era in coda da prima.
 
 ### M5-T4 Errori del webhook
 
