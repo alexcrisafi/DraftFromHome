@@ -83,7 +83,7 @@ Domande aperte per Alex. Fino alla risposta, gli agenti implementano l'assunzion
 | A-004 | Il mazzo è obbligatorio? | Confermata da Alex l'8/11: facoltativo; le statistiche restano come sono (pick per tutti, colori e main solo dai mazzi segnati). Testo originale: Facoltativo. Le statistiche sui mazzi usano solo i mazzi segnati. | M6-T3, M8 |
 | A-005 | Numero di giocatori: fisso o uguale agli iscritti? | Cambiata da Alex l'8/11: vedi D-050. Testo originale: Fisso nella configurazione. L'avvio richiede iscritti = `players`. | M4-T1 |
 | A-006 | Formato dell'export in testo. | Confermata da Alex l'8/11. Testo originale: Una riga per carta: `1 Nome carta`. | M6-T1 |
-| A-007 | Nome dell'app. | Confermata da Alex l'8/11: «MTG Draft» per ora, si può cambiare più avanti. Testo originale: Provvisorio: `mtg-draft`. | M0 |
+| A-007 | Nome dell'app. | Cambiata da Alex l'8/11: l'app si chiama «DraftFromHome», indirizzo https://draftfromhome.drafters.workers.dev (worker `draftfromhome`; il database D1 resta `mtg-draft`). Testo originale: Provvisorio: `mtg-draft`. | M0 |
 | A-008 | Primo draft vero con gli amici. | Dopo la milestone M6. | Piano |
 | A-009 | Limiti della configurazione. | `players` 2–8, `packs_per_player` 1–5, `pack_size` 5–20, `picks_per_pass` 1–2 (D-047), limiti tecnici dell'API; l'interfaccia offre solo le combinazioni di D-048, `pack_size` multiplo esatto di `picks_per_pass` (D-023). | M3-T2 |
 | A-010 | Come si apre la lobby. | `PATCH /api/drafts/:id` con `status: "lobby"`. È un dettaglio che il design non specifica. | M3-T2 |

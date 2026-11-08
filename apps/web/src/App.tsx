@@ -42,7 +42,7 @@ function Content() {
   if (session.status === "error") {
     return (
       <main className="main">
-        <h1>MTG Draft</h1>
+        <h1>DraftFromHome</h1>
         <p role="alert" className="error">
           Non riesco a contattare il server. Ricarica la pagina tra poco.
         </p>

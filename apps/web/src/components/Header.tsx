@@ -19,7 +19,7 @@ export function Header({ user }: { user: User }) {
   return (
     <header className="header">
       <Link href="/" className="brand">
-        MTG Draft
+        DraftFromHome
       </Link>
       <span className="header-user">
         <Avatar name={name} />

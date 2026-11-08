@@ -18,7 +18,7 @@ export function HomePage({ user }: { user: User | null }) {
   if (user === null) {
     return (
       <section className="stack">
-        <h1>MTG Draft</h1>
+        <h1>DraftFromHome</h1>
         <p>Draft asincroni di Magic con gli amici, dal telefono.</p>
         <LoginPanel />
       </section>

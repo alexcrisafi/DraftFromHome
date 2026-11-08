@@ -1,6 +1,6 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "mtg-draft",
+  "name": "draftfromhome",
   "main": "./src/index.ts",
   // Must not be later than the date supported by the workerd bundled with
   // @cloudflare/vite-plugin and @cloudflare/vitest-plugin.
@@ -17,9 +17,9 @@
   "vars": {
     "ENV": "production",
     "EXTERNALS": "real",
-    // Public URL of the app, for the OAuth redirect_uri (D-031). Placeholder
-    // until the first deploy in M9; `npm run dev` and the tests override it.
-    "APP_BASE_URL": "https://mtg-draft.invalid",
+    // Public URL of the app, for the OAuth redirect_uri (D-031). `npm run dev`
+    // and the tests override it.
+    "APP_BASE_URL": "https://draftfromhome.drafters.workers.dev",
   },
   // Hourly reminders (design: Promemoria e fascia notturna; D-044). Cron
   // expressions are in UTC; the night check uses each player's time zone.
@@ -29,11 +29,11 @@
   // Secrets are not declared here: their types are in src/env.d.ts.
   "d1_databases": [
     {
-      // No database_id until the first deploy in M9 (D-001). Local state is
-      // keyed by the binding name, so `wrangler d1 ... DB --local` works
-      // without an account.
+      // Local state is keyed by the binding name, so `wrangler d1 ... DB
+      // --local` works without an account.
       "binding": "DB",
       "database_name": "mtg-draft",
+      "database_id": "a9be0071-6368-4811-8dbd-91b781e8a3f4",
       "migrations_dir": "migrations",
     },
   ],
