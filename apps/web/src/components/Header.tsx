@@ -1,20 +1,13 @@
-// Top bar for a logged-in user: app name, who is logged in, «Esci».
-import { useState } from "react";
+// Top bar for a logged-in user: app name, who is logged in, the ☰ menu
+// (D-052: «Esci» lives in the menu).
 import { Link } from "wouter";
 import type { User } from "../api";
 import { displayName } from "../names";
-import { useSession } from "../session";
+import { AppMenu } from "./AppMenu";
 import { Avatar } from "./Avatar";
 
 export function Header({ user }: { user: User }) {
-  const { logout } = useSession();
-  const [busy, setBusy] = useState(false);
   const name = displayName(user);
-
-  function onLogout(): void {
-    setBusy(true);
-    logout().catch(() => setBusy(false));
-  }
 
   return (
     <header className="header">
@@ -25,14 +18,7 @@ export function Header({ user }: { user: User }) {
         <Avatar name={name} />
         <span className="header-name">{name}</span>
       </span>
-      <button
-        className="button button-small"
-        type="button"
-        onClick={onLogout}
-        disabled={busy}
-      >
-        Esci
-      </button>
+      <AppMenu user={user} />
     </header>
   );
 }

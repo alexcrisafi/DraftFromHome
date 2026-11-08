@@ -52,3 +52,4 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M9 | Deploy | doing | f6603ab | Primo deploy l'8/11 su https://draftfromhome.drafters.workers.dev (D1 `mtg-draft` in WEUR, segreti impostati, cron orario). App Discord «MTG Draft test» riusata. Da fare: cancellare il worker vecchio `mtg-draft`, ridurre le letture del polling prima di gruppi più grandi. |
 | D-053 | Pick rivisto e tavolo antracite (D-053, D-054) | done | | AC M4-T4-AC1..AC13 e M4-T3-AC8. Le righe degli AC sono finite per errore nel commit 3a54567. |
 | M10-T1 | Home con i draft in corso | done | | Motore `seatProgress`, `GET /api/me/drafts` (DEV-011), indice 0004 (DEV-010, da applicare in produzione), home con «I tuoi draft». A-038, A-039. |
+| M10-T2 | Menu | done | | Menu ☰ a destra in ogni pagina (D-052, A-040). Da fare dopo: header fisso in alto (☰ sparisce scorrendo), intestazione del menu fissa con molti gruppi, «Riprova» sull'errore dei gruppi. |
