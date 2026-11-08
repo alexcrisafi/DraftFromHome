@@ -4,6 +4,7 @@
 import { assignSeats, buildPacks, cubeShortfall } from "@mtg-draft/engine";
 import { Hono, type Context } from "hono";
 import type { UserEnv } from "../auth/require-user";
+import { runInBackground } from "../background";
 import {
   findDraftForMember,
   foundCardIdxs,
@@ -14,6 +15,7 @@ import {
   type Draft,
 } from "../drafts/store";
 import { draftConfig, toDraftView } from "../drafts/view";
+import type { DraftEventsFactory } from "../notify/draft-notifier";
 
 type UserContext = Context<UserEnv>;
 
@@ -115,8 +117,12 @@ async function deleteJoin(c: UserContext): Promise<Response> {
 // POST /drafts/:id/start. Checks, in order: membership (404), admin (403),
 // not started (409), lobby (409), imported cube and its size (409), joined
 // players = players (409, A-005). Then seed and seats in one compare-and-swap
-// batch (D-039).
-async function postStart(c: UserContext): Promise<Response> {
+// batch (D-039), and the «draft iniziato» message in the background (step 5,
+// D-044).
+async function postStart(
+  c: UserContext,
+  events: DraftEventsFactory,
+): Promise<Response> {
   const draft = await memberDraft(c);
   if (draft === undefined) {
     return notFound(c);
@@ -176,19 +182,25 @@ async function postStart(c: UserContext): Promise<Response> {
     }
     return c.json({ error: "draft_changed" }, 409);
   }
-  return c.json(
-    toDraftView(
-      { ...draft, status: "running", seed, startedAt, adminPlays },
-      cardIdxs.length,
-    ),
+  const running: Draft = {
+    ...draft,
+    status: "running",
+    seed,
+    startedAt,
+    adminPlays,
+  };
+  const sink = events(c.env);
+  runInBackground(c, "draft started notice", () =>
+    sink(running, [{ type: "DRAFT_STARTED" }]),
   );
+  return c.json(toDraftView(running, cardIdxs.length));
 }
 
 // Routes under /api; the session check is done by the parent router.
-export function lobbyRoutes() {
+export function lobbyRoutes(events: DraftEventsFactory) {
   return new Hono<UserEnv>()
     .get("/drafts/:id/players", getPlayers)
     .post("/drafts/:id/join", postJoin)
     .delete("/drafts/:id/join", deleteJoin)
-    .post("/drafts/:id/start", postStart);
+    .post("/drafts/:id/start", (c) => postStart(c, events));
 }

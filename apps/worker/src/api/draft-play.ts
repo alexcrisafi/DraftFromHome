@@ -2,35 +2,23 @@
 // server, API dell'app, Permessi e sicurezza; D-033, D-040). Checks in
 // guardStartedDraft; the seat check is for pack and picks only. The player
 // is always the caller: no request field chooses the seat.
-import {
-  applyPick,
-  infoBar,
-  notifications,
-  replay,
-  tableView,
-  type DraftEvent,
-} from "@mtg-draft/engine";
+import { applyPick, infoBar, replay, tableView } from "@mtg-draft/engine";
 import { DRAFT_CONFIG_LIMITS } from "@mtg-draft/shared";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { UserEnv } from "../auth/require-user";
+import { runInBackground } from "../background";
 import { engineErrorResponse } from "../drafts/engine-http";
 import { commitPick } from "../drafts/picks-store";
 import { loadPlay, seatPackBody } from "../drafts/play";
 import { guardStartedDraft, requireSeat } from "../drafts/guard";
 import type { Draft } from "../drafts/store";
 import { newMatchRows } from "../matches/schedule";
+import { pickNotices, type CommittedDecision } from "../notify/draft-events";
+import type { DraftEventsFactory } from "../notify/draft-notifier";
 import { parseJsonBody } from "./json-body";
 
 type UserContext = Context<UserEnv>;
-
-// Receives the events of each committed pick (M5-T2 sends them to Discord).
-export type DraftEventsSink = (
-  draft: Draft,
-  events: readonly DraftEvent[],
-) => Promise<void>;
-
-export type DraftEventsFactory = (env: Env) => DraftEventsSink;
 
 // Strict: unknown keys (seatNo, userId, ...) are 400. An empty cardIdxs is
 // valid here and answered by the engine (WRONG_PICK_COUNT). Upper bound of
@@ -100,7 +88,7 @@ function postPicks(events: DraftEventsFactory) {
     if (!outcome.ok) {
       return engineErrorResponse(c, outcome.error);
     }
-    const { rows, previous, state } = outcome.value;
+    const { rows, state } = outcome.value;
     // The seat's last decision may end the draft: it carries the matches
     // (step 7, D-043).
     const seatDecisions =
@@ -112,15 +100,36 @@ function postPicks(events: DraftEventsFactory) {
     ) {
       return c.json({ error: "stale_pick", code: "STALE_PICK" }, 409);
     }
-    await events(c.env)(draft, notifications(previous, state));
+    const sink = events(c.env);
+    runInBackground(c, "pick notices", async () => {
+      await sink(
+        draft,
+        await committedPickNotices(c.env.DB, draft, {
+          seatNo,
+          seatPickNo: body.data.seatPickNo,
+        }),
+      );
+    });
     return c.json(await seatPackBody(c.env.DB, draft.id, state, seatNo));
   };
 }
 
-const noEvents: DraftEventsFactory = () => () => Promise.resolve();
+// Steps 6 and 7: the notices of the decision, from the log read after the
+// commit (D-044). Throws on a log that does not replay; the caller logs it.
+async function committedPickNotices(
+  db: D1Database,
+  draft: Draft,
+  decision: CommittedDecision,
+) {
+  const notices = pickNotices(await loadPlay(db, draft), decision);
+  if (!notices.ok) {
+    throw new Error(`engine error ${notices.error.code}`);
+  }
+  return notices.value;
+}
 
 // Routes under /api; the session check is done by the parent router.
-export function draftPlayRoutes(events: DraftEventsFactory = noEvents) {
+export function draftPlayRoutes(events: DraftEventsFactory) {
   return new Hono<UserEnv>()
     .get("/drafts/:id/table", getTable)
     .get("/drafts/:id/pack", getPack)

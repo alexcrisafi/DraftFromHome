@@ -261,3 +261,32 @@ export async function startDraftBatch(
   ]);
   return (updated?.meta.changes ?? 0) > 0;
 }
+
+// Who a channel message mentions: the seated players with their Discord id
+// and time zone (design: Messaggi nel canale; A-001), by seat.
+export type SeatRecipient = {
+  seatNo: number;
+  discordId: string;
+  timeZone: string;
+};
+
+export async function listSeatRecipients(
+  db: D1Database,
+  draftId: string,
+): Promise<SeatRecipient[]> {
+  const rows = await drizzle(db)
+    .select({
+      seatNo: draftPlayers.seatNo,
+      discordId: users.discordId,
+      timeZone: users.timezone,
+    })
+    .from(draftPlayers)
+    .innerJoin(users, eq(users.id, draftPlayers.userId))
+    .where(
+      and(eq(draftPlayers.draftId, draftId), isNotNull(draftPlayers.seatNo)),
+    )
+    .orderBy(asc(draftPlayers.seatNo));
+  return rows.flatMap((row) =>
+    row.seatNo === null ? [] : [{ ...row, seatNo: row.seatNo }],
+  );
+}

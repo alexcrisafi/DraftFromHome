@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { draftDeckRoutes } from "./api/draft-deck";
 import { postDraftImport } from "./api/draft-import";
 import { lobbyRoutes } from "./api/draft-lobby";
-import { draftPlayRoutes, type DraftEventsFactory } from "./api/draft-play";
+import { draftPlayRoutes } from "./api/draft-play";
 import { draftPoolRoutes } from "./api/draft-pool";
 import { draftRoutes } from "./api/drafts";
 import { groupRoutes } from "./api/groups";
@@ -20,6 +20,10 @@ import { createScryfallCatalog } from "./catalog/scryfall";
 import { readRuntimeConfig } from "./config";
 import { onError } from "./errors";
 import { createExternalFetch, type ExternalFetch } from "./externals";
+import {
+  discordDraftEvents,
+  type DraftEventsFactory,
+} from "./notify/draft-notifier";
 
 export type AppDeps = {
   // The fetch for external services; default createExternalFetch (D-020).
@@ -27,8 +31,9 @@ export type AppDeps = {
   // The card catalog of the import, over the external fetch; default
   // Scryfall (D-025, D-037).
   catalog?: (env: Env, fetch: ExternalFetch) => CardCatalog;
-  // Receives the events of each committed pick; default none. Hook point
-  // for the Discord notifications (M5-T2, D-040).
+  // Receives the notices of each start and committed pick, in the
+  // background; default the group's Discord channel over the external
+  // fetch (M4-T1-AC5, M5-T2, D-044).
   draftEvents?: DraftEventsFactory;
 };
 
@@ -39,6 +44,7 @@ const defaultCatalog = (_env: Env, fetch: ExternalFetch): CardCatalog =>
 export function createApp(deps: AppDeps = {}) {
   const externalFetch = deps.externalFetch ?? createExternalFetch;
   const catalog = deps.catalog ?? defaultCatalog;
+  const draftEvents = deps.draftEvents ?? discordDraftEvents(externalFetch);
   const app = new Hono<{ Bindings: Env }>();
   app.onError(onError);
 
@@ -56,8 +62,8 @@ export function createApp(deps: AppDeps = {}) {
   api.put("/me", putMe);
   api.route("/", groupRoutes(externalFetch));
   api.route("/", draftRoutes());
-  api.route("/", lobbyRoutes());
-  api.route("/", draftPlayRoutes(deps.draftEvents));
+  api.route("/", lobbyRoutes(draftEvents));
+  api.route("/", draftPlayRoutes(draftEvents));
   api.route("/", draftPoolRoutes());
   api.route("/", draftDeckRoutes());
   api.route("/", matchRoutes());

@@ -22,20 +22,20 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M2-T1 | Sessioni e login con Discord | done | 12cc28b | Segreti tipizzati in env.d.ts (D-031). 1 ciclo correttivo. |
 | M2-T2 | Profilo e fuso orario | done | 41a8af9 | Nome del fuso salvato in forma canonica. |
 | M2-T3 | Gruppi, membri e inviti | done | d1f79da | Token salvato come hash, 404 uniforme (D-035). Log con il pattern della rotta. |
-| M2-T4 | Collegamento del canale | doing | | Parte server fatta, review PASS (D-044), commit con M5-T1. Mancano la schermata «Collega canale» e la prova con Discord vero (spikes.md). Dopo: rifiutare token di soli punti; commento di `safeName` sui link. |
+| M2-T4 | Collegamento del canale | doing | df6331d | Server (df6331d) e schermata «Canale Discord» fatti, review PASS. Manca solo la prova con Discord vero (spikes.md). Dopo: errore OAuth in italiano con ritorno al gruppo (oggi JSON crudo, anche nel login); rifiutare token di soli punti; commento di `safeName` sui link; spazio vuoto sotto il piano B; focus dopo «Salva». |
 | M2-T5 | Schermate di login e gruppo | done | 5cf67c1 | wouter, e2e con guardia di rete e DB separato (D-038). 1 ciclo correttivo UI. |
 | M3-T1 | Parser di cubeJSON | done | 0cb6eef | Fixture aggiornata con le forme del cubo vero (D-026, D-032). |
 | M3-T2 | Creazione e configurazione del draft | done | 3575418 | Default A-019 provvisori; lobby solo con cubo sufficiente (D-036). |
 | M3-T3 | Import nel Worker | done | 08e13b6 | Carte non trovate cancellate, SQL con json_each (D-037). |
 | M3-T4 | Schermata di setup | done | 097ea7a | Import e configurazione insieme (~1080 righe). UI review rimandata alla review di M4 (notte, priorità prototipo). |
-| M4-T1 | Lobby e avvio | doing | | AC1–AC4 fatti (dc06eda); AC5 dopo M2-T4 (D-039). |
+| M4-T1 | Lobby e avvio | done | dc06eda | AC1–AC4 in dc06eda; AC5 (messaggio «draft iniziato») nel commit di M5-T2. |
 | M4-T2 | API del draft | done | 8aa2f80 | packView nel motore; done con conteggio SQL nel batch (D-040). 1 ciclo correttivo. |
 | M4-T3 | Tavolo ovale e barra informazioni | done | b5d9929 | Propria sedia in basso, orario; attesa con ora del server (D-041). |
 | M4-T4 | Schermata del pick | done | 6af8d9d | Carta di testo se l'immagine non carica (A-021). |
 | M4-T5 | Draft completo end-to-end | done | 70fe1ff | 3 utenti, pick 1 e pick 2, tutto dalla UI. Fix: il tavolo si aggiorna anche a draft finito. |
 | M4-T6 | Schermata della lobby | done | e9bb7f0 | Aggiunto il 8/11 (D-039). usePolling condiviso (D-041). |
 | M5-T1 | Costruzione dei messaggi | done | | Commit unico con la parte server di M2-T4 (il messaggio di prova usa i builder). A-001, A-026. |
-| M5-T2 | Notifiche sugli eventi del draft | todo | | |
+| M5-T2 | Notifiche sugli eventi del draft | done | | Con M4-T1-AC5. Eventi ricalcolati dopo il commit (D-044). Dopo: controllare il canale prima di rileggere il log; non rileggere le carte; `events(c.env)` dentro il task. Da valutare: letture D1 del polling a 30 s (circa 0,8 M righe/ora con 8 giocatori). |
 | M5-T3 | Promemoria con il cron | todo | | |
 | M5-T4 | Errori del webhook | todo | | |
 | M6-T1 | Pool ed export | done | 362db5e | Commit unico con T2 e T3 (file condivisi). cardViews a blocchi (D-042). |

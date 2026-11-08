@@ -55,6 +55,30 @@ export async function createGroup(
   return group;
 }
 
+// The group's linked channel with the encrypted token, for the Worker's own
+// sends only (D-044); undefined when the group does not exist.
+export type GroupChannel = Pick<
+  Group,
+  "id" | "webhookId" | "webhookToken" | "webhookStatus"
+>;
+
+export async function findGroupChannel(
+  db: D1Database,
+  groupId: string,
+): Promise<GroupChannel | undefined> {
+  const [row] = await drizzle(db)
+    .select({
+      id: groups.id,
+      webhookId: groups.webhookId,
+      webhookToken: groups.webhookToken,
+      webhookStatus: groups.webhookStatus,
+    })
+    .from(groups)
+    .where(eq(groups.id, groupId))
+    .limit(1);
+  return row;
+}
+
 // What GET /api/groups returns for each group (DEV-006).
 export type GroupListItem = { id: string; name: string; ownerUserId: string };
 
