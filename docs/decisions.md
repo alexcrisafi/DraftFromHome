@@ -103,7 +103,7 @@ Domande aperte per Alex. Fino alla risposta, gli agenti implementano l'assunzion
 | A-032 | Posizione media di pick e «primo pick». | Provvisoria: posizione = numero della decisione nel pacchetto, su tutti i round, senza normalizzare. Primo pick = prima decisione di ogni pacchetto, in tutti i round. | M8-T1 |
 | A-033 | % vittorie per colori e carte. | Provvisoria: si contano le partite; il pareggio non è una vittoria. La % game resta solo nel record dei giocatori. | M8-T1 |
 | A-034 | Cosa mostra il replay. | Provvisoria: dopo la fine ogni membro vede pacchetti e pick di tutte le sedie. Si apre sulla propria sedia e si può cambiare. | M8-T2, M8-T3 |
-| A-035 | Privacy dei mazzi nelle statistiche. | Provvisoria, chiesta ad Alex l'8/11: i colori dei mazzi di ogni giocatore e le carte del main (in aggregato) sono visibili a tutti i membri del gruppo. Attenua «ogni giocatore vede solo il proprio mazzo». Nota: con pochi mazzi segnati, le «carte nel main» rivelano il main di un giocatore. Alternativa: mostrare solo le carte presenti in almeno 2 mazzi. | M8-T1, M8-T3 |
+| A-035 | Privacy dei mazzi nelle statistiche. | Confermata da Alex l'8/11: sì, visibili a tutto il gruppo, senza il filtro «almeno 2 mazzi». Testo originale: i colori dei mazzi di ogni giocatore e le carte del main (in aggregato) sono visibili a tutti i membri del gruppo. Attenua «ogni giocatore vede solo il proprio mazzo». Nota: con pochi mazzi segnati, le «carte nel main» rivelano il main di un giocatore. Alternativa: mostrare solo le carte presenti in almeno 2 mazzi. | M8-T1, M8-T3 |
 
 ## Deviazioni dal design
 
