@@ -22,7 +22,7 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M2-T1 | Sessioni e login con Discord | done | 12cc28b | Segreti tipizzati in env.d.ts (D-031). 1 ciclo correttivo. |
 | M2-T2 | Profilo e fuso orario | done | 41a8af9 | Nome del fuso salvato in forma canonica. |
 | M2-T3 | Gruppi, membri e inviti | done | d1f79da | Token salvato come hash, 404 uniforme (D-035). Log con il pattern della rotta. |
-| M2-T4 | Collegamento del canale | doing | df6331d | Server (df6331d) e schermata «Canale Discord» fatti, review PASS. Manca solo la prova con Discord vero (spikes.md). Dopo: errore OAuth in italiano con ritorno al gruppo (oggi JSON crudo, anche nel login); rifiutare token di soli punti; commento di `safeName` sui link; spazio vuoto sotto il piano B; focus dopo «Salva». |
+| M2-T4 | Collegamento del canale | doing | df6331d | Server (df6331d) e schermata «Canale Discord» fatti, review PASS. Prova con Discord vero l'8/11: login, piano B e messaggi ok, anche in produzione; resta aperto il collegamento OAuth (menu server vuoto, spikes.md). Dopo: errore OAuth in italiano con ritorno al gruppo (oggi JSON crudo, anche nel login); rifiutare token di soli punti; commento di `safeName` sui link; spazio vuoto sotto il piano B; focus dopo «Salva». |
 | M2-T5 | Schermate di login e gruppo | done | 5cf67c1 | wouter, e2e con guardia di rete e DB separato (D-038). 1 ciclo correttivo UI. |
 | M3-T1 | Parser di cubeJSON | done | 0cb6eef | Fixture aggiornata con le forme del cubo vero (D-026, D-032). |
 | M3-T2 | Creazione e configurazione del draft | done | 3575418 | Default A-019 provvisori; lobby solo con cubo sufficiente (D-036). |
@@ -49,3 +49,4 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M8-T1 | Query delle statistiche | done | | Review PASS dopo una correzione: filtro `IN` per non leggere le tabelle intere, test sul piano delle query. Terre colorate escluse dai colori (A-030). |
 | M8-T2 | Replay | done | | Review PASS. Dopo: niente `throw` nel ramo irraggiungibile di `replaySteps`; test di `cardViews` oltre 90 carte. |
 | M8-T3 | Schermate di statistiche e replay | done | 3e52ded | T3b replay in 3e52ded; T3a statistiche nel commit di M8-T3a. Review PASS. Dopo: barra del replay con safe-area iPhone; bordi delle carte prese che si toccano; 404 del gruppo come componente condiviso. |
+| M9 | Deploy | doing | f6603ab | Primo deploy l'8/11 su https://draftfromhome.drafters.workers.dev (D1 `mtg-draft` in WEUR, segreti impostati, cron orario). App Discord «MTG Draft test» riusata. Da fare: cancellare il worker vecchio `mtg-draft`, ridurre le letture del polling prima di gruppi più grandi. |
