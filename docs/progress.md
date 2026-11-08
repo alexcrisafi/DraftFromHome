@@ -38,10 +38,10 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M5-T2 | Notifiche sugli eventi del draft | todo | | |
 | M5-T3 | Promemoria con il cron | todo | | |
 | M5-T4 | Errori del webhook | todo | | |
-| M6-T1 | Pool ed export | todo | | |
-| M6-T2 | Liste per l'admin | todo | | |
-| M6-T3 | Mazzi | todo | | |
-| M6-T4 | Schermate di fine draft | todo | | |
+| M6-T1 | Pool ed export | done | | Commit unico con T2 e T3 (file condivisi). cardViews a blocchi (D-042). |
+| M6-T2 | Liste per l'admin | done | | Commit unico con T1 e T3. |
+| M6-T3 | Mazzi | done | | Commit unico con T1 e T2. DEV-008. |
+| M6-T4 | Schermate di fine draft | doing | | Diviso in T4a (pool, liste) e T4b (mazzo), D-042. |
 | M7-T1 | Abbinamenti tutti contro tutti | todo | | |
 | M7-T2 | Risultati | todo | | |
 | M7-T3 | Classifica | todo | | |

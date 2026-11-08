@@ -1332,6 +1332,15 @@ describe("M4-T2 non-members", () => {
       { method: "GET", path: "/api/drafts/:id/table" },
       { method: "GET", path: "/api/drafts/:id/pack" },
       { method: "POST", path: "/api/drafts/:id/picks", json: validPick },
+      { method: "GET", path: "/api/drafts/:id/pool" },
+      { method: "GET", path: "/api/drafts/:id/pool.txt" },
+      { method: "GET", path: "/api/drafts/:id/pools" },
+      { method: "GET", path: "/api/drafts/:id/deck" },
+      {
+        method: "PUT",
+        path: "/api/drafts/:id/deck",
+        json: { main: [], basics: {} },
+      },
     ];
 
     // The list covers every route of the app under /api/drafts/:id, so a

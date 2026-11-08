@@ -2,9 +2,11 @@
 // the calls to external services (D-031).
 import { cubeCobraFake, discordFake } from "@mtg-draft/fakes";
 import { Hono } from "hono";
+import { draftDeckRoutes } from "./api/draft-deck";
 import { postDraftImport } from "./api/draft-import";
 import { lobbyRoutes } from "./api/draft-lobby";
 import { draftPlayRoutes, type DraftEventsFactory } from "./api/draft-play";
+import { draftPoolRoutes } from "./api/draft-pool";
 import { draftRoutes } from "./api/drafts";
 import { groupRoutes } from "./api/groups";
 import { getMe, putMe } from "./api/me";
@@ -55,6 +57,8 @@ export function createApp(deps: AppDeps = {}) {
   api.route("/", draftRoutes());
   api.route("/", lobbyRoutes());
   api.route("/", draftPlayRoutes(deps.draftEvents));
+  api.route("/", draftPoolRoutes());
+  api.route("/", draftDeckRoutes());
   api.post(
     "/drafts/:id/import",
     postDraftImport((env) => catalog(env, externalFetch(env))),

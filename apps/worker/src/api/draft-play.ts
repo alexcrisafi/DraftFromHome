@@ -1,8 +1,7 @@
 // The draft API (M4-T2; design: Motore del draft > Pick: procedura del
-// server, API dell'app, Permessi e sicurezza; D-033, D-040). Checks, in
-// order: membership (404, same answer for a missing draft), started (409),
-// seat (403, pack and picks only). The player is always the caller: no
-// request field chooses the seat.
+// server, API dell'app, Permessi e sicurezza; D-033, D-040). Checks in
+// guardStartedDraft; the seat check is for pack and picks only. The player
+// is always the caller: no request field chooses the seat.
 import {
   applyPick,
   infoBar,
@@ -18,11 +17,8 @@ import type { UserEnv } from "../auth/require-user";
 import { engineErrorResponse } from "../drafts/engine-http";
 import { commitPick } from "../drafts/picks-store";
 import { loadPlay, seatPackBody } from "../drafts/play";
-import {
-  findDraftForMember,
-  listDraftPlayers,
-  type Draft,
-} from "../drafts/store";
+import { guardStartedDraft, requireSeat } from "../drafts/guard";
+import type { Draft } from "../drafts/store";
 import { parseJsonBody } from "./json-body";
 
 type UserContext = Context<UserEnv>;
@@ -44,39 +40,9 @@ const pickSchema = z.strictObject({
   cardIdxs: z.array(z.int().min(0)).max(DRAFT_CONFIG_LIMITS.picksPerPass.max),
 });
 
-type Guarded =
-  | { ok: true; draft: Draft; seatNo: number | null }
-  | { ok: false; response: Response };
-
-// Membership, then started, then (when `needSeat`) the caller's seat.
-async function guard(c: UserContext, needSeat: boolean): Promise<Guarded> {
-  const userId = c.var.user.id;
-  const draft = await findDraftForMember(
-    c.env.DB,
-    c.req.param("id") ?? "",
-    userId,
-  );
-  if (draft === undefined) {
-    return { ok: false, response: c.json({ error: "not_found" }, 404) };
-  }
-  if (draft.status !== "running" && draft.status !== "done") {
-    return {
-      ok: false,
-      response: c.json({ error: "draft_not_started" }, 409),
-    };
-  }
-  const players = await listDraftPlayers(c.env.DB, draft.id);
-  const seatNo =
-    players.find((player) => player.userId === userId)?.seatNo ?? null;
-  if (needSeat && seatNo === null) {
-    return { ok: false, response: c.json({ error: "not_a_player" }, 403) };
-  }
-  return { ok: true, draft, seatNo };
-}
-
 // GET /drafts/:id/table: counts and times only, never cards (D-033).
 async function getTable(c: UserContext): Promise<Response> {
-  const guarded = await guard(c, false);
+  const guarded = await guardStartedDraft(c, false);
   if (!guarded.ok) {
     return guarded.response;
   }
@@ -98,14 +64,12 @@ async function getTable(c: UserContext): Promise<Response> {
 
 // GET /drafts/:id/pack: the caller's head pack only.
 async function getPack(c: UserContext): Promise<Response> {
-  const guarded = await guard(c, true);
+  const guarded = await guardStartedDraft(c, true);
   if (!guarded.ok) {
     return guarded.response;
   }
-  const { draft, seatNo } = guarded;
-  if (seatNo === null) {
-    throw new Error("guard let a seatless caller through");
-  }
+  const { draft } = guarded;
+  const seatNo = requireSeat(guarded.seatNo);
   const state = replay(await loadPlay(c.env.DB, draft));
   if (!state.ok) {
     return engineErrorResponse(c, state.error);
@@ -116,14 +80,12 @@ async function getPack(c: UserContext): Promise<Response> {
 // POST /drafts/:id/picks (design: Pick: procedura del server).
 function postPicks(events: DraftEventsFactory) {
   return async (c: UserContext): Promise<Response> => {
-    const guarded = await guard(c, true);
+    const guarded = await guardStartedDraft(c, true);
     if (!guarded.ok) {
       return guarded.response;
     }
-    const { draft, seatNo } = guarded;
-    if (seatNo === null) {
-      throw new Error("guard let a seatless caller through");
-    }
+    const { draft } = guarded;
+    const seatNo = requireSeat(guarded.seatNo);
     const body = await parseJsonBody(c, pickSchema);
     if (!body.ok) {
       return body.response;

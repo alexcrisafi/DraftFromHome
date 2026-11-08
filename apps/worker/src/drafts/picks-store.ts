@@ -46,16 +46,18 @@ function parseColors(json: string): string[] {
     : [];
 }
 
-// The cube cards with the given indices, in the given order.
-export async function cardViews(
+// Indices per query: D1 allows 100 bound parameters, one goes to the draft
+// id (D-042).
+const CARD_IDX_CHUNK = 90;
+
+type CardRow = Omit<CardView, "colors"> & { colors: string };
+
+async function cardRows(
   db: D1Database,
   draftId: string,
   idxs: readonly number[],
-): Promise<CardView[]> {
-  if (idxs.length === 0) {
-    return [];
-  }
-  const rows = await drizzle(db)
+): Promise<CardRow[]> {
+  return drizzle(db)
     .select({
       cardIdx: cubeCards.cardIdx,
       name: cubeCards.name,
@@ -73,11 +75,28 @@ export async function cardViews(
         inArray(cubeCards.cardIdx, [...idxs]),
       ),
     );
+}
+
+// The cube cards with the given indices, in the given order. Repeated
+// indices give repeated cards.
+export async function cardViews(
+  db: D1Database,
+  draftId: string,
+  idxs: readonly number[],
+): Promise<CardView[]> {
+  const unique = [...new Set(idxs)];
+  const chunks: number[][] = [];
+  for (let i = 0; i < unique.length; i += CARD_IDX_CHUNK) {
+    chunks.push(unique.slice(i, i + CARD_IDX_CHUNK));
+  }
+  const rows = (
+    await Promise.all(chunks.map((chunk) => cardRows(db, draftId, chunk)))
+  ).flat();
   const byIdx = new Map(rows.map((row) => [row.cardIdx, row]));
   return idxs.map((cardIdx) => {
     const row = byIdx.get(cardIdx);
     if (row === undefined) {
-      throw new Error("pack card missing from cube_cards");
+      throw new Error("card missing from cube_cards");
     }
     return { ...row, colors: parseColors(row.colors) };
   });
