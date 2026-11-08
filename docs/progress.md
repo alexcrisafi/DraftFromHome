@@ -32,7 +32,7 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M4-T2 | API del draft | done | 8aa2f80 | packView nel motore; done con conteggio SQL nel batch (D-040). 1 ciclo correttivo. |
 | M4-T3 | Tavolo ovale e barra informazioni | done | b5d9929 | Propria sedia in basso, orario; attesa con ora del server (D-041). |
 | M4-T4 | Schermata del pick | done | 6af8d9d | Carta di testo se l'immagine non carica (A-021). |
-| M4-T5 | Draft completo end-to-end | done | | 3 utenti, pick 1 e pick 2, tutto dalla UI. Fix: il tavolo si aggiorna anche a draft finito. |
+| M4-T5 | Draft completo end-to-end | done | 70fe1ff | 3 utenti, pick 1 e pick 2, tutto dalla UI. Fix: il tavolo si aggiorna anche a draft finito. |
 | M4-T6 | Schermata della lobby | done | e9bb7f0 | Aggiunto il 8/11 (D-039). usePolling condiviso (D-041). |
 | M5-T1 | Costruzione dei messaggi | todo | | |
 | M5-T2 | Notifiche sugli eventi del draft | todo | | |
