@@ -3,7 +3,8 @@
 // own seat at the bottom, the others clockwise in seat order. A seat is lit
 // while its player has packs in the queue and then always shows the wait,
 // computed with the server time. A tap on a seat opens its detail. Players
-// also get the info bar and the way to the pick screen.
+// also get the info bar and the way to the pick screen. At the end players
+// get their pool and deck, the admin the lists of everyone (M6-T4, D-042).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -71,12 +72,14 @@ export function DraftTable({
   status,
   players,
   user,
+  isAdmin,
 }: {
   draftId: string;
   status: "running" | "done";
   // Null while the list is loading.
   players: DraftPlayer[] | null;
   user: User;
+  isAdmin: boolean;
 }) {
   const [table, setTable] = useState<TableResponse | null>(null);
   const [failed, setFailed] = useState(false);
@@ -210,7 +213,15 @@ export function DraftTable({
             )}
           />
           {done ? (
-            <p>Il draft è finito.</p>
+            <>
+              <p>Il draft è finito.</p>
+              <Link href={`/d/${draftId}/pool`} className="button">
+                Le tue carte
+              </Link>
+              <Link href={`/d/${draftId}/deck`} className="button">
+                Costruisci il mazzo
+              </Link>
+            </>
           ) : table.me.info.packsInQueue > 0 ? (
             <Link href={`/d/${draftId}/pick`} className="button button-primary">
               Scegli le carte
@@ -221,6 +232,12 @@ export function DraftTable({
         </>
       )}
       {table.me === null && done && <p>Il draft è finito.</p>}
+      {/* D-042: an admin who plays sees the lists only at the end. */}
+      {isAdmin && (done || table.me === null) && (
+        <Link href={`/d/${draftId}/pools`} className="button">
+          Liste di tutti
+        </Link>
+      )}
     </section>
   );
 }

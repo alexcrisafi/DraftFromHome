@@ -1,6 +1,6 @@
 // Typed client of the Worker API (design: API dell'app; D-035, DEV-004,
 // DEV-005, DEV-006). Every call is same-origin and sends the session cookie.
-import type { CompactCard } from "@mtg-draft/shared";
+import type { Basics, CompactCard } from "@mtg-draft/shared";
 
 export type User = {
   id: string;
@@ -379,3 +379,68 @@ export function postPick(
 }
 
 // --- end M4-T4 pick ---
+
+// --- M6-T4 end of the draft ---
+
+// A card of a pool: the same view as a card of the pack (D-042).
+export type PoolCard = PackCard;
+
+// GET /api/drafts/:id/pool: the caller's pool, in pick order.
+export async function getPool(draftId: string): Promise<PoolCard[]> {
+  const body = await request<{ cards: PoolCard[] }>(
+    "GET",
+    `/api/drafts/${segment(draftId)}/pool`,
+  );
+  return body.cards;
+}
+
+// One seat of GET /api/drafts/:id/pools (admin), cards in pick order.
+export type PlayerPool = {
+  userId: string;
+  username: string;
+  displayName: string | null;
+  seatNo: number;
+  cards: PoolCard[];
+};
+
+// Players in seat order.
+export async function getPools(draftId: string): Promise<PlayerPool[]> {
+  const body = await request<{ players: PlayerPool[] }>(
+    "GET",
+    `/api/drafts/${segment(draftId)}/pools`,
+  );
+  return body.players;
+}
+
+// The saved deck (DEV-008): the side is the rest of the pool (D-042).
+export type SavedDeck = {
+  main: number[];
+  side: number[];
+  basics: Basics;
+  updatedAt: number;
+};
+
+export type DeckInput = { main: number[]; basics: Basics };
+
+// GET /api/drafts/:id/deck: null before the first save.
+export async function getDeck(draftId: string): Promise<SavedDeck | null> {
+  const body = await request<{ deck: SavedDeck | null }>(
+    "GET",
+    `/api/drafts/${segment(draftId)}/deck`,
+  );
+  return body.deck;
+}
+
+export async function putDeck(
+  draftId: string,
+  deck: DeckInput,
+): Promise<SavedDeck> {
+  const body = await request<{ deck: SavedDeck }>(
+    "PUT",
+    `/api/drafts/${segment(draftId)}/deck`,
+    deck,
+  );
+  return body.deck;
+}
+
+// --- end M6-T4 end of the draft ---

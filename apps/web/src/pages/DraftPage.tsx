@@ -197,6 +197,7 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
           status={draft.status}
           players={players}
           user={user}
+          isAdmin={isAdmin}
         />
       )}
     </>

@@ -1,0 +1,21 @@
+// A pool card as one line of text: name, mana cost, type (M6-T4). The end
+// of the draft screens do not need the images.
+import type { PoolCard } from "../api";
+
+export function CardSummary({ card }: { card: PoolCard }) {
+  return (
+    <span className="card-summary">
+      <span className="card-summary-head">
+        <span className="card-summary-name" data-testid="card-name">
+          {card.name}
+        </span>
+        {card.manaCost !== null && card.manaCost !== "" && (
+          <span className="card-summary-cost">{card.manaCost}</span>
+        )}
+      </span>
+      {card.typeLine !== null && (
+        <span className="card-summary-type muted">{card.typeLine}</span>
+      )}
+    </span>
+  );
+}

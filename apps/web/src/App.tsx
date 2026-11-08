@@ -4,12 +4,15 @@ import { Route, Switch } from "wouter";
 import type { User } from "./api";
 import { Header } from "./components/Header";
 import { HealthStatus } from "./components/HealthStatus";
+import { DeckPage } from "./pages/DeckPage";
 import { DraftPage } from "./pages/DraftPage";
 import { GroupPage } from "./pages/GroupPage";
 import { HomePage } from "./pages/HomePage";
 import { InvitePage } from "./pages/InvitePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PickPage } from "./pages/PickPage";
+import { PoolPage } from "./pages/PoolPage";
+import { PoolsPage } from "./pages/PoolsPage";
 import { SessionProvider, useSession } from "./session";
 
 export function App() {
@@ -68,6 +71,21 @@ function Routes({ user }: { user: User | null }) {
       <Route path="/d/:id/pick">
         {(params) => (
           <PickPage key={params.id} draftId={params.id} user={user} />
+        )}
+      </Route>
+      <Route path="/d/:id/pool">
+        {(params) => (
+          <PoolPage key={params.id} draftId={params.id} user={user} />
+        )}
+      </Route>
+      <Route path="/d/:id/pools">
+        {(params) => (
+          <PoolsPage key={params.id} draftId={params.id} user={user} />
+        )}
+      </Route>
+      <Route path="/d/:id/deck">
+        {(params) => (
+          <DeckPage key={params.id} draftId={params.id} user={user} />
         )}
       </Route>
       <Route path="/d/:id">

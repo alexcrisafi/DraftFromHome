@@ -612,3 +612,68 @@ export async function pickViaApi(
     "POST picks",
   );
 }
+
+// ---- Finished drafts (M6) ---------------------------------------------------
+
+export type DoneDraftInput = Partial<DraftConfigInput> & {
+  page: Page;
+  openContext: () => Promise<BrowserContext>;
+  adminPlays?: boolean;
+  prefix?: string;
+};
+
+// A draft played to the end through the API. Defaults: 2 players, 1 pack of
+// 5 cards, pick 1. Every sweep each seat with a pack picks once; the loop
+// stops when GET /table says "done".
+export async function seedDoneDraft(
+  options: DoneDraftInput,
+): Promise<RunningDraft> {
+  const config = {
+    players: options.players ?? 2,
+    packsPerPlayer: options.packsPerPlayer ?? 1,
+    packSize: options.packSize ?? 5,
+    picksPerPass: options.picksPerPass ?? 1,
+  };
+  const run = await seedRunningDraft({ ...options, ...config });
+  const watcher = run.players[0];
+  if (watcher === undefined) {
+    throw new Error("seedDoneDraft: no players");
+  }
+  const decisionsPerSeat = Math.ceil(
+    (config.packsPerPlayer * config.packSize) / config.picksPerPass,
+  );
+  const maxSweeps = decisionsPerSeat * config.players + 1;
+  for (let sweep = 0; ; sweep += 1) {
+    const table = await getTableViaApi(watcher.page, run.draftId);
+    if (table.status === "done") {
+      return run;
+    }
+    if (sweep >= maxSweeps) {
+      throw new Error("seedDoneDraft: the draft did not finish");
+    }
+    let picked = false;
+    for (const player of run.players) {
+      const current = await getPackViaApi(player.page, run.draftId);
+      if (current.pack !== null) {
+        await pickViaApi(player.page, run.draftId);
+        picked = true;
+      }
+    }
+    if (!picked) {
+      throw new Error("seedDoneDraft: no seat has a pack");
+    }
+  }
+}
+
+// The caller's pool (GET /pool), in pick order (D-042).
+export async function getPoolViaApi(
+  page: Page,
+  draftId: string,
+): Promise<PackCardView[]> {
+  const body = await okJson<{ cards: PackCardView[] }>(
+    await page.request.get(`/api/drafts/${encodeURIComponent(draftId)}/pool`),
+    200,
+    "GET pool",
+  );
+  return body.cards;
+}
