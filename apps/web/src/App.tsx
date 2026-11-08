@@ -9,6 +9,7 @@ import { DraftPage } from "./pages/DraftPage";
 import { GroupPage } from "./pages/GroupPage";
 import { HomePage } from "./pages/HomePage";
 import { InvitePage } from "./pages/InvitePage";
+import { MatchesPage } from "./pages/MatchesPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PickPage } from "./pages/PickPage";
 import { PoolPage } from "./pages/PoolPage";
@@ -86,6 +87,11 @@ function Routes({ user }: { user: User | null }) {
       <Route path="/d/:id/deck">
         {(params) => (
           <DeckPage key={params.id} draftId={params.id} user={user} />
+        )}
+      </Route>
+      <Route path="/d/:id/matches">
+        {(params) => (
+          <MatchesPage key={params.id} draftId={params.id} user={user} />
         )}
       </Route>
       <Route path="/d/:id">

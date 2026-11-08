@@ -22,7 +22,7 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M2-T1 | Sessioni e login con Discord | done | 12cc28b | Segreti tipizzati in env.d.ts (D-031). 1 ciclo correttivo. |
 | M2-T2 | Profilo e fuso orario | done | 41a8af9 | Nome del fuso salvato in forma canonica. |
 | M2-T3 | Gruppi, membri e inviti | done | d1f79da | Token salvato come hash, 404 uniforme (D-035). Log con il pattern della rotta. |
-| M2-T4 | Collegamento del canale | todo | | Rimandato dopo M4 (priorità: prototipo giocabile). |
+| M2-T4 | Collegamento del canale | doing | | Diviso in T4a e T4b (D-044). Solo con il fake: prova reale da fare (spikes.md). |
 | M2-T5 | Schermate di login e gruppo | done | 5cf67c1 | wouter, e2e con guardia di rete e DB separato (D-038). 1 ciclo correttivo UI. |
 | M3-T1 | Parser di cubeJSON | done | 0cb6eef | Fixture aggiornata con le forme del cubo vero (D-026, D-032). |
 | M3-T2 | Creazione e configurazione del draft | done | 3575418 | Default A-019 provvisori; lobby solo con cubo sufficiente (D-036). |
@@ -42,10 +42,10 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M6-T2 | Liste per l'admin | done | 362db5e | Commit unico con T1 e T3. |
 | M6-T3 | Mazzi | done | 362db5e | Commit unico con T1 e T2. DEV-008. |
 | M6-T4 | Schermate di fine draft | done | c7ee6e0 | T4a e T4b insieme (~920 righe). Ordine A-023, copia A-024. |
-| M7-T1 | Abbinamenti tutti contro tutti | done | | Commit unico con T2 e T3. Migrazione 0003; partite nel batch dell'ultimo pick (D-043). |
-| M7-T2 | Risultati | done | | Commit unico con T1 e T3. |
-| M7-T3 | Classifica | done | | Commit unico con T1 e T2. Rank 1, 1, 3 (A-025). |
-| M7-T4 | Schermate di partite e classifica | doing | | |
+| M7-T1 | Abbinamenti tutti contro tutti | done | b158ff3 | Commit unico con T2 e T3. Migrazione 0003; partite nel batch dell'ultimo pick (D-043). |
+| M7-T2 | Risultati | done | b158ff3 | Commit unico con T1 e T3. |
+| M7-T3 | Classifica | done | b158ff3 | Commit unico con T1 e T2. Rank 1, 1, 3 (A-025). |
+| M7-T4 | Schermate di partite e classifica | done | | Review PASS. Dopo: legenda «V-P-S», chiusura del modulo se la partita non è più in attesa. |
 | M8-T1 | Query delle statistiche | todo | | |
 | M8-T2 | Replay | todo | | |
 | M8-T3 | Schermate di statistiche e replay | todo | | |

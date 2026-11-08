@@ -1,6 +1,6 @@
 // Typed client of the Worker API (design: API dell'app; D-035, DEV-004,
 // DEV-005, DEV-006). Every call is same-origin and sends the session cookie.
-import type { Basics, CompactCard } from "@mtg-draft/shared";
+import type { Basics, CompactCard, MatchResult } from "@mtg-draft/shared";
 
 export type User = {
   id: string;
@@ -444,3 +444,80 @@ export async function putDeck(
 }
 
 // --- end M6-T4 end of the draft ---
+
+// --- M7-T4 matches and standings ---
+
+export type MatchStatus = "pending" | "reported" | "not_played";
+
+// A match of GET /api/drafts/:id/matches (D-043). The games are null until
+// a result; `round` is computed at read time.
+export type MatchView = {
+  id: string;
+  round: number;
+  homeUserId: string;
+  awayUserId: string;
+  status: MatchStatus;
+  gamesHome: number | null;
+  gamesAway: number | null;
+  gamesDraw: number | null;
+  reportedBy: string | null;
+  reportedAt: number | null;
+  editedByAdminAt: number | null;
+};
+
+// A row of GET /api/drafts/:id/standings, in rank order (A-003, A-025).
+export type StandingRow = {
+  rank: number;
+  userId: string;
+  seatNo: number;
+  points: number;
+  matchesWon: number;
+  matchesDrawn: number;
+  matchesLost: number;
+  gamesWon: number;
+  gamesLost: number;
+  gamesDrawn: number;
+  gamesPlayed: number;
+  // gamesWon ÷ gamesPlayed, null with no games.
+  gameWinRate: number | null;
+};
+
+export async function getMatches(draftId: string): Promise<MatchView[]> {
+  const body = await request<{ matches: MatchView[] }>(
+    "GET",
+    `/api/drafts/${segment(draftId)}/matches`,
+  );
+  return body.matches;
+}
+
+export async function getStandings(draftId: string): Promise<StandingRow[]> {
+  const body = await request<{ standings: StandingRow[] }>(
+    "GET",
+    `/api/drafts/${segment(draftId)}/standings`,
+  );
+  return body.standings;
+}
+
+// A player writes once (409 already_reported with the saved match in
+// `details.match`); the admin always can.
+export async function postResult(
+  matchId: string,
+  result: MatchResult,
+): Promise<MatchView> {
+  const body = await request<{ match: MatchView }>(
+    "POST",
+    `/api/matches/${segment(matchId)}/result`,
+    result,
+  );
+  return body.match;
+}
+
+export async function postNotPlayed(matchId: string): Promise<MatchView> {
+  const body = await request<{ match: MatchView }>(
+    "POST",
+    `/api/matches/${segment(matchId)}/not-played`,
+  );
+  return body.match;
+}
+
+// --- end M7-T4 matches and standings ---

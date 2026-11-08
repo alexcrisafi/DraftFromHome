@@ -677,3 +677,88 @@ export async function getPoolViaApi(
   );
   return body.cards;
 }
+
+// ---- Matches and standings (M7, D-043) --------------------------------------
+
+export type MatchStatus = "pending" | "reported" | "not_played";
+
+export type MatchView = {
+  id: string;
+  round: number;
+  homeUserId: string;
+  awayUserId: string;
+  status: MatchStatus;
+  gamesHome: number | null;
+  gamesAway: number | null;
+  gamesDraw: number | null;
+  reportedBy: string | null;
+  reportedAt: number | null;
+  editedByAdminAt: number | null;
+};
+
+export type StandingView = {
+  rank: number;
+  userId: string;
+  seatNo: number;
+  points: number;
+  matchesWon: number;
+  matchesDrawn: number;
+  matchesLost: number;
+  gamesWon: number;
+  gamesLost: number;
+  gamesDrawn: number;
+  gamesPlayed: number;
+  // gamesWon ÷ gamesPlayed, null with no games (A-003).
+  gameWinRate: number | null;
+};
+
+export type MatchResultInput = {
+  gamesHome: number;
+  gamesAway: number;
+  gamesDraw: number;
+};
+
+export async function getMatchesViaApi(
+  page: Page,
+  draftId: string,
+): Promise<MatchView[]> {
+  const body = await okJson<{ matches: MatchView[] }>(
+    await page.request.get(
+      `/api/drafts/${encodeURIComponent(draftId)}/matches`,
+    ),
+    200,
+    "GET matches",
+  );
+  return body.matches;
+}
+
+export async function getStandingsViaApi(
+  page: Page,
+  draftId: string,
+): Promise<StandingView[]> {
+  const body = await okJson<{ standings: StandingView[] }>(
+    await page.request.get(
+      `/api/drafts/${encodeURIComponent(draftId)}/standings`,
+    ),
+    200,
+    "GET standings",
+  );
+  return body.standings;
+}
+
+// The user of `page` (a player of the match, or the admin) reports the
+// result of the match.
+export async function reportResultViaApi(
+  page: Page,
+  matchId: string,
+  result: MatchResultInput,
+): Promise<void> {
+  await okJson<unknown>(
+    await page.request.post(
+      `/api/matches/${encodeURIComponent(matchId)}/result`,
+      { data: result },
+    ),
+    200,
+    "POST result",
+  );
+}
