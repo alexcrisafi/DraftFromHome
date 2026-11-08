@@ -533,3 +533,29 @@ Test: e2e. Dipende da: T1, T2.
 ## M9 — Deploy (fuori ambito per ora)
 
 Solo quando Alex lo chiede: account Cloudflare, `wrangler deploy`, app Discord reale, secret di produzione, dominio `*.workers.dev`, prova reale di `webhook.incoming`.
+
+## M10 — Rifiniture dopo il primo uso
+
+Decisioni di Alex dell'8 novembre 2026, dopo la prova con Discord vero e il primo deploy.
+
+### M10-T1 Home con i draft in corso
+
+Design: D-052, API dell'app (DEV-011), Permessi. Dipende da: M2-T5, M4-T2, M6-T3. Parallelo con: D-053. Test: unit, int, e2e.
+
+- M10-T1-AC1: `GET /api/me/drafts` elenca solo i draft del chiamante: `running` con la sua sedia, `lobby` dove è iscritto, `done` senza mazzo finiti da meno di 14 giorni (A-038). Senza sessione 401.
+- M10-T1-AC2: per un draft `running`, `packs` è uguale a `packsInQueue` della sedia del chiamante in `GET /table`.
+- M10-T1-AC3: con la coda vuota, `from` è chi ha il pacchetto più vicino che arriverà al chiamante; `null` se nessun pacchetto del round può arrivare (A-039).
+- M10-T1-AC4: la risposta non contiene carte, indici di carte né dati di altre sedie, tranne il nome di chi ha il pacchetto.
+- M10-T1-AC5: le righe lette restano limitate: nessuna scansione di `picks`, `cube_cards` o `draft_players` (DEV-010).
+- M10-T1-AC6: `seatProgress` del motore dà gli stessi risultati di replay più vista del tavolo su draft casuali.
+- M10-T1-AC7: la home mostra i draft dell'utente sopra i gruppi, con lo stato: «Tocca a te: N pacchetti» con «Scegli» verso il pick, «In attesa di …» verso il tavolo, «Costruisci il mazzo» verso il mazzo. A 390×844 nessuno scroll orizzontale.
+- M10-T1-AC8: la home si aggiorna quando torna in primo piano.
+
+### M10-T2 Menu
+
+Design: D-052. Dipende da: M10-T1. Test: e2e.
+
+- M10-T2-AC1: in ogni pagina il pulsante ☰ «Menu» apre un menu a destra accessibile (dialog, Esc e «Chiudi» lo chiudono, il focus torna su ☰), con Home, una riga per gruppo, le statistiche per gruppo, il fuso orario ed «Esci». Ogni elemento toccabile è alto almeno 44 px.
+- M10-T2-AC2: il menu mostra il fuso salvato e «Usa il fuso di questo telefono» lo aggiorna (A-040).
+- M10-T2-AC3: «Esci» nel menu chiude la sessione.
+
