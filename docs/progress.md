@@ -46,6 +46,6 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M7-T2 | Risultati | done | b158ff3 | Commit unico con T1 e T3. |
 | M7-T3 | Classifica | done | b158ff3 | Commit unico con T1 e T2. Rank 1, 1, 3 (A-025). |
 | M7-T4 | Schermate di partite e classifica | done | | Review PASS. Dopo: legenda «V-P-S», chiusura del modulo se la partita non è più in attesa. |
-| M8-T1 | Query delle statistiche | todo | | |
-| M8-T2 | Replay | todo | | |
+| M8-T1 | Query delle statistiche | doing | | In parallelo con T2 (D-046). |
+| M8-T2 | Replay | done | | Review PASS. Dopo: niente `throw` nel ramo irraggiungibile di `replaySteps`; test di `cardViews` oltre 90 carte. |
 | M8-T3 | Schermate di statistiche e replay | todo | | |

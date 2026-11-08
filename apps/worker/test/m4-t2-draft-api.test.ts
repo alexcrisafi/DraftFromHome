@@ -1344,6 +1344,8 @@ describe("M4-T2 non-members", () => {
       // M7-T2, M7-T3 (D-043).
       { method: "GET", path: "/api/drafts/:id/matches" },
       { method: "GET", path: "/api/drafts/:id/standings" },
+      // M8-T2 (D-046).
+      { method: "GET", path: "/api/drafts/:id/replay" },
     ];
 
     // The list covers every route of the app under /api/drafts/:id, so a

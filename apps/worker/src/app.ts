@@ -7,6 +7,7 @@ import { postDraftImport } from "./api/draft-import";
 import { lobbyRoutes } from "./api/draft-lobby";
 import { draftPlayRoutes } from "./api/draft-play";
 import { draftPoolRoutes } from "./api/draft-pool";
+import { draftReplayRoutes } from "./api/draft-replay";
 import { draftRoutes } from "./api/drafts";
 import { groupRoutes } from "./api/groups";
 import { matchRoutes } from "./api/matches";
@@ -71,6 +72,7 @@ export function createApp(deps: AppDeps = {}) {
   api.route("/", draftPlayRoutes(draftEvents));
   api.route("/", draftPoolRoutes());
   api.route("/", draftDeckRoutes());
+  api.route("/", draftReplayRoutes());
   api.route("/", matchRoutes());
   api.post(
     "/drafts/:id/import",

@@ -12,6 +12,8 @@ export type { Packs } from "./packs";
 export { assignSeats } from "./seats";
 export type { SeatAssignment } from "./seats";
 export { replay } from "./replay";
+export { replaySteps } from "./replay-steps";
+export type { ReplayStep } from "./replay-steps";
 export type {
   DraftState,
   PackInPlay,
