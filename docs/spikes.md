@@ -176,3 +176,12 @@ La pagina [API Docs](https://cubecobra.com/help/apidocs) non si apre con un clie
 5. Execute con `?wait=true` → 200; `flags: 4096` accettato; `allowed_mentions` fa suonare solo gli utenti indicati; il link `[testo](url)` si vede.
 6. Get Webhook with Token (piano B) restituisce `guild_id` e `channel_id`; quale URL copia il client Discord.
 7. 404 «Unknown Webhook» dopo aver cancellato il webhook; forma del 429 (`retry_after` in secondi, header `X-RateLimit-*`).
+
+### Esito della prova con Alex, 8 novembre 2026 (locale, `EXTERNALS=real`, app Discord «MTG Draft test»)
+
+- Login con Discord vero: funziona con il redirect `http://localhost:5173/auth/discord/callback` (punto 2, parte login).
+- Piano B (URL del webhook incollato): funziona. Get Webhook with Token e il messaggio di prova arrivano nel canale (punto 6, parte Get).
+- Messaggi del draft con cubo e Scryfall veri: «tocca a te» arriva, il link `[Apri il draft](url)` si vede, la menzione di Alex fa arrivare la notifica sul telefono (punto 5, parte mentions e link). Le menzioni degli utenti dev compaiono come `@unknown-user`, come previsto.
+- Collegamento con OAuth `webhook.incoming`: la pagina di Discord mostra il menu «Add to server» vuoto, anche se Alex è amministratore con il permesso webhook sul server. Causa non trovata (ipotesi: 2FA richiesta dal server, o altro). Da riprovare con un server nuovo creato da Alex (punti 1, 3, 4 ancora aperti).
+- Non provati: `flags: 4096` di notte, 404 dopo la cancellazione del webhook, forma del 429 (punto 7).
+- Durante la prova Alex ha deciso D-051 (notifiche a giri).
