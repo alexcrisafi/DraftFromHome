@@ -342,6 +342,7 @@ Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parall
 - M4-T3-AC4: la barra mostra pacchetto e pick in corso, direzione, carte prese, carte rimaste e pacchetti in coda.
 - M4-T3-AC5: la pagina si aggiorna ogni 30 secondi e quando torna in primo piano.
 - M4-T3-AC6: a 390×844 la pagina non ha scroll orizzontale.
+- M4-T3-AC7: durante il draft un giocatore vede sul tavolo «Le mie carte (N)», con N = «carte prese», anche mentre aspetta un pacchetto; apre la stessa vista. Chi non gioca non lo vede. A draft finito resta «Le tue carte».
 
 ### M4-T4 Schermata del pick
 
@@ -353,6 +354,9 @@ Design: Requisiti > Schermata del pick; Import del cubo > Immagini. Dipende da: 
 - M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo o lo stato «in attesa».
 - M4-T4-AC5: una risposta 409 ricarica il pacchetto senza mostrare errori all'utente.
 - M4-T4-AC6: le immagini vengono solo da `cards.scryfall.io`, senza tagli né sovrapposizioni (D-024).
+- M4-T4-AC7: nella schermata del pick un pulsante «Le mie carte (N)» mostra quante carte sono state scelte finora e le apre, ordinate per colore e costo come il pool (A-023, D-049).
+- M4-T4-AC8: le carte scelte si vedono in griglia di immagini, con le stesse regole di M4-T4-AC6 (carta di testo se manca l'immagine); un interruttore passa a una lista compatta con nome e costo e ritorno. A 390×844 nessuno scroll orizzontale.
+- M4-T4-AC9: chiudendo le carte scelte («Chiudi» o Esc) si torna al pacchetto con la stessa carta e la stessa selezione. Nessun pick inviato.
 
 ### M4-T5 Draft completo end-to-end
 
@@ -421,6 +425,7 @@ Design: API dell'app (`/pool`); Requisiti > Fine del draft. Dipende da: M4.
 
 - M6-T1-AC1: `GET /api/drafts/:id/pool` dà le carte del giocatore. `pool.txt` dà una riga per carta nel formato `1 Nome carta` (assunzione A-006).
 - M6-T1-AC2: durante il draft dà il pool parziale.
+- M6-T1-AC3: durante il draft `/pool` restituisce solo le carte della sedia di chi chiama, anche per un admin che gioca; mai una carta scelta da un'altra sedia (Permessi, D-049).
 
 ### M6-T2 Liste per l'admin
 

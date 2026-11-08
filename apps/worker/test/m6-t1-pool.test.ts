@@ -319,6 +319,73 @@ describe("M6-T1 GET /api/drafts/:id/pool and /pool.txt", () => {
     }
   });
 
+  it("M6-T1-AC3: while the draft runs /pool gives only the caller's seat cards, also to the playing admin; never a card of another seat", async () => {
+    for (const [tag, config, decisions] of [
+      ["ac3_tri", TRI, 7],
+      ["ac3_duo2", DUO2, 5],
+    ] as const) {
+      const f = await setup(tag, config, { decisions, adminPlays: true });
+      const state = await dbState(f);
+      expect(state.status, tag).toBe("running");
+      // The admin plays, at seat 1 (setupPoolDraft).
+      expect(f.adminPlays, tag).toBe(true);
+      expect(at(f.players, 1).userId, tag).toBe(f.admin.userId);
+
+      const rows = await readPickRows(env.DB, f.draftId);
+      expect(rows.length, tag).toBe(decisions * config.picksPerPass);
+
+      const seen = new Map<number, number>();
+      for (const [seatNo, player] of f.players.entries()) {
+        const label = `${tag} seat ${String(seatNo)}${
+          player.userId === f.admin.userId ? " (admin)" : ""
+        }`;
+        const body = await okJson<PoolBody>(
+          await getPool(player, f.draftId),
+          label,
+        );
+        const mine = rows
+          .filter((row) => row.seat_no === seatNo)
+          .map((row) => row.card_idx);
+        // Exactly the caller's pick rows, in pick order, with the card data.
+        expect(
+          body.cards.map((card) => card.cardIdx),
+          label,
+        ).toEqual(mine);
+        expect(body.cards, label).toStrictEqual(
+          mine.map((cardIdx) => cardView(cardByIdx(f, cardIdx))),
+        );
+        // No card picked by another seat.
+        const others = new Set(
+          rows
+            .filter((row) => row.seat_no !== seatNo)
+            .map((row) => row.card_idx),
+        );
+        expect(
+          body.cards.filter((card) => others.has(card.cardIdx)),
+          label,
+        ).toEqual([]);
+        for (const card of body.cards) {
+          expect(
+            seen.has(card.cardIdx),
+            `${label} ${String(card.cardIdx)}`,
+          ).toBe(false);
+          seen.set(card.cardIdx, seatNo);
+        }
+      }
+      // The pools together are every picked card, each in one pool only.
+      expect(
+        [...seen.keys()].sort((a, b) => a - b),
+        tag,
+      ).toEqual(rows.map((row) => row.card_idx).sort((a, b) => a - b));
+      for (const row of rows) {
+        expect(
+          seen.get(row.card_idx),
+          `${tag} card ${String(row.card_idx)}`,
+        ).toBe(row.seat_no);
+      }
+    }
+  });
+
   it("a 100-card pool (2 players × 5 packs × 20 cards) is returned whole by /pool and /pool.txt (D1 parameter limit, D-042)", async () => {
     const f = await setup("big", BIG, {
       status: "done",
