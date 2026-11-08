@@ -11,10 +11,12 @@ import {
 
 // Acceptance tests for M3-T2: draft creation and configuration (requirements:
 // Configurazione del draft; design: API dell'app, Permessi e sicurezza;
-// A-009, A-010, A-019, D-023, D-035, D-036, DEV-005).
+// A-009, A-010, A-019, D-023, D-035, D-036, D-048, DEV-005).
 //
 // - POST /api/groups/:id/drafts (member, no body) -> 201 DraftView in
-//   `setup`, with the default settings (A-019). The caller is the admin.
+//   `setup`, with the default settings (A-019 as changed by D-048: 6
+//   players, 3 packs of 15 cards, Pick 1, the admin plays). The caller is
+//   the admin. The API limits stay the ones of A-009 + D-023 (D-048).
 // - GET /api/drafts/:id (member) -> 200 DraftView.
 // - PATCH /api/drafts/:id (admin), strict body. Check order: 401, 404
 //   (missing draft or not a member), 403 forbidden (member, not admin), 409
@@ -376,6 +378,13 @@ describe("M3-T2 draft creation and configuration", () => {
     expect(res.status).toBe(201);
     const view = (await res.json()) as DraftView;
     const config = defaultConfig();
+    // A-019 as changed by D-048: 6 players, 3 packs of 15 cards, Pick 1.
+    expect(view.config).toEqual({
+      players: 6,
+      packsPerPlayer: 3,
+      packSize: 15,
+      picksPerPass: 1,
+    });
     expect(view).toEqual({
       id: expect.any(String),
       groupId: group.id,

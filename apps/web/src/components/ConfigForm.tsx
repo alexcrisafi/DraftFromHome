@@ -1,11 +1,13 @@
 // Configuration of a draft before the start (M3-T4; requirements:
-// Configurazione del draft; A-009, A-019, D-023, D-036). The fields come in
-// this order: players, format, cards per pack, packs per player. Every change
-// is saved at once with a PATCH.
+// Configurazione del draft; A-009, A-019, D-023, D-036, D-048). The fields
+// come in this order: players, format, cards per pack; the packs per player
+// are not chosen, they follow from the pack size and are shown as text. Every
+// change is saved at once with one PATCH.
 import {
   DRAFT_CONFIG_LIMITS,
-  fitPackSize,
+  formatDefaults,
   packSizeOptions,
+  packsPerPlayerFor,
 } from "@mtg-draft/shared";
 import { useId, useState } from "react";
 import { ApiError, patchDraft, type DraftPatch, type DraftView } from "../api";
@@ -22,7 +24,23 @@ function range({ min, max }: { min: number; max: number }): number[] {
 
 const PLAYER_OPTIONS = range(DRAFT_CONFIG_LIMITS.players);
 const PICK_OPTIONS = range(DRAFT_CONFIG_LIMITS.picksPerPass);
-const PACK_OPTIONS = range(DRAFT_CONFIG_LIMITS.packsPerPlayer);
+
+// D-048: the pack sizes of the select. A draft configured outside D-048
+// through the API keeps its true size in the list, with no correction.
+function packSizeChoices(picksPerPass: number, packSize: number): number[] {
+  const options = packSizeOptions(picksPerPass);
+  if (options.includes(packSize)) {
+    return options;
+  }
+  return [...options, packSize].sort((a, b) => a - b);
+}
+
+// «3 pacchetti · 45 carte a testa» (D-048).
+function packsText(packsPerPlayer: number, packSize: number): string {
+  const packs =
+    packsPerPlayer === 1 ? "1 pacchetto" : `${packsPerPlayer} pacchetti`;
+  return `${packs} · ${packsPerPlayer * packSize} carte a testa`;
+}
 
 // The text of the 409 answers of PATCH /api/drafts/:id.
 export function draftPatchErrorText(error: unknown): string {
@@ -93,11 +111,18 @@ export function ConfigForm({
   }
 
   function onFormat(picksPerPass: number): void {
-    // D-023: the pack size stays an exact multiple of the format.
-    save({
-      picksPerPass,
-      packSize: fitPackSize(config.packSize, picksPerPass),
-    });
+    // D-048: a format change goes to the format default.
+    save({ picksPerPass, ...formatDefaults(picksPerPass) });
+  }
+
+  function onPackSize(packSize: number): void {
+    // D-048: the packs per player follow from the pack size.
+    const packsPerPlayer = packsPerPlayerFor(packSize);
+    save(
+      packsPerPlayer === undefined
+        ? { packSize }
+        : { packSize, packsPerPlayer },
+    );
   }
 
   return (
@@ -144,32 +169,24 @@ export function ConfigForm({
           <select
             id={ids.packSize}
             value={config.packSize}
-            onChange={(event) => save({ packSize: Number(event.target.value) })}
+            onChange={(event) => onPackSize(Number(event.target.value))}
           >
-            {packSizeOptions(config.picksPerPass).map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
+            {packSizeChoices(config.picksPerPass, config.packSize).map(
+              (value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ),
+            )}
           </select>
         </div>
         <div className="field">
-          <label className="field-label" htmlFor={ids.packs}>
+          <span className="field-label" id={ids.packs}>
             Pacchetti per giocatore
-          </label>
-          <select
-            id={ids.packs}
-            value={config.packsPerPlayer}
-            onChange={(event) =>
-              save({ packsPerPlayer: Number(event.target.value) })
-            }
-          >
-            {PACK_OPTIONS.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
+          </span>
+          <output aria-labelledby={ids.packs}>
+            {packsText(config.packsPerPlayer, config.packSize)}
+          </output>
         </div>
       </fieldset>
       {!importing && <CubeCheck draft={draft} />}

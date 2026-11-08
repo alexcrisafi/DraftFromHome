@@ -10,7 +10,7 @@ import { expect, loginAs, test, uniqueUserName } from "./fixtures";
 // Acceptance tests for M3-T4, Playwright project "dev": the setup screen of a
 // draft (requirements: Configurazione del draft, Interfaccia; design: Import
 // del cubo; A-009, A-019, D-023, D-024, D-036, D-037, D-038, D-039, D-047,
-// DEV-005).
+// D-048, DEV-005).
 // CubeCobra is the fake on the same origin (/__fakes/cubecobra), Scryfall is
 // the fake behind the Worker: no request leaves localhost.
 //
@@ -27,11 +27,21 @@ import { expect, loginAs, test, uniqueUserName } from "./fixtures";
 //   - a private or unknown cube (CubeCobra 404): role="alert" that explains
 //     how to make the cube «non in elenco»;
 //   - at least 100 ms between two POST /import calls (D-037);
-//   - <select> fields labelled, in this DOM order, «Giocatori», «Formato»
-//     (only «Pick 1» and «Pick 2», D-047), «Carte per pacchetto» (only the exact
-//     multiples of the format, D-023), «Pacchetti per giocatore»; every
-//     change is a PATCH at once, a format change sends picksPerPass and the
-//     fitted packSize together;
+//   - three <select> fields labelled, in this DOM order, «Giocatori» (2..8),
+//     «Formato» (only «Pick 1» and «Pick 2», D-047), «Carte per pacchetto»
+//     (only the sizes of D-048 for the format: Pick 1 11, 12, 14, 15, 16;
+//     Pick 2 12, 14, 16); after them an element that is NOT a <select>
+//     (for example <output>) with the accessible name «Pacchetti per
+//     giocatore» and the text «<packs> pacchetti · <packs x size> carte a
+//     testa» (middle dot U+00B7), e.g. «3 pacchetti · 45 carte a testa»;
+//   - a new draft shows 6, «Pick 1», 15 (A-019, D-048);
+//   - every change is ONE PATCH at once: a format change sends picksPerPass
+//     with the format default (Pick 1: packSize 15, packsPerPlayer 3; Pick
+//     2: packSize 14, packsPerPlayer 3); a pack size change sends packSize
+//     and its packsPerPlayer (11, 12 -> 4; 14, 15, 16 -> 3); a players
+//     change sends only players;
+//   - a draft configured outside D-048 through the API is shown as it is,
+//     with no correcting PATCH (D-048);
 //   - with too few cards a text with «mancano N carte» (N =
 //     cubeCheck.missing); an «Apri iscrizioni» button (PATCH status lobby).
 // - After the start (status running): no «Importa», no «Sincronizza», no
@@ -43,12 +53,18 @@ const CUBE_LINK_LABEL = "Link del cubo CubeCobra";
 const PROGRESS_LABEL = "Import del cubo";
 const BATCH_TEXT = /Lotto \d+ di \d+/;
 const NOT_FOUND_TESTID = "not-found-cards";
-const CONFIG_LABELS = [
+// The three configuration <select>, in DOM order.
+const CONFIG_SELECT_LABELS = [
   "Giocatori",
   "Formato",
   "Carte per pacchetto",
-  "Pacchetti per giocatore",
 ] as const;
+// D-048: the packs per player are shown, not chosen.
+const PACKS_LABEL = "Pacchetti per giocatore";
+const CONFIG_LABELS = [...CONFIG_SELECT_LABELS, PACKS_LABEL] as const;
+// D-048: the pack sizes offered for each format.
+const PICK1_PACK_SIZES = [11, 12, 14, 15, 16];
+const PICK2_PACK_SIZES = [12, 14, 16];
 // D-037: the browser waits at least 100 ms between two import calls.
 const IMPORT_GAP_MS = 100;
 // The gap is measured on the request start times that Chromium's network
@@ -232,8 +248,15 @@ function syncButton(page: Page): Locator {
   return page.getByRole("button", { name: "Sincronizza", exact: true });
 }
 
-function configSelect(page: Page, label: string): Locator {
+// A configuration field by its label: a <select>, or the «Pacchetti per
+// giocatore» text (any element with that accessible name).
+function configField(page: Page, label: string): Locator {
   return page.getByLabel(label, { exact: true });
+}
+
+// «3 pacchetti · 45 carte a testa».
+function packsText(packs: number, packSize: number): string {
+  return `${packs} pacchetti · ${packs * packSize} carte a testa`;
 }
 
 async function openDraftPage(page: Page, draftId: string): Promise<void> {
@@ -586,8 +609,10 @@ test.describe("M3-T4 sync", () => {
     await expect(syncButton(page)).toHaveCount(0);
     await expect(importButton(page)).toHaveCount(0);
     await expect(cubeLinkInput(page)).toHaveCount(0);
+    // No configuration field (D-048: «Pacchetti per giocatore» is found by
+    // its accessible name, not as a select).
     for (const label of CONFIG_LABELS) {
-      await expect(configSelect(page, label)).toHaveCount(0);
+      await expect(configField(page, label)).toHaveCount(0);
     }
   });
 });
@@ -601,56 +626,86 @@ test.describe("M3-T4 not enough cards", () => {
     const { draftId } = await adminOnNewDraft(page, "m3t4_ac5");
     await importFromPage(page, draftId);
 
-    // Default 8 x 3 x 15 = 360 cards: the 539 found cards are enough.
+    // Default 6 x 3 x 15 = 270 cards: the 539 found cards are enough.
     await expect(page.getByText(/mancano \d+ carte/)).toHaveCount(0);
 
-    // 8 x 5 x 20 = 800 cards, pick 1.
-    await expect(configSelect(page, "Giocatori")).toHaveValue("8");
-    await expect(
-      configSelect(page, "Formato").locator("option:checked"),
-    ).toHaveText("Pick 1");
-    let patched = waitForPatch(page, draftId);
-    await configSelect(page, "Pacchetti per giocatore").selectOption("5");
-    expect((await patched).status()).toBe(200);
-    patched = waitForPatch(page, draftId);
-    await configSelect(page, "Carte per pacchetto").selectOption("20");
-    expect((await patched).status()).toBe(200);
-
-    const view = await getDraftViaApi(page, draftId);
-    expect(view.config).toEqual({
+    // The D-048 choices of the page never need more than 8 x 4 x 12 = 384
+    // cards, so the shortfall is set through the API, which keeps the A-009
+    // limits: 8 x 5 x 20 = 800 cards, pick 1.
+    const oversized = {
       players: 8,
       packsPerPlayer: 5,
       packSize: 20,
       picksPerPass: 1,
+    };
+    await patchDraftViaApi(page, draftId, oversized);
+
+    const patches: Request[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "PATCH" &&
+        pathnameOf(request.url()) === `/api/drafts/${draftId}`
+      ) {
+        patches.push(request);
+      }
     });
+
+    await openDraftPage(page, draftId);
+    const view = await getDraftViaApi(page, draftId);
+    expect(view.config).toEqual(oversized);
     expect(view.cubeCheck.missing).toBeGreaterThan(0);
     const missingText = new RegExp(`mancano ${view.cubeCheck.missing} carte`);
     await expect(page.getByText(missingText).first()).toBeVisible();
 
-    // The same after a reload.
+    // The same after another reload. The page shows the draft as it is and
+    // does not correct it (D-048).
     await openDraftPage(page, draftId);
     await expect(page.getByText(missingText).first()).toBeVisible();
+    expect(patches.map((request) => request.postData())).toEqual([]);
+    expect((await getDraftViaApi(page, draftId)).config).toEqual(oversized);
   });
 });
 
 // ---- AC6 ------------------------------------------------------------------
 
 test.describe("M3-T4 configuration", () => {
-  test("M3-T4-AC6: config order is players → format → pack size, pack sizes are exact multiples", async ({
+  test("M3-T4-AC6: config order is players → format → pack size, the choices follow D-023 and D-048", async ({
     page,
   }) => {
     const { draftId } = await adminOnNewDraft(page, "m3t4_ac6");
 
-    // The four fields are <select>, in this DOM order.
-    const selects = CONFIG_LABELS.map((label) => configSelect(page, label));
+    // Every PATCH of the draft, to count them.
+    const patches: Request[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "PATCH" &&
+        pathnameOf(request.url()) === `/api/drafts/${draftId}`
+      ) {
+        patches.push(request);
+      }
+    });
+
+    const players = configField(page, "Giocatori");
+    const format = configField(page, "Formato");
+    const packSize = configField(page, "Carte per pacchetto");
+    const packs = configField(page, PACKS_LABEL);
+
+    // Three <select> in this DOM order, then the packs text, not a select.
+    const selects = CONFIG_SELECT_LABELS.map((label) =>
+      configField(page, label),
+    );
     for (const select of selects) {
       await expect(select).toBeVisible();
       await expect(select).toHaveJSProperty("tagName", "SELECT");
     }
-    for (let i = 1; i < selects.length; i += 1) {
-      const [before, after] = [selects[i - 1], selects[i]];
+    await expect(packs).toHaveCount(1);
+    await expect(packs).toBeVisible();
+    await expect(packs).not.toHaveJSProperty("tagName", "SELECT");
+    const fields = [...selects, packs];
+    for (let i = 1; i < fields.length; i += 1) {
+      const [before, after] = [fields[i - 1], fields[i]];
       if (before === undefined || after === undefined) {
-        throw new Error("missing select");
+        throw new Error("missing field");
       }
       expect(
         await precedes(before, after),
@@ -658,104 +713,107 @@ test.describe("M3-T4 configuration", () => {
       ).toBe(true);
     }
 
-    const players = configSelect(page, "Giocatori");
-    const format = configSelect(page, "Formato");
-    const packSize = configSelect(page, "Carte per pacchetto");
-    const packs = configSelect(page, "Pacchetti per giocatore");
+    // A new draft: 6 players, Pick 1, 15 x 3 (A-019, D-048).
+    await expect(players).toHaveValue("6");
+    await expect(format.locator("option:checked")).toHaveText("Pick 1");
+    await expect(packSize).toHaveValue("15");
+    await expect(packs).toContainText(packsText(3, 15));
 
-    // A-009 limits; A-019 defaults: 8 players, pick 1, 15 cards, 3 packs.
+    // A-009 players; D-047 formats; D-048 pack sizes.
     expect(await optionValues(players)).toEqual(range(2, 8));
-    expect(await optionValues(packs)).toEqual(range(1, 5));
-    // D-047: only Pick 1 and Pick 2; Pick 3 is not a format.
     await expect(format.locator("option")).toHaveText(["Pick 1", "Pick 2"]);
     await expect(format.locator("option", { hasText: "Pick 3" })).toHaveCount(
       0,
     );
-    await expect(players).toHaveValue("8");
-    await expect(packSize).toHaveValue("15");
-    await expect(packs).toHaveValue("3");
-    expect(await optionValues(packSize)).toEqual(range(5, 20));
+    expect(await optionValues(packSize)).toEqual(PICK1_PACK_SIZES);
     await page.screenshot({
       path: "test-results/m3-t4-ac6-pick1.png",
       fullPage: true,
     });
 
-    // From 15 cards and pick 1, «Pick 2» keeps 14 cards, in one PATCH.
-    let patched = waitForPatch(page, draftId);
-    await format.selectOption({ label: "Pick 2" });
-    let response = await patched;
-    expect(response.status()).toBe(200);
-    expect(response.request().postDataJSON()).toMatchObject({
+    // One action, one PATCH with exactly `body`; then the page shows it.
+    async function change(
+      action: () => Promise<unknown>,
+      body: Record<string, number>,
+    ): Promise<void> {
+      const before = patches.length;
+      const patched = waitForPatch(page, draftId);
+      await action();
+      const response = await patched;
+      expect(response.status()).toBe(200);
+      expect(response.request().postDataJSON()).toEqual(body);
+      expect(patches.length - before, JSON.stringify(body)).toBe(1);
+    }
+
+    // «Pick 2» goes to its default, 14 x 3 = 42.
+    await change(() => format.selectOption({ label: "Pick 2" }), {
       picksPerPass: 2,
       packSize: 14,
+      packsPerPlayer: 3,
     });
     await expect(packSize).toHaveValue("14");
-    expect(await optionValues(packSize)).toEqual(range(6, 20, 2));
+    expect(await optionValues(packSize)).toEqual(PICK2_PACK_SIZES);
+    await expect(packs).toContainText(packsText(3, 14));
     let view = await getDraftViaApi(page, draftId);
-    expect(view.config.picksPerPass).toBe(2);
-    expect(view.config.packSize).toBe(14);
+    expect(view.config).toEqual({
+      players: 6,
+      packsPerPlayer: 3,
+      packSize: 14,
+      picksPerPass: 2,
+    });
     await page.screenshot({
       path: "test-results/m3-t4-ac6-pick2.png",
       fullPage: true,
     });
 
-    // Back to «Pick 1»: 14 is an option, so it stays; every size 5..20.
-    patched = waitForPatch(page, draftId);
-    await format.selectOption({ label: "Pick 1" });
-    response = await patched;
-    expect(response.status()).toBe(200);
-    expect(response.request().postDataJSON()).toMatchObject({
-      picksPerPass: 1,
-      packSize: 14,
-    });
-    await expect(packSize).toHaveValue("14");
-    expect(await optionValues(packSize)).toEqual(range(5, 20));
-
-    // 17 cards with pick 1, then «Pick 2»: 17 becomes 16.
-    patched = waitForPatch(page, draftId);
-    await packSize.selectOption("17");
-    response = await patched;
-    expect(response.status()).toBe(200);
-    expect(response.request().postDataJSON()).toMatchObject({ packSize: 17 });
-    patched = waitForPatch(page, draftId);
-    await format.selectOption({ label: "Pick 2" });
-    response = await patched;
-    expect(response.status()).toBe(200);
-    expect(response.request().postDataJSON()).toMatchObject({
-      picksPerPass: 2,
+    // 16 cards with Pick 2: 16 x 3 = 48.
+    await change(() => packSize.selectOption("16"), {
       packSize: 16,
+      packsPerPlayer: 3,
     });
     await expect(packSize).toHaveValue("16");
-    expect(await optionValues(packSize)).toEqual(range(6, 20, 2));
-    view = await getDraftViaApi(page, draftId);
-    expect(view.config.picksPerPass).toBe(2);
-    expect(view.config.packSize).toBe(16);
+    await expect(packs).toContainText(packsText(3, 16));
 
-    // Players and packs change at once too.
-    patched = waitForPatch(page, draftId);
-    await players.selectOption("4");
-    expect((await patched).status()).toBe(200);
-    patched = waitForPatch(page, draftId);
-    await packs.selectOption("2");
-    expect((await patched).status()).toBe(200);
+    // Back to «Pick 1»: its default, 15 x 3 = 45, not the 16 cards kept.
+    await change(() => format.selectOption({ label: "Pick 1" }), {
+      picksPerPass: 1,
+      packSize: 15,
+      packsPerPlayer: 3,
+    });
+    await expect(packSize).toHaveValue("15");
+    expect(await optionValues(packSize)).toEqual(PICK1_PACK_SIZES);
+    await expect(packs).toContainText(packsText(3, 15));
+
+    // 11 cards: 4 packs, 44 cards.
+    await change(() => packSize.selectOption("11"), {
+      packSize: 11,
+      packsPerPlayer: 4,
+    });
+    await expect(packSize).toHaveValue("11");
+    await expect(packs).toContainText(packsText(4, 11));
+
+    // Players change alone.
+    await change(() => players.selectOption("4"), { players: 4 });
+    await expect(players).toHaveValue("4");
     view = await getDraftViaApi(page, draftId);
     expect(view.config).toEqual({
       players: 4,
-      packsPerPlayer: 2,
-      packSize: 16,
-      picksPerPass: 2,
+      packsPerPlayer: 4,
+      packSize: 11,
+      picksPerPass: 1,
     });
 
-    // The saved configuration comes back after a reload.
+    // The saved configuration comes back after a reload, with no PATCH.
     await openDraftPage(page, draftId);
     await expect(players).toHaveValue("4");
-    await expect(format.locator("option:checked")).toHaveText("Pick 2");
-    await expect(packSize).toHaveValue("16");
-    await expect(packs).toHaveValue("2");
-    expect(await optionValues(packSize)).toEqual(range(6, 20, 2));
+    await expect(format.locator("option:checked")).toHaveText("Pick 1");
+    await expect(packSize).toHaveValue("11");
+    expect(await optionValues(packSize)).toEqual(PICK1_PACK_SIZES);
+    await expect(packs).toContainText(packsText(4, 11));
     await page.screenshot({
       path: "test-results/m3-t4-ac6-reload.png",
       fullPage: true,
     });
+    expect(patches).toHaveLength(5);
   });
 });

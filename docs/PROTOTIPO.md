@@ -21,7 +21,8 @@ Servono 3 utenti. Il modo più semplice: 3 finestre in incognito diverse (o 3 br
 4. **Finestra 1.** Nel gruppo: «Nuovo draft».
    - Link del cubo: `https://cubecobra.com/cube/list/fixturecube` (il cubo finto da 540 carte), poi «Importa».
    - Aspetta la fine dell'import: «539 carte trovate» (l'import va a lotti di 75 carte).
-   - Configurazione: Giocatori 3, Formato «Pick 1», Carte per pacchetto 5, Pacchetti per giocatore 2.
+   - Configurazione: Giocatori 3, Formato «Pick 2», Carte per pacchetto 14 (3 pacchetti · 42 carte a testa).
+   - Un draft completo ora è più lungo: 21 pick a testa (7 per pacchetto, 2 carte alla volta). Le carte a testa vanno da 42 a 50 (D-048).
    - «Apri iscrizioni».
 5. **Tutte e 3 le finestre.** Nella pagina del draft: «Partecipa».
 6. **Finestra 1.** «Avvia draft».
