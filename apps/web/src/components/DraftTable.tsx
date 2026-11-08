@@ -110,7 +110,8 @@ export function DraftTable({
     load();
   }, [load, status]);
 
-  usePolling(load, POLL_INTERVAL_MS, status === "running");
+  // D-041: every 30 seconds and back in the foreground, also after the end.
+  usePolling(load, POLL_INTERVAL_MS);
 
   if (table === null) {
     return failed ? (
