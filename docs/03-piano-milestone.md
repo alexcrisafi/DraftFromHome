@@ -304,7 +304,7 @@ Design: Import del cubo; Requisiti > Configurazione del draft. Dipende da: T1–
 - M3-T4-AC3: le carte non trovate sono elencate.
 - M3-T4-AC4: il pulsante «Sincronizza» ripete l'import. Dopo l'avvio non c'è più.
 - M3-T4-AC5: l'errore «carte insufficienti» mostra quante carte mancano.
-- M3-T4-AC6: la configurazione si sceglie in quest'ordine: numero di giocatori, formato (pick 1 o 2, D-047), carte per pacchetto. Per le carte per pacchetto si possono scegliere solo multipli esatti del formato (D-023).
+- M3-T4-AC6: la configurazione si sceglie in quest'ordine: numero di giocatori, formato (pick 1 o 2, D-047), carte per pacchetto. Per le carte per pacchetto si possono scegliere solo multipli esatti del formato (D-023) con 42–50 carte a testa in al massimo 4 pacchetti (D-048). I pacchetti per giocatore non si scelgono: si mostrano come testo («3 pacchetti · 45 carte a testa»). Cambiando formato si passa al suo default (Pick 1: 15×3, Pick 2: 14×3). Un draft nuovo parte con 6 giocatori, Pick 1, 15×3.
 
 ---
 
