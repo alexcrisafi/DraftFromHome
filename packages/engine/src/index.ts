@@ -32,6 +32,8 @@ export type {
   SeatView,
   TableView,
 } from "./views";
+export { seatProgress } from "./progress";
+export type { PackCount, SeatProgress } from "./progress";
 export { notifications } from "./notifications";
 export type { DraftEvent } from "./notifications";
 export { roundRobin } from "./round-robin";

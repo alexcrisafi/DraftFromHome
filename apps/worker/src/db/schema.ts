@@ -140,6 +140,8 @@ export const draftPlayers = sqliteTable(
     check("draft_players_seat_no_check", sql`${t.seatNo} >= 0`),
     // Migration 0002 (D-029, D-039).
     uniqueIndex("draft_players_draft_seat_uq").on(t.draftId, t.seatNo),
+    // Migration 0004 (M10-T1, DEV-010): the drafts of a user for the home.
+    index("draft_players_user_idx").on(t.userId),
   ],
 );
 

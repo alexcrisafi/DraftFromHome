@@ -36,6 +36,12 @@ export function readAppBaseUrl(env: AppBaseUrlEnv): string | undefined {
 // people until it expires or is revoked.
 export const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
+// ---- Home (M10-T1, D-052) --------------------------------------------------
+
+// A-038 (provisional): the home shows a done draft without the caller's deck
+// for 14 days after it finished.
+export const HOME_DONE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
 // ---- Discord OAuth2 (M2-T1, D-031) -----------------------------------------
 
 // The Worker always calls the real Discord URLs; in fake mode

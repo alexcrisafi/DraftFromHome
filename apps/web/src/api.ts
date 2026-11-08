@@ -178,6 +178,33 @@ export function listGroups(): Promise<GroupListItem[]> {
   return request<GroupListItem[]>("GET", "/api/groups");
 }
 
+// ---- The user's drafts for the home (M10-T1, D-052, DEV-011) ----------------
+
+// Same shape as HomeDraft of the worker (drafts/home-store.ts).
+export type MyDraftState =
+  | { kind: "pick"; packs: number }
+  | {
+      kind: "waiting";
+      // The holder of the nearest pack that will reach the user (A-039).
+      from: { username: string; displayName: string | null } | null;
+    }
+  | { kind: "lobby" }
+  | { kind: "deck" };
+
+export type MyDraft = {
+  id: string;
+  groupId: string;
+  groupName: string;
+  cubeName: string | null;
+  status: "lobby" | "running" | "done";
+  state: MyDraftState;
+};
+
+// Order: pick, waiting, lobby, deck (A-038).
+export function listMyDrafts(): Promise<MyDraft[]> {
+  return request<MyDraft[]>("GET", "/api/me/drafts");
+}
+
 export function createGroup(name: string): Promise<GroupView> {
   return request<GroupView>("POST", "/api/groups", { name });
 }
