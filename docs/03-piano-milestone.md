@@ -478,6 +478,7 @@ Design: Mazzi, partite e classifica > Classifica del draft. Dipende da: T2. Test
 - M7-T3-AC1: vittoria 3 punti, pareggio 1, sconfitta 0.
 - M7-T3-AC2: a parità di punti, l'ordine segue la percentuale di game vinte (vinte ÷ giocate, patte incluse).
 - M7-T3-AC3: le partite `pending` e `not_played` non contano.
+- M7-T3-AC4: a parità di punti e % game vinte tra esattamente due giocatori vale lo scontro diretto, se la loro partita ha un vincitore; altrimenti il rank resta condiviso (A-025).
 
 ### M7-T4 Schermate di partite e classifica
 

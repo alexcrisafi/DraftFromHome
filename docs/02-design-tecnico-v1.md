@@ -282,7 +282,7 @@ D1 esegue le scritture una alla volta. Due inserimenti non sono mai davvero simu
 | Punti | 3 per vittoria, 1 per pareggio, 0 per sconfitta |
 | Vittoria | più game vinte dell'avversario |
 | Percentuale game vinte | game vinte ÷ game giocate, patte incluse |
-| Ordine | punti, poi percentuale game vinte |
+| Ordine | punti, poi percentuale game vinte, poi scontro diretto se i pari sono esattamente due e la loro partita ha un vincitore (A-025, deciso da Alex l'8/11); altrimenti rank condiviso (1, 1, 3) |
 
 La classifica è una query su `matches` con `status = 'reported'`.
 

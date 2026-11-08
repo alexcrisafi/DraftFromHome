@@ -58,10 +58,43 @@ function addSide(t: Tally, won: number, lost: number, drawn: number): void {
 }
 
 /**
+ * The winner of the reported match between a and b, or null when there is no
+ * such match or it has no winner (equal games). Used for the head-to-head
+ * tie-break (A-025).
+ */
+function headToHeadWinner(
+  matches: readonly StandingMatch[],
+  a: string,
+  b: string,
+): string | null {
+  for (const m of matches) {
+    const pair =
+      (m.homeUserId === a && m.awayUserId === b) ||
+      (m.homeUserId === b && m.awayUserId === a);
+    if (!pair || m.status !== "reported") {
+      continue;
+    }
+    const home = m.gamesHome ?? 0;
+    const away = m.gamesAway ?? 0;
+    if (home > away) {
+      return m.homeUserId;
+    }
+    if (away > home) {
+      return m.awayUserId;
+    }
+  }
+  return null;
+}
+
+/**
  * The standings of a draft (design "Mazzi, partite e classifica > Classifica
  * del draft"; A-003, A-025, D-043). Every player is listed once; only
- * reported matches count. Order: points, game win rate (null as 0), seat.
- * Equal points and rate share the rank, and the next rank skips (1, 1, 3).
+ * reported matches count. Order: points, game win rate (null as 0), then
+ * head-to-head, then seat. Head-to-head (A-025) applies only when exactly two
+ * players tie on points and rate and their reported match has a winner: the
+ * winner ranks r, the loser r + 1. Any other tie (3+ players, or their match
+ * drawn, pending, not_played or missing) shares the rank, listed by seat, and
+ * the next rank skips (1, 1, 3).
  */
 export function standings(
   players: readonly StandingPlayer[],
@@ -116,29 +149,48 @@ export function standings(
   rows.sort(
     (x, y) => y.points - x.points || rate(y) - rate(x) || x.seatNo - y.seatNo,
   );
-  let rank = 0;
-  return rows.map((r, i) => {
-    const prev = rows[i - 1];
-    if (
-      prev === undefined ||
-      prev.points !== r.points ||
-      rate(prev) !== rate(r)
-    ) {
-      rank = i + 1;
+  const sameTier = (
+    x: { points: number; gameWinRate: number | null },
+    y: { points: number; gameWinRate: number | null },
+  ): boolean => x.points === y.points && rate(x) === rate(y);
+  const out: StandingRow[] = [];
+  let start = 0;
+  while (start < rows.length) {
+    const head = rows[start];
+    if (head === undefined) {
+      throw new Error("missing row");
     }
-    return {
-      rank,
-      userId: r.userId,
-      seatNo: r.seatNo,
-      points: r.points,
-      matchesWon: r.matchesWon,
-      matchesDrawn: r.matchesDrawn,
-      matchesLost: r.matchesLost,
-      gamesWon: r.gamesWon,
-      gamesLost: r.gamesLost,
-      gamesDrawn: r.gamesDrawn,
-      gamesPlayed: r.gamesPlayed,
-      gameWinRate: r.gameWinRate,
-    };
-  });
+    let end = start + 1;
+    for (let next = rows[end]; next !== undefined && sameTier(head, next);) {
+      end += 1;
+      next = rows[end];
+    }
+    const group = rows.slice(start, end);
+    const second = group[1];
+    const winner =
+      group.length === 2 && second !== undefined
+        ? headToHeadWinner(matches, head.userId, second.userId)
+        : null;
+    if (winner !== null && second?.userId === winner) {
+      group.reverse();
+    }
+    group.forEach((r, k) => {
+      out.push({
+        rank: winner === null ? start + 1 : start + 1 + k,
+        userId: r.userId,
+        seatNo: r.seatNo,
+        points: r.points,
+        matchesWon: r.matchesWon,
+        matchesDrawn: r.matchesDrawn,
+        matchesLost: r.matchesLost,
+        gamesWon: r.gamesWon,
+        gamesLost: r.gamesLost,
+        gamesDrawn: r.gamesDrawn,
+        gamesPlayed: r.gamesPlayed,
+        gameWinRate: r.gameWinRate,
+      });
+    });
+    start = end;
+  }
+  return out;
 }

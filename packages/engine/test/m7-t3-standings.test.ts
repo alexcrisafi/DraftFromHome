@@ -9,12 +9,14 @@ import { standings, type StandingRow } from "../src/index";
 // with status "reported" count. Win = more games than the opponent, draw =
 // same games: 3 / 1 / 0 points. gamesPlayed = won + lost + drawn; gameWinRate
 // = won / played, null with no games. Order: points desc, gameWinRate desc
-// (null counts as 0), then seatNo asc. Equal points and equal rate share the
-// rank; rank 1 is the first row.
+// (null counts as 0), then head-to-head (A-025, changed by Alex on 8/11),
+// then seatNo asc. Rank 1 is the first row.
 //
-// Open point (not tested): the rank of the row after a shared rank (1, 1, 3
-// or 1, 1, 2) is not in the design or decisions; every case below puts the
-// shared ranks where both rules give the same numbers.
+// Head-to-head (M7-T3-AC4): only when exactly two players have equal points
+// and equal rate and their match is reported with a winner (games differ):
+// the winner comes first, with distinct ranks. Otherwise (3+ players tied,
+// or their match drawn, not_played, pending or missing) the tied players
+// share the rank, listed by seat, and the next rank skips (1, 1, 3).
 
 type Status = "pending" | "reported" | "not_played";
 
@@ -112,6 +114,32 @@ const EMPTY: Tally = {
   gamesLost: 0,
   gamesDrawn: 0,
 };
+
+// The winner of the reported match between a and b, or null when there is
+// no such match or it is a draw.
+function headToHeadWinner(
+  matches: readonly MatchInput[],
+  a: string,
+  b: string,
+): string | null {
+  for (const m of matches) {
+    const pair =
+      (m.homeUserId === a && m.awayUserId === b) ||
+      (m.homeUserId === b && m.awayUserId === a);
+    if (!pair || m.status !== "reported") {
+      continue;
+    }
+    const home = m.gamesHome ?? 0;
+    const away = m.gamesAway ?? 0;
+    if (home > away) {
+      return m.homeUserId;
+    }
+    if (away > home) {
+      return m.awayUserId;
+    }
+  }
+  return null;
+}
 
 function shuffledCopy<T>(items: readonly T[]): T[] {
   // Fixed permutation: reverse, then move the first to the end.
@@ -458,20 +486,290 @@ describe("M7-T3 standings", () => {
           if (prev === undefined || cur === undefined) {
             throw new Error("missing row");
           }
-          const tie = prev.points === cur.points && rate(prev) === rate(cur);
-          if (tie) {
-            expect(cur.rank).toBe(prev.rank);
-            expect(cur.seatNo).toBeGreaterThan(prev.seatNo);
-          } else {
-            expect(cur.rank).toBeGreaterThan(prev.rank);
-            expect(
-              prev.points > cur.points ||
-                (prev.points === cur.points && rate(prev) > rate(cur)),
-            ).toBe(true);
+          expect(
+            prev.points > cur.points ||
+              (prev.points === cur.points && rate(prev) >= rate(cur)),
+          ).toBe(true);
+        }
+        // Groups of rows with equal points and rate (A-025, M7-T3-AC4).
+        let start = 0;
+        while (start < rows.length) {
+          const first = rows[start];
+          if (first === undefined) {
+            throw new Error("missing row");
           }
+          let end = start + 1;
+          while (
+            end < rows.length &&
+            rows[end]?.points === first.points &&
+            rate(rows[end] as StandingRow) === rate(first)
+          ) {
+            end += 1;
+          }
+          const group = rows.slice(start, end);
+          const winner =
+            group.length === 2
+              ? headToHeadWinner(
+                  matches,
+                  group[0]?.userId ?? "",
+                  group[1]?.userId ?? "",
+                )
+              : null;
+          if (winner !== null) {
+            expect(group.map((r) => r.userId)[0]).toBe(winner);
+            expect(group.map((r) => r.rank)).toEqual([start + 1, start + 2]);
+          } else {
+            for (let k = 0; k < group.length; k += 1) {
+              expect(group[k]?.rank).toBe(start + 1);
+              if (k > 0) {
+                expect(group[k]?.seatNo).toBeGreaterThan(
+                  group[k - 1]?.seatNo ?? Infinity,
+                );
+              }
+            }
+          }
+          start = end;
         }
       }),
       { numRuns: 300 },
     );
+  });
+
+  it("M7-T3-AC4: two players tied on points and rate, their match decided: the winner ranks above, ranks 1 and 2", () => {
+    const players = seats(4);
+    const matches = [
+      reported("u3", "u0", 1, 0, 1), // u3 beats u0: u3 1/2, u0 0/2
+      reported("u0", "u1", 2, 0, 0), // u0 wins: u0 2/4
+      pending("u1", "u2"),
+    ];
+    // u0 and u3: 3 points, rate 1/2. u3 won their match, so u3 is first
+    // although its seat is higher. u1 and u2: 0 points, rate 0 (u2 null),
+    // no reported match between them: shared rank 3.
+    expect(standings(players, matches)).toStrictEqual([
+      row(1, "u3", 3, {
+        ...EMPTY,
+        points: 3,
+        matchesWon: 1,
+        gamesWon: 1,
+        gamesDrawn: 1,
+      }),
+      row(2, "u0", 0, {
+        ...EMPTY,
+        points: 3,
+        matchesWon: 1,
+        matchesLost: 1,
+        gamesWon: 2,
+        gamesLost: 1,
+        gamesDrawn: 1,
+      }),
+      row(3, "u1", 1, { ...EMPTY, matchesLost: 1, gamesLost: 2 }),
+      row(3, "u2", 2, EMPTY),
+    ]);
+  });
+
+  it("M7-T3-AC4: head-to-head works whichever side won and whatever the input order", () => {
+    // Same results as above, the winner is the home player and the players
+    // and matches come in another order.
+    const players = shuffledCopy(seats(4));
+    const matches = [
+      pending("u2", "u1"),
+      reported("u1", "u0", 0, 2, 0), // u0 wins away: u0 2/2
+      reported("u0", "u3", 0, 1, 1), // u3 beats u0 away: u0 2/4, u3 1/2
+    ];
+    expect(standings(players, matches).map((r) => [r.rank, r.userId])).toEqual([
+      [1, "u3"],
+      [2, "u0"],
+      [3, "u1"],
+      [3, "u2"],
+    ]);
+  });
+
+  it("M7-T3-AC4: two players tied on points and rate whose match is a draw share the rank, listed by seat", () => {
+    const players = seats(4);
+    const matches = [
+      reported("u3", "u0", 1, 1, 0), // draw
+      reported("u0", "u1", 2, 0, 0), // u0 wins
+      reported("u3", "u2", 2, 0, 0), // u3 wins
+    ];
+    // u0 and u3: 4 points, rate 3/5 each.
+    expect(standings(players, matches)).toStrictEqual([
+      row(1, "u0", 0, {
+        ...EMPTY,
+        points: 4,
+        matchesWon: 1,
+        matchesDrawn: 1,
+        gamesWon: 3,
+        gamesLost: 1,
+      }),
+      row(1, "u3", 3, {
+        ...EMPTY,
+        points: 4,
+        matchesWon: 1,
+        matchesDrawn: 1,
+        gamesWon: 3,
+        gamesLost: 1,
+      }),
+      row(3, "u1", 1, { ...EMPTY, matchesLost: 1, gamesLost: 2 }),
+      row(3, "u2", 2, { ...EMPTY, matchesLost: 1, gamesLost: 2 }),
+    ]);
+  });
+
+  it("M7-T3-AC4: two players tied on points and rate whose match is not_played or still pending share the rank", () => {
+    const players = seats(4);
+    const others = [
+      reported("u0", "u1", 2, 1, 0), // u0 wins: 2/3
+      reported("u3", "u2", 2, 1, 0), // u3 wins: 2/3
+    ];
+    const expected = [
+      row(1, "u0", 0, {
+        ...EMPTY,
+        points: 3,
+        matchesWon: 1,
+        gamesWon: 2,
+        gamesLost: 1,
+      }),
+      row(1, "u3", 3, {
+        ...EMPTY,
+        points: 3,
+        matchesWon: 1,
+        gamesWon: 2,
+        gamesLost: 1,
+      }),
+      row(3, "u1", 1, {
+        ...EMPTY,
+        matchesLost: 1,
+        gamesWon: 1,
+        gamesLost: 2,
+      }),
+      row(3, "u2", 2, {
+        ...EMPTY,
+        matchesLost: 1,
+        gamesWon: 1,
+        gamesLost: 2,
+      }),
+    ];
+    // not_played, even with stale games that would give u3 the win.
+    const stale: MatchInput = {
+      homeUserId: "u3",
+      awayUserId: "u0",
+      status: "not_played",
+      gamesHome: 2,
+      gamesAway: 0,
+      gamesDraw: 0,
+    };
+    expect(standings(players, [...others, stale])).toStrictEqual(expected);
+    expect(
+      standings(players, [...others, notPlayed("u3", "u0")]),
+    ).toStrictEqual(expected);
+    // Not yet reported.
+    expect(standings(players, [...others, pending("u3", "u0")])).toStrictEqual(
+      expected,
+    );
+  });
+
+  it("M7-T3-AC4: three players tied on points and rate in a cycle share the rank, listed by seat", () => {
+    const players = seats(4);
+    const matches = [
+      reported("u2", "u0", 2, 1, 0), // u2 beats u0
+      reported("u0", "u1", 2, 1, 0), // u0 beats u1
+      reported("u1", "u2", 2, 1, 0), // u1 beats u2
+    ];
+    // u0, u1, u2: 3 points, rate 3/6 each. u3 has no games.
+    const tied: Tally = {
+      ...EMPTY,
+      points: 3,
+      matchesWon: 1,
+      matchesLost: 1,
+      gamesWon: 3,
+      gamesLost: 3,
+    };
+    expect(standings(players, matches)).toStrictEqual([
+      row(1, "u0", 0, tied),
+      row(1, "u1", 1, tied),
+      row(1, "u2", 2, tied),
+      row(4, "u3", 3, EMPTY),
+    ]);
+  });
+
+  it("M7-T3-AC4: three players tied on points and rate share the rank even if one beat both others", () => {
+    const players = seats(5);
+    const matches = [
+      reported("u0", "u1", 2, 1, 0), // u0 beats u1
+      reported("u0", "u2", 2, 1, 0), // u0 beats u2
+      reported("u3", "u0", 2, 1, 0), // u0 loses to u3
+      reported("u1", "u3", 2, 1, 0),
+      reported("u1", "u4", 2, 1, 0),
+      reported("u2", "u3", 2, 1, 0),
+      reported("u2", "u4", 2, 1, 0),
+    ];
+    // u0, u1, u2: 6 points, rate 5/9 each. u3: 3 points, 4/9. u4: 0, 2/6.
+    const tied: Tally = {
+      ...EMPTY,
+      points: 6,
+      matchesWon: 2,
+      matchesLost: 1,
+      gamesWon: 5,
+      gamesLost: 4,
+    };
+    expect(standings(players, matches)).toStrictEqual([
+      row(1, "u0", 0, tied),
+      row(1, "u1", 1, tied),
+      row(1, "u2", 2, tied),
+      row(4, "u3", 3, {
+        ...EMPTY,
+        points: 3,
+        matchesWon: 1,
+        matchesLost: 2,
+        gamesWon: 4,
+        gamesLost: 5,
+      }),
+      row(5, "u4", 4, {
+        ...EMPTY,
+        matchesLost: 2,
+        gamesWon: 2,
+        gamesLost: 4,
+      }),
+    ]);
+  });
+
+  it("M7-T3-AC4: two players tied for second while the first is clear get ranks 1, 2, 3", () => {
+    const players = seats(4);
+    const matches = [
+      reported("u3", "u0", 2, 1, 0), // u3 beats u0
+      reported("u0", "u1", 2, 1, 0), // u0 wins
+      reported("u2", "u3", 2, 1, 0), // u2 beats u3
+    ];
+    // u2: 3 points, 2/3. u3 and u0: 3 points, 3/6; u3 won their match.
+    expect(standings(players, matches)).toStrictEqual([
+      row(1, "u2", 2, {
+        ...EMPTY,
+        points: 3,
+        matchesWon: 1,
+        gamesWon: 2,
+        gamesLost: 1,
+      }),
+      row(2, "u3", 3, {
+        ...EMPTY,
+        points: 3,
+        matchesWon: 1,
+        matchesLost: 1,
+        gamesWon: 3,
+        gamesLost: 3,
+      }),
+      row(3, "u0", 0, {
+        ...EMPTY,
+        points: 3,
+        matchesWon: 1,
+        matchesLost: 1,
+        gamesWon: 3,
+        gamesLost: 3,
+      }),
+      row(4, "u1", 1, {
+        ...EMPTY,
+        matchesLost: 1,
+        gamesWon: 1,
+        gamesLost: 2,
+      }),
+    ]);
   });
 });

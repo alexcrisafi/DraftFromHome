@@ -44,7 +44,7 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M6-T4 | Schermate di fine draft | done | c7ee6e0 | T4a e T4b insieme (~920 righe). Ordine A-023, copia A-024. |
 | M7-T1 | Abbinamenti tutti contro tutti | done | b158ff3 | Commit unico con T2 e T3. Migrazione 0003; partite nel batch dell'ultimo pick (D-043). |
 | M7-T2 | Risultati | done | b158ff3 | Commit unico con T1 e T3. |
-| M7-T3 | Classifica | done | b158ff3 | Commit unico con T1 e T2. Rank 1, 1, 3 (A-025). |
+| M7-T3 | Classifica | done | b158ff3 | Commit unico con T1 e T2. Rank 1, 1, 3; scontro diretto tra due pari (A-025, task successivo). |
 | M7-T4 | Schermate di partite e classifica | done | | Review PASS. Dopo: legenda «V-P-S», chiusura del modulo se la partita non è più in attesa. |
 | M8-T1 | Query delle statistiche | done | | Review PASS dopo una correzione: filtro `IN` per non leggere le tabelle intere, test sul piano delle query. Terre colorate escluse dai colori (A-030). |
 | M8-T2 | Replay | done | | Review PASS. Dopo: niente `throw` nel ramo irraggiungibile di `replaySteps`; test di `cardViews` oltre 90 carte. |
