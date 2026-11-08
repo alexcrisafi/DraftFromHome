@@ -756,6 +756,112 @@ select {
 
 /* --- end M4-T4 pick --- */
 
+/* D-049: the cards picked so far, a full-screen modal dialog over the
+   page. The header with «Chiudi» and the view toggle stays on top while
+   the cards scroll; the page behind does not scroll. */
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.picked-dialog {
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.picked-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: calc(var(--space-3) + env(safe-area-inset-top))
+    calc(var(--space-4) + env(safe-area-inset-right)) var(--space-3)
+    calc(var(--space-4) + env(safe-area-inset-left));
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.picked-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.picked-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right))
+    calc(var(--space-5) + env(safe-area-inset-bottom))
+    calc(var(--space-4) + env(safe-area-inset-left));
+}
+
+.picked-head,
+.picked-body {
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+}
+
+.picked-body h3 {
+  margin: 0;
+  font-size: var(--font-md);
+}
+
+.picked-grid-item {
+  aspect-ratio: 488 / 680;
+  border-radius: 4.5% / 3.2%;
+  font-size: var(--font-sm);
+}
+
+.picked-grid-item .card-text {
+  padding: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+/* Two buttons side by side, the pressed one filled. */
+.segmented {
+  display: flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.segmented-option {
+  flex: 1;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmented-option + .segmented-option {
+  border-left: 1px solid var(--color-border);
+}
+
+.segmented-option[aria-pressed="true"] {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
 /* --- M6-T4 end of the draft --- */
 
 /* A pool card as text: name and cost on one line, type below. */

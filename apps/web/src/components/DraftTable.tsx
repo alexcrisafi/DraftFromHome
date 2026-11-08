@@ -6,6 +6,7 @@
 // also get the info bar and the way to the pick screen. At the end players
 // get their pool and deck, the admin the lists of everyone (M6-T4, D-042),
 // every member the matches, the standings (M7-T4) and the replay (M8-T3).
+// While the draft runs a player also opens the cards picked so far (D-049).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -26,6 +27,7 @@ import {
 import { POLL_INTERVAL_MS, usePolling } from "../use-polling";
 import { Avatar } from "./Avatar";
 import { InfoBar } from "./InfoBar";
+import { MyCardsButton, PickedCardsDialog } from "./PickedCards";
 
 const SEAT_DETAIL_ID = "seat-detail";
 
@@ -85,6 +87,7 @@ export function DraftTable({
   const [table, setTable] = useState<TableResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [openSeat, setOpenSeat] = useState<number | null>(null);
+  const [pickedOpen, setPickedOpen] = useState(false);
   const expireOn401 = useExpireOnUnauthorized();
   // Latest request wins (polling, D-041).
   const ticket = useRef(0);
@@ -223,12 +226,29 @@ export function DraftTable({
                 Costruisci il mazzo
               </Link>
             </>
-          ) : table.me.info.packsInQueue > 0 ? (
-            <Link href={`/d/${draftId}/pick`} className="button button-primary">
-              Scegli le carte
-            </Link>
           ) : (
-            <p className="muted">In attesa di un pacchetto</p>
+            <>
+              {table.me.info.packsInQueue > 0 ? (
+                <Link
+                  href={`/d/${draftId}/pick`}
+                  className="button button-primary"
+                >
+                  Scegli le carte
+                </Link>
+              ) : (
+                <p className="muted">In attesa di un pacchetto</p>
+              )}
+              <MyCardsButton
+                count={table.me.info.cardsTaken}
+                onOpen={() => setPickedOpen(true)}
+              />
+            </>
+          )}
+          {pickedOpen && (
+            <PickedCardsDialog
+              draftId={draftId}
+              onClose={() => setPickedOpen(false)}
+            />
           )}
         </>
       )}

@@ -4,6 +4,7 @@
 // button switches to the overview of the pack. The player selects exactly
 // n = picks_per_pass cards and confirms. A 409 reloads the pack silently.
 // The page reloads the pack every 30 seconds and back in the foreground.
+// «Le mie carte (N)» opens the cards picked so far over the pack (D-049).
 import {
   useCallback,
   useEffect,
@@ -23,6 +24,7 @@ import {
 } from "../api";
 import { CardImage } from "../components/CardImage";
 import { LoginGate } from "../components/LoginGate";
+import { MyCardsButton, PickedCardsDialog } from "../components/PickedCards";
 import { useExpireOnUnauthorized } from "../session";
 import { POLL_INTERVAL_MS, usePolling } from "../use-polling";
 
@@ -258,6 +260,8 @@ function PackView({
   const [selected, setSelected] = useState<readonly number[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // The picked cards dialog: local, so index and selection survive it.
+  const [pickedOpen, setPickedOpen] = useState(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   const at = Math.min(index, total - 1);
@@ -270,9 +274,9 @@ function PackView({
     setIndex((value) => Math.min(total - 1, value + 1));
   }, [total]);
 
-  // Arrow keys in the single view.
+  // Arrow keys in the single view, not under the picked cards dialog.
   useEffect(() => {
-    if (overview) {
+    if (overview || pickedOpen) {
       return;
     }
     const onKey = (event: KeyboardEvent): void => {
@@ -284,7 +288,7 @@ function PackView({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [overview, previous, next]);
+  }, [overview, pickedOpen, previous, next]);
 
   if (card === undefined) {
     return <p className="muted">Caricamento…</p>;
@@ -381,8 +385,21 @@ function PackView({
             Torna al tavolo
           </Link>
         </div>
-        <p className="muted">{`Selezionate ${selected.length} di ${needed}`}</p>
+        <div className="pick-head-row">
+          <p className="muted">{`Selezionate ${selected.length} di ${needed}`}</p>
+          <MyCardsButton
+            count={(seatPickNo - 1) * needed}
+            onOpen={() => setPickedOpen(true)}
+            compact
+          />
+        </div>
       </section>
+      {pickedOpen && (
+        <PickedCardsDialog
+          draftId={draftId}
+          onClose={() => setPickedOpen(false)}
+        />
+      )}
 
       {overview ? (
         <ul className="card-grid">

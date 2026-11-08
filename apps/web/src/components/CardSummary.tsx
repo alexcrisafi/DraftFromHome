@@ -1,8 +1,15 @@
 // A pool card as one line of text: name, mana cost, type (M6-T4). The end
-// of the draft screens do not need the images.
+// of the draft screens do not need the images. `showType: false` leaves
+// only name and cost (the compact list of D-049).
 import type { PoolCard } from "../api";
 
-export function CardSummary({ card }: { card: PoolCard }) {
+export function CardSummary({
+  card,
+  showType = true,
+}: {
+  card: PoolCard;
+  showType?: boolean;
+}) {
   return (
     <span className="card-summary">
       <span className="card-summary-head">
@@ -13,7 +20,7 @@ export function CardSummary({ card }: { card: PoolCard }) {
           <span className="card-summary-cost">{card.manaCost}</span>
         )}
       </span>
-      {card.typeLine !== null && (
+      {showType && card.typeLine !== null && (
         <span className="card-summary-type muted">{card.typeLine}</span>
       )}
     </span>

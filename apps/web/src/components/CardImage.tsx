@@ -46,7 +46,14 @@ function CardText({
   );
 }
 
-export function CardImage({ card }: { card: PackCard }) {
+// `lazy`: the image loads only near the viewport (long lists of cards).
+export function CardImage({
+  card,
+  lazy = false,
+}: {
+  card: PackCard;
+  lazy?: boolean;
+}) {
   // The URL that failed to load, so a new card gets its own try.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   // The URL that finished loading: from then on nothing is under the image.
@@ -63,6 +70,7 @@ export function CardImage({ card }: { card: PackCard }) {
         className="card-image"
         src={url}
         alt={card.name}
+        loading={lazy ? "lazy" : undefined}
         draggable={false}
         onLoad={() => setLoadedUrl(url)}
         onError={() => setFailedUrl(url)}

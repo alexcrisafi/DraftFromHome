@@ -1,4 +1,4 @@
-// Order of a pool «per colore e costo» (A-023, provisional): the single
+// Order of a pool «per colore e costo» (A-023): the single
 // colours W, U, B, R, G, then multicolour, colourless and lands. A card is a
 // land when the type of its front face contains "Land". Inside a group:
 // mana value ascending (null = 0), then name in code-unit order.
