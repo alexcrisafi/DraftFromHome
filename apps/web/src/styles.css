@@ -621,6 +621,20 @@ select {
   -webkit-touch-callout: none;
 }
 
+/* While the image loads, the text card shows under it (CardImage). */
+.card-image-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.card-image-box > .card-text,
+.card-image-box > .card-image {
+  position: absolute;
+  inset: 0;
+}
+
 .card-text {
   width: 100%;
   height: 100%;

@@ -15,7 +15,11 @@ import {
   type User,
 } from "../api";
 import { ConfigForm, draftPatchErrorText } from "../components/ConfigForm";
-import { CubePanel } from "../components/CubePanel";
+import {
+  CubePanel,
+  isCubeImportPending,
+  WAIT_FOR_IMPORT_TEXT,
+} from "../components/CubePanel";
 import { DraftTable } from "../components/DraftTable";
 import { LobbyPanel } from "../components/LobbyPanel";
 import { LoginGate } from "../components/LoginGate";
@@ -79,6 +83,8 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
   const draftId = initial.id;
   const [draft, setDraft] = useState(initial);
   const [players, setPlayers] = useState<DraftPlayer[] | null>(null);
+  // The import loop of CubePanel is running.
+  const [importLoop, setImportLoop] = useState(false);
   const expireOn401 = useExpireOnUnauthorized();
   // Latest request wins: an answer is used only when no newer request or
   // local change of the same data came after it (polling, D-041).
@@ -134,6 +140,9 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
 
   const isAdmin = draft.adminUserId === user.id;
   const beforeStart = draft.status === "setup" || draft.status === "lobby";
+  // Until the import ends the Worker answers 409 cube_not_imported to every
+  // change of the configuration and to «Apri iscrizioni».
+  const importing = importLoop || isCubeImportPending(draft);
 
   return (
     <>
@@ -158,10 +167,24 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
       )}
       {isAdmin && beforeStart && (
         <>
-          <CubePanel draft={draft} onChanged={refresh} />
-          <ConfigForm draft={draft} onSaved={applyDraft} onChanged={refresh} />
+          <CubePanel
+            draft={draft}
+            onChanged={refresh}
+            onImporting={setImportLoop}
+          />
+          <ConfigForm
+            draft={draft}
+            importing={importing}
+            onSaved={applyDraft}
+            onChanged={refresh}
+          />
           {draft.status === "setup" && (
-            <OpenLobby draft={draft} onSaved={applyDraft} onChanged={refresh} />
+            <OpenLobby
+              draft={draft}
+              importing={importing}
+              onSaved={applyDraft}
+              onChanged={refresh}
+            />
           )}
         </>
       )}
@@ -183,10 +206,12 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
 // «Apri iscrizioni»: setup → lobby (D-036).
 function OpenLobby({
   draft,
+  importing,
   onSaved,
   onChanged,
 }: {
   draft: DraftView;
+  importing: boolean;
   onSaved: (view: DraftView) => void;
   onChanged: () => void;
 }) {
@@ -226,10 +251,11 @@ function OpenLobby({
         className="button button-primary"
         type="button"
         onClick={onOpen}
-        disabled={busy}
+        disabled={busy || importing}
       >
         Apri iscrizioni
       </button>
+      {importing && <p className="muted">{WAIT_FOR_IMPORT_TEXT}</p>}
       {error !== null && (
         <p role="alert" className="error">
           {error}

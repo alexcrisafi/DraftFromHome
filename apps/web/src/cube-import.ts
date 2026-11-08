@@ -39,11 +39,13 @@ export class CubeImportError extends Error {
 
 export type ImportProgress =
   | { phase: "cubecobra" }
-  // `batch` is the batch in progress, from 1 to `batches`.
+  // `batch` is the batch in progress, from 1 to `batches`; `foundCards` is
+  // the number of cards found so far.
   | {
       phase: "cards";
       batch: number;
       batches: number;
+      foundCards: number;
       notFound: NotFoundCard[];
     };
 
@@ -154,6 +156,7 @@ export async function runCubeImport(
       phase: "cards",
       batch: Math.min(batches - answer.batchesLeft + 1, batches),
       batches,
+      foundCards: answer.foundCards,
       notFound: [...notFound],
     });
     await sleep(IMPORT_CALL_GAP_MS, signal);

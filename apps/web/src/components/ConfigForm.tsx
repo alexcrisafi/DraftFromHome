@@ -9,6 +9,7 @@ import {
 } from "@mtg-draft/shared";
 import { useId, useState } from "react";
 import { ApiError, patchDraft, type DraftPatch, type DraftView } from "../api";
+import { WAIT_FOR_IMPORT_TEXT } from "./CubePanel";
 import { useExpireOnUnauthorized } from "../session";
 
 function range({ min, max }: { min: number; max: number }): number[] {
@@ -44,10 +45,13 @@ export function draftPatchErrorText(error: unknown): string {
 
 export function ConfigForm({
   draft,
+  importing,
   onSaved,
   onChanged,
 }: {
   draft: DraftView;
+  // A cube import is in progress: the Worker refuses changes until its end.
+  importing: boolean;
   // The new view of the draft (also before the answer, then the answer).
   onSaved: (view: DraftView) => void;
   // The draft changed on the server: load it again.
@@ -99,7 +103,8 @@ export function ConfigForm({
   return (
     <section className="stack">
       <h2>Configurazione</h2>
-      <fieldset className="config" disabled={saving}>
+      {importing && <p className="muted">{WAIT_FOR_IMPORT_TEXT}</p>}
+      <fieldset className="config" disabled={saving || importing}>
         <div className="field">
           <label className="field-label" htmlFor={ids.players}>
             Giocatori
@@ -167,7 +172,7 @@ export function ConfigForm({
           </select>
         </div>
       </fieldset>
-      <CubeCheck draft={draft} />
+      {!importing && <CubeCheck draft={draft} />}
       {error !== null && (
         <p role="alert" className="error">
           {error}

@@ -41,6 +41,15 @@ function cubeLinkOf(cubecobraId: string | null): string {
     : `https://cubecobra.com/cube/list/${cubecobraId}`;
 }
 
+// The Worker has a cube whose import did not finish yet: the configuration
+// cannot be saved until it does (409 cube_not_imported).
+export function isCubeImportPending(draft: DraftView): boolean {
+  return draft.cube.cubecobraId !== null && draft.cube.syncedAt === null;
+}
+
+// The hint next to the controls that wait for the end of the import.
+export const WAIT_FOR_IMPORT_TEXT = "Aspetta la fine dell'import";
+
 function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
 }
@@ -63,10 +72,13 @@ function errorText(error: unknown): string {
 export function CubePanel({
   draft,
   onChanged,
+  onImporting,
 }: {
   draft: DraftView;
   // The draft changed on the server: load it again.
   onChanged: () => void;
+  // The import loop of this page started (true) or stopped (false).
+  onImporting: (running: boolean) => void;
 }) {
   const inputId = useId();
   const [link, setLink] = useState(() => cubeLinkOf(draft.cube.cubecobraId));
@@ -87,6 +99,11 @@ export function CubePanel({
     linkedId.ok &&
     linkedId.value === draft.cube.cubecobraId;
   const running = progress !== null;
+
+  useEffect(() => {
+    onImporting(running);
+    return () => onImporting(false);
+  }, [running, onImporting]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -133,6 +150,16 @@ export function CubePanel({
   return (
     <section className="stack">
       <h2>Cubo</h2>
+      {progress?.phase === "cards" && (
+        <p className="cube-summary">
+          Import in corso: {progress.foundCards} carte trovate finora
+        </p>
+      )}
+      {!running && isCubeImportPending(draft) && (
+        <p className="cube-summary">
+          Import in corso: {draft.cube.cardCount} carte trovate finora
+        </p>
+      )}
       {draft.cube.syncedAt !== null && !running && (
         <div className="stack-tight">
           <p className="cube-summary">
