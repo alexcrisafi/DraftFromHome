@@ -14,6 +14,7 @@
   --color-ok: #1b7f3b;
   --color-error: #b00020;
   --color-off: #9a9aa2;
+  --color-warn: #9a5b00;
   --color-badge-bg: #ecebff;
   --color-badge-text: #3b3f9e;
 
@@ -339,6 +340,43 @@ select {
 
 .dot-off {
   background: var(--color-off);
+}
+
+.dot-warn {
+  background: var(--color-warn);
+}
+
+.warning {
+  color: var(--color-warn);
+  font-weight: 600;
+}
+
+/* Collapsible section: the summary is a 44px touch target. */
+
+.disclosure > summary {
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-primary-hover);
+  cursor: pointer;
+  list-style: none;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary::before {
+  content: "▸";
+}
+
+.disclosure[open] > summary::before {
+  content: "▾";
+}
+
+.disclosure-body {
+  padding-top: var(--space-2);
 }
 
 .status {

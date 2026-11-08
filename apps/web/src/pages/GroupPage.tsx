@@ -1,4 +1,5 @@
-// Group page /g/:id: members, Discord channel, invites and drafts (M2-T5).
+// Group page /g/:id: members, Discord channel (M2-T4), invites and drafts
+// (M2-T5).
 import { useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
@@ -13,6 +14,7 @@ import {
   type User,
 } from "../api";
 import { Avatar } from "../components/Avatar";
+import { ChannelPanel } from "../components/ChannelPanel";
 import { LoginGate } from "../components/LoginGate";
 import { DRAFT_STATUS_TEXT } from "../draft-status";
 import { displayName } from "../names";
@@ -87,7 +89,7 @@ function GroupDetails({ group }: { group: GroupView }) {
         <h1>{group.name}</h1>
       </section>
       <MemberList members={group.members} ownerUserId={group.ownerUserId} />
-      <ChannelStatus channel={group.channel} />
+      <ChannelPanel groupId={group.id} channel={group.channel} />
       <InvitePanel groupId={group.id} />
       <DraftList groupId={group.id} drafts={group.drafts} />
     </>
@@ -121,31 +123,6 @@ function MemberList({
           );
         })}
       </ul>
-    </section>
-  );
-}
-
-function ChannelStatus({ channel }: { channel: GroupView["channel"] }) {
-  let text = "Da collegare";
-  if (channel.linked) {
-    text =
-      channel.status === "invalid" ? "Collegato, ma non funziona" : "Collegato";
-  }
-  return (
-    <section className="stack">
-      <h2>Canale Discord</h2>
-      <p
-        className="channel-status"
-        data-testid="channel-status"
-        data-linked={String(channel.linked)}
-      >
-        <span
-          className={channel.linked ? "dot dot-ok" : "dot dot-off"}
-          aria-hidden="true"
-        />
-        {text}
-      </p>
-      <p className="muted">Le notifiche dei draft arrivano in questo canale.</p>
     </section>
   );
 }

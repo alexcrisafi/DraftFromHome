@@ -190,6 +190,24 @@ export function createInvite(groupId: string): Promise<Invite> {
   return request<Invite>("POST", `/api/groups/${segment(groupId)}/invites`);
 }
 
+// Start of the channel link with OAuth2 (M2-T4, D-044): a full-page
+// navigation, the Worker redirects to Discord and back to the group.
+export function webhookLinkUrl(groupId: string): string {
+  return `/auth/discord/webhook?group=${encodeURIComponent(groupId)}`;
+}
+
+// Plan B of the channel link: a pasted webhook URL (M2-T4, D-044). Errors:
+// 400 invalid_request | invalid_webhook, 502 discord_error, 500
+// webhook_not_configured.
+export function putGroupWebhook(
+  groupId: string,
+  url: string,
+): Promise<GroupView> {
+  return request<GroupView>("PUT", `/api/groups/${segment(groupId)}/webhook`, {
+    url,
+  });
+}
+
 export function joinInvite(token: string): Promise<{ groupId: string }> {
   return request<{ groupId: string }>(
     "POST",
