@@ -22,7 +22,7 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M2-T1 | Sessioni e login con Discord | done | 12cc28b | Segreti tipizzati in env.d.ts (D-031). 1 ciclo correttivo. |
 | M2-T2 | Profilo e fuso orario | done | 41a8af9 | Nome del fuso salvato in forma canonica. |
 | M2-T3 | Gruppi, membri e inviti | done | d1f79da | Token salvato come hash, 404 uniforme (D-035). Log con il pattern della rotta. |
-| M2-T4 | Collegamento del canale | doing | | Diviso in T4a e T4b (D-044). Solo con il fake: prova reale da fare (spikes.md). |
+| M2-T4 | Collegamento del canale | doing | | Parte server fatta, review PASS (D-044), commit con M5-T1. Mancano la schermata «Collega canale» e la prova con Discord vero (spikes.md). Dopo: rifiutare token di soli punti; commento di `safeName` sui link. |
 | M2-T5 | Schermate di login e gruppo | done | 5cf67c1 | wouter, e2e con guardia di rete e DB separato (D-038). 1 ciclo correttivo UI. |
 | M3-T1 | Parser di cubeJSON | done | 0cb6eef | Fixture aggiornata con le forme del cubo vero (D-026, D-032). |
 | M3-T2 | Creazione e configurazione del draft | done | 3575418 | Default A-019 provvisori; lobby solo con cubo sufficiente (D-036). |
@@ -34,7 +34,7 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M4-T4 | Schermata del pick | done | 6af8d9d | Carta di testo se l'immagine non carica (A-021). |
 | M4-T5 | Draft completo end-to-end | done | 70fe1ff | 3 utenti, pick 1 e pick 2, tutto dalla UI. Fix: il tavolo si aggiorna anche a draft finito. |
 | M4-T6 | Schermata della lobby | done | e9bb7f0 | Aggiunto il 8/11 (D-039). usePolling condiviso (D-041). |
-| M5-T1 | Costruzione dei messaggi | todo | | |
+| M5-T1 | Costruzione dei messaggi | done | | Commit unico con la parte server di M2-T4 (il messaggio di prova usa i builder). A-001, A-026. |
 | M5-T2 | Notifiche sugli eventi del draft | todo | | |
 | M5-T3 | Promemoria con il cron | todo | | |
 | M5-T4 | Errori del webhook | todo | | |

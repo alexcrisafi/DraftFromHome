@@ -121,6 +121,32 @@ export async function groupView(
   };
 }
 
+export type GroupWebhook = {
+  webhookId: string;
+  // Encrypted with encryptWebhookToken, never the plaintext token.
+  encryptedToken: string;
+  guildId: string | null;
+  channelId: string;
+};
+
+// Links the group's channel (M2-T4, D-044): replaces any previous webhook and
+// marks the channel ok. Returns the updated group.
+export async function saveGroupWebhook(
+  db: D1Database,
+  group: Group,
+  webhook: GroupWebhook,
+): Promise<Group> {
+  const fields = {
+    webhookId: webhook.webhookId,
+    webhookToken: webhook.encryptedToken,
+    discordGuildId: webhook.guildId,
+    discordChannelId: webhook.channelId,
+    webhookStatus: "ok" as const,
+  };
+  await drizzle(db).update(groups).set(fields).where(eq(groups.id, group.id));
+  return { ...group, ...fields };
+}
+
 export type NewInvite = {
   // Raw token for the link. D1 stores only its hash.
   token: string;

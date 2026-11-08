@@ -28,3 +28,31 @@ export function canonicalTimeZone(timeZone: string): string | null {
     return null;
   }
 }
+
+// ---- Night hours (design: Promemoria e fascia notturna; A-001) -------------
+
+// The night is local 00:00–07:59: no reminders, silent «tocca a te».
+export const NIGHT_END_HOUR = 8;
+
+// Hour 0–23 at `now` (epoch ms) in `timeZone`. An invalid name counts as UTC.
+export function localHour(timeZone: string, now: number): number {
+  const format = (zone: string) =>
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      hour: "numeric",
+      hourCycle: "h23",
+    })
+      .formatToParts(now)
+      .find((part) => part.type === "hour")?.value;
+  let hour: string | undefined;
+  try {
+    hour = format(timeZone);
+  } catch {
+    hour = format("UTC");
+  }
+  return Number(hour) % 24;
+}
+
+export function isNightHour(timeZone: string, now: number): boolean {
+  return localHour(timeZone, now) < NIGHT_END_HOUR;
+}

@@ -69,6 +69,9 @@ export default defineConfig(async () => {
             DISCORD_CLIENT_ID: "test-client-id",
             DISCORD_CLIENT_SECRET: "test-client-secret",
             APP_BASE_URL: "http://localhost",
+            // Test-only key for the webhook tokens (M2-T4, D-044).
+            WEBHOOK_ENCRYPTION_KEY:
+              "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
             TEST_LOCAL_FAKE_ORIGIN: localFakeOrigin,
           },
           outboundService,

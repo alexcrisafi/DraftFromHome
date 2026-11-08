@@ -1,5 +1,5 @@
 // Fake of the Discord endpoints the app uses (D-020): OAuth2 authorize and
-// token, GET /users/@me and Execute Webhook. Paths are the real Discord paths,
+// token, GET /users/@me, Get Webhook with Token and Execute Webhook. Paths are the real Discord paths,
 // so the same app answers `https://discord.com/...` in process and
 // `/__fakes/discord/...` in the browser.
 //
@@ -150,6 +150,22 @@ const webhookPayloadSchema = z.object({
   avatar_url: z.string().optional(),
 });
 
+// Discord: `parse` is mutually exclusive with a non-empty `users` (or
+// `roles`) list; together they are a validation error (50035).
+function conflictingMentions(
+  mentions: z.infer<typeof webhookPayloadSchema>["allowed_mentions"],
+): boolean {
+  const parse = mentions?.parse ?? [];
+  return (
+    (parse.includes("users") && (mentions?.users?.length ?? 0) > 0) ||
+    (parse.includes("roles") && (mentions?.roles?.length ?? 0) > 0)
+  );
+}
+
+function invalidWebhookToken(c: Context) {
+  return c.json({ message: "Invalid Webhook Token", code: 50027 }, 401);
+}
+
 function storeMessage(message: StoredWebhookMessage): void {
   messages.push(message);
   if (messages.length > MAX_MESSAGES) {
@@ -243,10 +259,30 @@ for (const base of API_BASES) {
     return c.json(fakeDiscordProfile(grant.u));
   });
 
+  // Get Webhook with Token: no user in the answer. Every webhook of the fake
+  // lives in the fake guild and channel.
+  discordFake.get(`${base}/webhooks/:id/:token`, (c) => {
+    const webhookId = c.req.param("id");
+    const token = c.req.param("token");
+    if (token !== WEBHOOK_TOKEN_PREFIX + webhookId) {
+      return invalidWebhookToken(c);
+    }
+    return c.json({
+      id: webhookId,
+      type: 1,
+      guild_id: FAKE_GUILD_ID,
+      channel_id: FAKE_CHANNEL_ID,
+      name: "Fake webhook",
+      avatar: null,
+      application_id: null,
+      token,
+    });
+  });
+
   discordFake.post(`${base}/webhooks/:id/:token`, async (c) => {
     const webhookId = c.req.param("id");
     if (c.req.param("token") !== WEBHOOK_TOKEN_PREFIX + webhookId) {
-      return c.json({ message: "Invalid Webhook Token", code: 50027 }, 401);
+      return invalidWebhookToken(c);
     }
     const isJson = (c.req.header("content-type") ?? "").startsWith(
       "application/json",
@@ -255,7 +291,11 @@ for (const base of API_BASES) {
     const parsed = webhookPayloadSchema.safeParse(raw);
     const payload = parsed.data;
     const embeds = payload?.embeds ?? [];
-    if (payload === undefined || (!payload.content && embeds.length === 0)) {
+    if (
+      payload === undefined ||
+      (!payload.content && embeds.length === 0) ||
+      conflictingMentions(payload.allowed_mentions)
+    ) {
       // Discord answers 50035 Invalid Form Body (or 50006 when empty).
       return c.json({ message: "Invalid Form Body", code: 50035 }, 400);
     }

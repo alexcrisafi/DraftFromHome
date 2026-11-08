@@ -3,9 +3,13 @@
 // caller is not a member give the same 404.
 import { Hono, type Context } from "hono";
 import { z } from "zod";
+import { webhookNotConfigured } from "../auth/discord-webhook";
 import type { UserEnv } from "../auth/require-user";
 import { RANDOM_TOKEN_PATTERN } from "../auth/tokens";
-import { readAppBaseUrl } from "../config";
+import { readAppBaseUrl, readWebhookKey } from "../config";
+import { linkGroupChannel } from "../discord/link";
+import { getWebhook, parseWebhookUrl } from "../discord/webhook-client";
+import type { ExternalFetch } from "../externals";
 import {
   createGroup,
   createInvite,
@@ -16,7 +20,7 @@ import {
   listMemberGroups,
   revokeInvite,
 } from "../groups/store";
-import { parseJsonBody } from "./json-body";
+import { invalidRequest, parseJsonBody } from "./json-body";
 
 type UserContext = Context<UserEnv>;
 
@@ -25,6 +29,12 @@ export const MAX_GROUP_NAME_LENGTH = 60;
 const createGroupBody = z.object({
   name: z.string().trim().min(1).max(MAX_GROUP_NAME_LENGTH),
 });
+
+export const MAX_WEBHOOK_URL_LENGTH = 500;
+
+const putWebhookBody = z
+  .object({ url: z.string().max(MAX_WEBHOOK_URL_LENGTH) })
+  .strict();
 
 function notFound(c: UserContext): Response {
   return c.json({ error: "not_found" }, 404);
@@ -56,6 +66,58 @@ async function getGroup(c: UserContext): Promise<Response> {
     return notFound(c);
   }
   return c.json(await groupView(c.env.DB, group));
+}
+
+// PUT /groups/:id/webhook: plan B of the channel link, with a webhook URL
+// pasted by a member (M2-T4, D-044). The URL is checked with Get Webhook
+// before anything is saved; it is never logged or returned.
+async function putWebhook(
+  c: UserContext,
+  externalFetch: ExternalFetch,
+): Promise<Response> {
+  const group = await findMemberGroup(
+    c.env.DB,
+    c.req.param("id") ?? "",
+    c.var.user.id,
+  );
+  if (group === undefined) {
+    return notFound(c);
+  }
+  const rawKey = readWebhookKey(c.env);
+  if (rawKey === undefined) {
+    return webhookNotConfigured(c);
+  }
+  const body = await parseJsonBody(c, putWebhookBody);
+  if (!body.ok) {
+    return body.response;
+  }
+  const credentials = parseWebhookUrl(body.data.url);
+  if (credentials === undefined) {
+    return invalidRequest(c);
+  }
+  const checked = await getWebhook(externalFetch, credentials);
+  if (!checked.ok) {
+    return checked.status === 401 || checked.status === 404
+      ? c.json({ error: "invalid_webhook" }, 400)
+      : c.json({ error: "discord_error" }, 502);
+  }
+  const updated = await linkGroupChannel(
+    {
+      db: c.env.DB,
+      fetch: externalFetch,
+      rawKey,
+      waitUntil: (promise) => {
+        c.executionCtx.waitUntil(promise);
+      },
+    },
+    group,
+    {
+      credentials,
+      guildId: checked.webhook.guildId,
+      channelId: checked.webhook.channelId,
+    },
+  );
+  return c.json(await groupView(c.env.DB, updated));
 }
 
 // POST /groups/:id/invites
@@ -122,11 +184,12 @@ async function postJoin(c: UserContext): Promise<Response> {
 }
 
 // Routes under /api; the session check is done by the parent router.
-export function groupRoutes() {
+export function groupRoutes(externalFetchFor: (env: Env) => ExternalFetch) {
   return new Hono<UserEnv>()
     .get("/groups", getGroups)
     .post("/groups", postGroup)
     .get("/groups/:id", getGroup)
+    .put("/groups/:id/webhook", (c) => putWebhook(c, externalFetchFor(c.env)))
     .post("/groups/:id/invites", postInvite)
     .delete("/groups/:id/invites/:token", deleteInvite)
     .post("/invites/:token/join", postJoin);

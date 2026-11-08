@@ -90,6 +90,32 @@ export function readDiscordOAuthConfig(
   };
 }
 
+// ---- Discord webhooks (M2-T4, M5, D-044) -----------------------------------
+
+const WEBHOOK_KEY_BYTES = 32;
+
+const webhookKeyEnvSchema = z.object({
+  WEBHOOK_ENCRYPTION_KEY: z.base64().min(1),
+});
+
+// The raw AES-256 key of the webhook tokens, or undefined when the secret is
+// missing or is not 32 bytes in base64.
+export function readWebhookKey(env: object): Uint8Array | undefined {
+  const parsed = webhookKeyEnvSchema.safeParse(env);
+  if (!parsed.success) {
+    return undefined;
+  }
+  const binary = atob(parsed.data.WEBHOOK_ENCRYPTION_KEY);
+  if (binary.length !== WEBHOOK_KEY_BYTES) {
+    return undefined;
+  }
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+// A-001: «tocca a te» during the player's night (local 00:00–07:59, see
+// time-zone.ts) is sent with SUPPRESS_NOTIFICATIONS.
+export const SILENT_YOUR_TURN_AT_NIGHT = true;
+
 // ---- Scryfall card catalog (M3-T3, D-025, D-037) ----------------------------
 
 // The Worker always calls the real Scryfall URL; in fake mode

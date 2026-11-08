@@ -47,6 +47,8 @@ type FakeApp = { fetch: (request: Request) => Response | Promise<Response> };
 const FAKES_BY_HOST: ReadonlyMap<string, FakeApp> = new Map([
   ["discord.com", discordFake],
   ["discordapp.com", discordFake],
+  ["ptb.discord.com", discordFake],
+  ["canary.discord.com", discordFake],
   ["api.scryfall.com", scryfallFake],
   ["cubecobra.com", cubeCobraFake],
 ]);

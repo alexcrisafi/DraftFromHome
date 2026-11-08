@@ -54,7 +54,7 @@ export function createApp(deps: AppDeps = {}) {
   api.use(requireUser);
   api.get("/me", getMe);
   api.put("/me", putMe);
-  api.route("/", groupRoutes());
+  api.route("/", groupRoutes(externalFetch));
   api.route("/", draftRoutes());
   api.route("/", lobbyRoutes());
   api.route("/", draftPlayRoutes(deps.draftEvents));

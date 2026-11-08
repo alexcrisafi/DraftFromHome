@@ -166,3 +166,13 @@ La pagina [API Docs](https://cubecobra.com/help/apidocs) non si apre con un clie
 - Design, «Import del cubo > CubeCobra»: prima una riga in `docs/decisions.md`, poi il design.
 - Override del proprietario: decidere se l'import li usa al posto di `details` (da aggiungere alle assunzioni in `docs/decisions.md`).
 - Pulizia: cancella `~/cube-spike`.
+
+## Da riverificare con Discord vero (dopo M2-T4 e M5, implementati con il fake)
+
+1. La callback di `webhook.incoming` contiene `iss`? Il codice lo controlla come nel login: se manca, il flusso reale si rompe.
+2. Il redirect `http://localhost:5173/auth/discord/callback` vale per login e collegamento del canale.
+3. Permesso necessario (`MANAGE_WEBHOOKS`?) e cosa arriva alla callback senza permesso.
+4. Forma reale della risposta del token (`webhook.id`, `token`, `channel_id`, `guild_id`).
+5. Execute con `?wait=true` → 200; `flags: 4096` accettato; `allowed_mentions` fa suonare solo gli utenti indicati; il link `[testo](url)` si vede.
+6. Get Webhook with Token (piano B) restituisce `guild_id` e `channel_id`; quale URL copia il client Discord.
+7. 404 «Unknown Webhook» dopo aver cancellato il webhook; forma del 429 (`retry_after` in secondi, header `X-RateLimit-*`).

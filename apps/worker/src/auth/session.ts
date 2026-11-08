@@ -18,6 +18,8 @@ export const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 // OAuth2 state cookie (D-031): 10 minutes to complete the Discord login.
 export const OAUTH_STATE_COOKIE_NAME = "__Host-oauth_state";
 export const OAUTH_STATE_LIFETIME_SECONDS = 600;
+// webhook.incoming flow (D-044): `<state>|<groupId>`, same lifetime.
+export const OAUTH_WEBHOOK_COOKIE_NAME = "__Host-oauth_webhook";
 
 // Creates the user or updates its Discord fields. Returns the app user id.
 // App settings (timezone) are not touched on update.
@@ -146,4 +148,16 @@ export function oauthStateCookie(state: string): string {
 
 export function clearOauthStateCookie(): string {
   return authCookie(OAUTH_STATE_COOKIE_NAME, "", 0);
+}
+
+export function oauthWebhookCookie(state: string, groupId: string): string {
+  return authCookie(
+    OAUTH_WEBHOOK_COOKIE_NAME,
+    `${state}|${groupId}`,
+    OAUTH_STATE_LIFETIME_SECONDS,
+  );
+}
+
+export function clearOauthWebhookCookie(): string {
+  return authCookie(OAUTH_WEBHOOK_COOKIE_NAME, "", 0);
 }

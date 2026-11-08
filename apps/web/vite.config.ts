@@ -45,6 +45,9 @@ export default defineConfig(({ command, isPreview }) => {
     ...(useFakes && {
       DISCORD_CLIENT_ID: "fake-client-id",
       DISCORD_CLIENT_SECRET: "fake-client-secret",
+      // Fake-mode only key for the webhook tokens of the Discord fake
+      // (M2-T4, D-044). A real key must come from .dev.vars.
+      WEBHOOK_ENCRYPTION_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     }),
   };
   const cubeCobraBaseUrl = useFakes

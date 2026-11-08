@@ -7,5 +7,7 @@ declare namespace Cloudflare {
   interface Env {
     DISCORD_CLIENT_ID: string;
     DISCORD_CLIENT_SECRET: string;
+    // 32 random bytes, base64: encrypts the webhook tokens (M2-T4, D-044).
+    WEBHOOK_ENCRYPTION_KEY?: string;
   }
 }

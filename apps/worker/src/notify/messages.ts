@@ -1,0 +1,175 @@
+// Messages for the group's Discord channel (design: Integrazione Discord >
+// Messaggi nel canale; Promemoria e fascia notturna; D-044, A-001, A-026).
+// Pure functions: no I/O, no clock. Every message has an explicit
+// `allowed_mentions` with exactly the mentioned users, and names from users
+// are made harmless, so a draft or group name cannot mention anyone or add
+// links.
+import { SILENT_YOUR_TURN_AT_NIGHT } from "../config";
+import { isNightHour } from "../time-zone";
+
+// Discord limit for `content`.
+export const MAX_CONTENT_LENGTH = 2000;
+// Execute Webhook flag: the message stays in the channel, the phone is quiet.
+export const SUPPRESS_NOTIFICATIONS = 4096;
+// Names longer than this are cut, so every message fits the content limit
+// (at most 8 players are mentioned).
+const MAX_NAME_LENGTH = 100;
+
+// Body of Execute Webhook.
+export type WebhookMessage = {
+  content: string;
+  allowed_mentions: { parse: []; users: string[] };
+  flags?: number;
+};
+
+export type MsgDraft = {
+  id: string;
+  name: string | null;
+  // APP_BASE_URL without the trailing slash.
+  baseUrl: string;
+};
+
+const ZERO_WIDTH_SPACE = "​";
+
+// The name as plain text: one line, at most MAX_NAME_LENGTH characters,
+// Markdown escaped, and a zero-width space after every `@`, so `@everyone`,
+// `@here`, `<@id>`, `<@!id>` and `<@&id>` are not mentions.
+export function safeName(name: string): string {
+  const oneLine = name.replace(/\s+/g, " ").trim();
+  const chars = [...oneLine];
+  const short =
+    chars.length > MAX_NAME_LENGTH
+      ? `${chars.slice(0, MAX_NAME_LENGTH - 1).join("")}…`
+      : oneLine;
+  return short
+    .replace(/[\\*_~`|[\]()<>#]/g, "\\$&")
+    .replaceAll("@", `@${ZERO_WIDTH_SPACE}`);
+}
+
+function message(content: string, users: string[]): WebhookMessage {
+  return { content, allowed_mentions: { parse: [], users } };
+}
+
+function mention(discordId: string): string {
+  return `<@${discordId}>`;
+}
+
+function mentions(discordIds: string[]): string {
+  return discordIds.map(mention).join(" ");
+}
+
+// Joins the non-empty parts with a space.
+function line(...parts: string[]): string {
+  return parts.filter((part) => part !== "").join(" ");
+}
+
+function uniqueIds(discordIds: string[]): string[] {
+  return [...new Set(discordIds)];
+}
+
+// " **name**", or "" for a draft without a name.
+function draftTitle(draft: MsgDraft): string {
+  return draft.name === null || draft.name.trim() === ""
+    ? ""
+    : ` **${safeName(draft.name)}**`;
+}
+
+function draftLink(draft: MsgDraft): string {
+  return `[Apri il draft](${draft.baseUrl}/d/${draft.id})`;
+}
+
+export function buildDraftStartedMessage(
+  draft: MsgDraft,
+  discordIds: string[],
+): WebhookMessage {
+  const users = uniqueIds(discordIds);
+  return message(
+    line(
+      `Il draft${draftTitle(draft)} è iniziato!`,
+      mentions(users),
+      draftLink(draft),
+    ),
+    users,
+  );
+}
+
+export type YourTurn = {
+  discordId: string;
+  // IANA name from users.timezone.
+  timeZone: string;
+  packsWaiting: number;
+};
+
+// Silent (flags 4096) during the player's night (A-001).
+export function buildYourTurnMessage(
+  draft: MsgDraft,
+  turn: YourTurn,
+  now: number,
+): WebhookMessage {
+  const packs =
+    turn.packsWaiting === 1
+      ? "1 pacchetto in attesa"
+      : `${String(turn.packsWaiting)} pacchetti in attesa`;
+  const built = message(
+    `${mention(turn.discordId)} tocca a te nel draft${draftTitle(draft)}: ${packs}. ${draftLink(draft)}`,
+    [turn.discordId],
+  );
+  if (SILENT_YOUR_TURN_AT_NIGHT && isNightHour(turn.timeZone, now)) {
+    built.flags = SUPPRESS_NOTIFICATIONS;
+  }
+  return built;
+}
+
+export function buildReminderMessage(
+  draft: MsgDraft,
+  discordIds: string[],
+): WebhookMessage {
+  const users = uniqueIds(discordIds);
+  return message(
+    line(
+      mentions(users),
+      `promemoria: avete pacchetti in attesa nel draft${draftTitle(draft)}.`,
+      draftLink(draft),
+    ),
+    users,
+  );
+}
+
+export type RoundStarted = {
+  round: number;
+  totalRounds: number;
+  discordIds: string[];
+};
+
+export function buildRoundStartedMessage(
+  draft: MsgDraft,
+  round: RoundStarted,
+): WebhookMessage {
+  const users = uniqueIds(round.discordIds);
+  return message(
+    line(
+      `Inizia il round ${String(round.round)} di ${String(round.totalRounds)} nel draft${draftTitle(draft)}.`,
+      mentions(users),
+      draftLink(draft),
+    ),
+    users,
+  );
+}
+
+// No mentions (A-026).
+export function buildDraftDoneMessage(draft: MsgDraft): WebhookMessage {
+  return message(
+    `Il draft${draftTitle(draft)} è finito. Ora potete costruire i mazzi. ${draftLink(draft)}`,
+    [],
+  );
+}
+
+// Test message after linking the channel (M2-T4-AC3).
+export function buildChannelLinkedMessage(group: {
+  groupName: string;
+}): WebhookMessage {
+  return message(
+    `Canale collegato al gruppo **${safeName(group.groupName)}**. Qui arriveranno le notifiche dei draft.`,
+    [],
+  );
+}
