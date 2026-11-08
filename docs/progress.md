@@ -48,4 +48,4 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M7-T4 | Schermate di partite e classifica | done | | Review PASS. Dopo: legenda «V-P-S», chiusura del modulo se la partita non è più in attesa. |
 | M8-T1 | Query delle statistiche | done | | Review PASS dopo una correzione: filtro `IN` per non leggere le tabelle intere, test sul piano delle query. Terre colorate escluse dai colori (A-030). |
 | M8-T2 | Replay | done | | Review PASS. Dopo: niente `throw` nel ramo irraggiungibile di `replaySteps`; test di `cardViews` oltre 90 carte. |
-| M8-T3 | Schermate di statistiche e replay | doing | | T3b (replay, AC2) fatto, review PASS. T3a (statistiche, AC1) dopo T1. Dopo: barra in basso con safe-area iPhone; bordi delle carte prese che si toccano. |
+| M8-T3 | Schermate di statistiche e replay | done | 3e52ded | T3b replay in 3e52ded; T3a statistiche nel commit di M8-T3a. Review PASS. Dopo: barra del replay con safe-area iPhone; bordi delle carte prese che si toccano; 404 del gruppo come componente condiviso. |

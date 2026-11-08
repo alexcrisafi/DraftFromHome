@@ -1,5 +1,5 @@
 // Group page /g/:id: members, Discord channel (M2-T4), invites and drafts
-// (M2-T5).
+// (M2-T5), and the link to the statistics (M8-T3).
 import { useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
@@ -92,6 +92,9 @@ function GroupDetails({ group }: { group: GroupView }) {
       <ChannelPanel groupId={group.id} channel={group.channel} />
       <InvitePanel groupId={group.id} />
       <DraftList groupId={group.id} drafts={group.drafts} />
+      <Link href={`/g/${group.id}/stats`} className="text-link">
+        Statistiche
+      </Link>
     </>
   );
 }

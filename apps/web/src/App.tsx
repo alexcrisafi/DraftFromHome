@@ -15,6 +15,7 @@ import { PickPage } from "./pages/PickPage";
 import { PoolPage } from "./pages/PoolPage";
 import { PoolsPage } from "./pages/PoolsPage";
 import { ReplayPage } from "./pages/ReplayPage";
+import { StatsPage } from "./pages/StatsPage";
 import { SessionProvider, useSession } from "./session";
 
 export function App() {
@@ -64,6 +65,11 @@ function Routes({ user }: { user: User | null }) {
     <Switch>
       <Route path="/">
         <HomePage user={user} />
+      </Route>
+      <Route path="/g/:id/stats">
+        {(params) => (
+          <StatsPage key={params.id} groupId={params.id} user={user} />
+        )}
       </Route>
       <Route path="/g/:id">
         {(params) => (

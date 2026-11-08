@@ -1035,3 +1035,81 @@ select {
 }
 
 /* --- end M8-T3 replay --- */
+
+/* --- M8-T3 stats --- */
+
+/* One row of a statistics list. Names wrap (body: overflow-wrap) and the
+   numbers stay together on their own line when the name is long. */
+.stats-row {
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+}
+
+.stats-player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.stats-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+
+.stats-name {
+  flex: 1 1 0;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.stats-value {
+  flex-shrink: 0;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.stats-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* A deck colour key («WU», «C») as a chip. */
+.color-chip {
+  flex-shrink: 0;
+  min-width: 2.25em;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  font-size: var(--font-sm);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: center;
+}
+
+.stats-figures {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  font-size: var(--font-sm);
+}
+
+.stats-line .stats-figures {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+.stats-figure {
+  white-space: nowrap;
+}
+
+.stats-note {
+  font-size: var(--font-sm);
+}
+
+/* --- end M8-T3 stats --- */

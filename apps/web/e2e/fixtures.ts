@@ -223,6 +223,15 @@ export type RunningDraft = {
   players: SeededPlayer[];
 };
 
+// An existing group and the people of a seeded draft, to seed another draft
+// in the same group with the same people (M8-T3: statistics over drafts).
+export type SeededGroup = {
+  groupId: string;
+  admin: SeededUser;
+  // The other members, in creation order.
+  members: SeededUser[];
+};
+
 export type DraftPlayerView = {
   userId: string;
   username: string;
@@ -364,6 +373,10 @@ export async function getPlayersViaApi(
 // configuration. `page` is the admin's page, not logged in yet. The admin
 // joins unless `adminJoins` is false; `members` other members join the
 // group, and the first `joinedMembers` of them join the draft too.
+//
+// With `group`, the draft goes in that group with its people: `page` is
+// `group.admin.page` (already logged in), the admin creates the draft and
+// the first `members` of `group.members` are the other members.
 export async function seedLobbyDraft(
   options: DraftConfigInput & {
     page: Page;
@@ -372,8 +385,12 @@ export async function seedLobbyDraft(
     joinedMembers?: number;
     adminJoins?: boolean;
     prefix?: string;
+    group?: SeededGroup;
   },
 ): Promise<LobbyDraft> {
+  if (options.group !== undefined) {
+    return seedLobbyDraftInGroup({ ...options, group: options.group });
+  }
   const {
     page,
     openContext,
@@ -382,12 +399,6 @@ export async function seedLobbyDraft(
     adminJoins = true,
     prefix = "seed",
   } = options;
-  const config = {
-    players: options.players,
-    packsPerPlayer: options.packsPerPlayer ?? 1,
-    packSize: options.packSize ?? 15,
-    picksPerPass: options.picksPerPass ?? 1,
-  };
 
   const adminName = uniqueUserName(`${prefix}_admin`);
   await loginAs(page, adminName);
@@ -398,28 +409,9 @@ export async function seedLobbyDraft(
     201,
     "POST group",
   );
-  const draft = await okJson<{ id: string }>(
-    await page.request.post(
-      `/api/groups/${encodeURIComponent(group.id)}/drafts`,
-    ),
-    201,
-    "POST draft",
-  );
-  const draftPath = `/api/drafts/${encodeURIComponent(draft.id)}`;
-
-  await importFixtureCube(page, draft.id);
-  await okJson<unknown>(
-    await page.request.patch(draftPath, { data: config }),
-    200,
-    "PATCH config",
-  );
-  await okJson<unknown>(
-    await page.request.patch(draftPath, { data: { status: "lobby" } }),
-    200,
-    "PATCH lobby",
-  );
+  const draftId = await createConfiguredDraft(page, group.id, options);
   if (adminJoins) {
-    await joinDraftViaApi(page, draft.id);
+    await joinDraftViaApi(page, draftId);
   }
 
   const seeded: SeededMember[] = [];
@@ -442,18 +434,106 @@ export async function seedLobbyDraft(
       );
       const joined = i < joinedMembers;
       if (joined) {
-        await joinDraftViaApi(member.page, draft.id);
+        await joinDraftViaApi(member.page, draftId);
       }
       seeded.push({ ...member, joined });
     }
   }
 
   return {
-    draftId: draft.id,
+    draftId,
     groupId: group.id,
     admin: { page, name: adminName, userId: adminUserId, joined: adminJoins },
     members: seeded,
   };
+}
+
+// seedLobbyDraft in an existing group, with its people.
+async function seedLobbyDraftInGroup(
+  options: DraftConfigInput & {
+    members: number;
+    joinedMembers?: number;
+    adminJoins?: boolean;
+    group: SeededGroup;
+  },
+): Promise<LobbyDraft> {
+  const { group, members, joinedMembers = 0, adminJoins = true } = options;
+  if (members > group.members.length) {
+    throw new Error(
+      `seedLobbyDraft: the group has ${group.members.length} members, ${members} needed`,
+    );
+  }
+  const page = group.admin.page;
+  const draftId = await createConfiguredDraft(page, group.groupId, options);
+  if (adminJoins) {
+    await joinDraftViaApi(page, draftId);
+  }
+  const seeded: SeededMember[] = [];
+  for (const [i, member] of group.members.slice(0, members).entries()) {
+    const joined = i < joinedMembers;
+    if (joined) {
+      await joinDraftViaApi(member.page, draftId);
+    }
+    seeded.push({ ...member, joined });
+  }
+  return {
+    draftId,
+    groupId: group.groupId,
+    admin: { ...group.admin, joined: adminJoins },
+    members: seeded,
+  };
+}
+
+// The group and the people of a seeded draft, for seedLobbyDraft's `group`.
+// The members are the players other than the admin, in seat order.
+export function groupOf(run: RunningDraft): SeededGroup {
+  return {
+    groupId: run.groupId,
+    admin: {
+      page: run.admin.page,
+      name: run.admin.name,
+      userId: run.admin.userId,
+    },
+    members: run.players
+      .filter((player) => player.userId !== run.admin.userId)
+      .map(({ page, name, userId }) => ({ page, name, userId })),
+  };
+}
+
+// A new draft in the group, with the fixture cube and the configuration,
+// moved to the lobby. Returns its id.
+async function createConfiguredDraft(
+  page: Page,
+  groupId: string,
+  options: DraftConfigInput,
+): Promise<string> {
+  const config = {
+    players: options.players,
+    packsPerPlayer: options.packsPerPlayer ?? 1,
+    packSize: options.packSize ?? 15,
+    picksPerPass: options.picksPerPass ?? 1,
+  };
+  const draft = await okJson<{ id: string }>(
+    await page.request.post(
+      `/api/groups/${encodeURIComponent(groupId)}/drafts`,
+    ),
+    201,
+    "POST draft",
+  );
+  const draftPath = `/api/drafts/${encodeURIComponent(draft.id)}`;
+
+  await importFixtureCube(page, draft.id);
+  await okJson<unknown>(
+    await page.request.patch(draftPath, { data: config }),
+    200,
+    "PATCH config",
+  );
+  await okJson<unknown>(
+    await page.request.patch(draftPath, { data: { status: "lobby" } }),
+    200,
+    "PATCH lobby",
+  );
+  return draft.id;
 }
 
 // A started draft: `players` people joined (the admin among them unless
@@ -465,6 +545,7 @@ export async function seedRunningDraft(
     openContext: () => Promise<BrowserContext>;
     adminPlays?: boolean;
     prefix?: string;
+    group?: SeededGroup;
   },
 ): Promise<RunningDraft> {
   const adminPlays = options.adminPlays ?? true;
@@ -620,6 +701,8 @@ export type DoneDraftInput = Partial<DraftConfigInput> & {
   openContext: () => Promise<BrowserContext>;
   adminPlays?: boolean;
   prefix?: string;
+  // Seed the draft in this group, with its people (see seedLobbyDraft).
+  group?: SeededGroup;
 };
 
 // A draft played to the end through the API. Defaults: 2 players, 1 pack of
@@ -676,6 +759,25 @@ export async function getPoolViaApi(
     "GET pool",
   );
   return body.cards;
+}
+
+export type DeckBasics = Partial<Record<"W" | "U" | "B" | "R" | "G", number>>;
+
+// The user of `page` saves their deck (PUT /deck, M6-T3): `main` card
+// indexes of their pool, the rest in the side.
+export async function saveDeckViaApi(
+  page: Page,
+  draftId: string,
+  main: readonly number[],
+  basics: DeckBasics = {},
+): Promise<void> {
+  await okJson<unknown>(
+    await page.request.put(`/api/drafts/${encodeURIComponent(draftId)}/deck`, {
+      data: { main, basics },
+    }),
+    200,
+    "PUT deck",
+  );
 }
 
 // ---- Matches and standings (M7, D-043) --------------------------------------

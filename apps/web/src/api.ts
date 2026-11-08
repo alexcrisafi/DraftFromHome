@@ -580,3 +580,67 @@ export function getReplay(draftId: string): Promise<ReplayResponse> {
 }
 
 // --- end M8-T3 replay ---
+
+// --- M8-T3 stats ---
+
+// GET /api/groups/:id/stats (members; D-046): totals over the done drafts of
+// the group. Thresholds and top N are applied by the page (stats-view.ts).
+export type StatsDeck = { draftId: string; finishedAt: number; colors: string };
+
+export type PlayerStats = {
+  userId: string;
+  username: string;
+  displayName: string | null;
+  drafts: number;
+  matchesWon: number;
+  matchesDrawn: number;
+  matchesLost: number;
+  gamesWon: number;
+  gamesLost: number;
+  gamesDrawn: number;
+  // Games won ÷ games played, draws included (A-003); null with no games.
+  gameWinRate: number | null;
+  decks: StatsDeck[];
+};
+
+export type PickOrderEntry = {
+  cardKey: string;
+  name: string;
+  avgPick: number;
+  picks: number;
+};
+
+export type FirstPickEntry = { cardKey: string; name: string; count: number };
+
+export type ColorStats = {
+  colors: string;
+  decks: number;
+  matchesWon: number;
+  matchesDrawn: number;
+  matchesLost: number;
+  winRate: number | null;
+};
+
+export type MainCardStats = {
+  cardKey: string;
+  name: string;
+  decks: number;
+  matchesWon: number;
+  matchesDrawn: number;
+  matchesLost: number;
+  winRate: number | null;
+};
+
+export type GroupStats = {
+  players: PlayerStats[];
+  pickOrder: PickOrderEntry[];
+  firstPicks: FirstPickEntry[];
+  colors: ColorStats[];
+  mainCards: MainCardStats[];
+};
+
+export function getGroupStats(groupId: string): Promise<GroupStats> {
+  return request<GroupStats>("GET", `/api/groups/${segment(groupId)}/stats`);
+}
+
+// --- end M8-T3 stats ---
