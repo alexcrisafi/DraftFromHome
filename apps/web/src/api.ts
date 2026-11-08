@@ -539,3 +539,44 @@ export async function postNotPlayed(matchId: string): Promise<MatchView> {
 }
 
 // --- end M7-T4 matches and standings ---
+
+// --- M8-T3 replay ---
+
+// A seated player of GET /api/drafts/:id/replay, in seat order.
+export type ReplayPlayer = {
+  seatNo: number;
+  userId: string;
+  username: string;
+  displayName: string | null;
+};
+
+// One decision of a seat (D-046): the pack it saw before the decision and
+// the cards it took. `seatPickNo` counts the decisions of the seat from 1.
+export type ReplayStep = {
+  seatNo: number;
+  seatPickNo: number;
+  round: number;
+  pickNo: number;
+  packOriginSeat: number;
+  pack: number[];
+  taken: number[];
+  pickedAt: number;
+};
+
+// GET /api/drafts/:id/replay (members, 409 draft_not_done before the end;
+// A-034): the cards of the steps once each, the steps in log order.
+export type ReplayResponse = {
+  config: DraftConfig;
+  players: ReplayPlayer[];
+  cards: PackCard[];
+  steps: ReplayStep[];
+};
+
+export function getReplay(draftId: string): Promise<ReplayResponse> {
+  return request<ReplayResponse>(
+    "GET",
+    `/api/drafts/${segment(draftId)}/replay`,
+  );
+}
+
+// --- end M8-T3 replay ---

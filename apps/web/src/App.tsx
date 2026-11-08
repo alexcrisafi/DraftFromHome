@@ -14,6 +14,7 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { PickPage } from "./pages/PickPage";
 import { PoolPage } from "./pages/PoolPage";
 import { PoolsPage } from "./pages/PoolsPage";
+import { ReplayPage } from "./pages/ReplayPage";
 import { SessionProvider, useSession } from "./session";
 
 export function App() {
@@ -92,6 +93,11 @@ function Routes({ user }: { user: User | null }) {
       <Route path="/d/:id/matches">
         {(params) => (
           <MatchesPage key={params.id} draftId={params.id} user={user} />
+        )}
+      </Route>
+      <Route path="/d/:id/replay">
+        {(params) => (
+          <ReplayPage key={params.id} draftId={params.id} user={user} />
         )}
       </Route>
       <Route path="/d/:id">

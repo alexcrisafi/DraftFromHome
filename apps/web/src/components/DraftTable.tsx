@@ -5,7 +5,7 @@
 // computed with the server time. A tap on a seat opens its detail. Players
 // also get the info bar and the way to the pick screen. At the end players
 // get their pool and deck, the admin the lists of everyone (M6-T4, D-042),
-// every member the matches and the standings (M7-T4).
+// every member the matches, the standings (M7-T4) and the replay (M8-T3).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -233,11 +233,17 @@ export function DraftTable({
         </>
       )}
       {table.me === null && done && <p>Il draft è finito.</p>}
-      {/* M7-T4: every member reaches the matches and the standings. */}
+      {/* M7-T4, M8-T3: every member reaches the matches, the standings
+          and the replay (A-034). */}
       {done && (
-        <Link href={`/d/${draftId}/matches`} className="button">
-          Partite e classifica
-        </Link>
+        <>
+          <Link href={`/d/${draftId}/matches`} className="button">
+            Partite e classifica
+          </Link>
+          <Link href={`/d/${draftId}/replay`} className="button">
+            Replay
+          </Link>
+        </>
       )}
       {/* D-042: an admin who plays sees the lists only at the end. */}
       {isAdmin && (done || table.me === null) && (
