@@ -30,8 +30,8 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M3-T4 | Schermata di setup | done | 097ea7a | Import e configurazione insieme (~1080 righe). UI review rimandata alla review di M4 (notte, priorità prototipo). |
 | M4-T1 | Lobby e avvio | doing | | AC1–AC4 fatti (dc06eda); AC5 dopo M2-T4 (D-039). |
 | M4-T2 | API del draft | done | 8aa2f80 | packView nel motore; done con conteggio SQL nel batch (D-040). 1 ciclo correttivo. |
-| M4-T3 | Tavolo ovale e barra informazioni | done | | Propria sedia in basso, orario; attesa con ora del server (D-041). |
-| M4-T4 | Schermata del pick | doing | | |
+| M4-T3 | Tavolo ovale e barra informazioni | done | b5d9929 | Propria sedia in basso, orario; attesa con ora del server (D-041). |
+| M4-T4 | Schermata del pick | done | | Carta di testo se l'immagine non carica (A-021). |
 | M4-T5 | Draft completo end-to-end | todo | | |
 | M4-T6 | Schermata della lobby | done | e9bb7f0 | Aggiunto il 8/11 (D-039). usePolling condiviso (D-041). |
 | M5-T1 | Costruzione dei messaggi | todo | | |

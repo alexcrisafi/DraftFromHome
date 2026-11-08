@@ -9,6 +9,7 @@ import { GroupPage } from "./pages/GroupPage";
 import { HomePage } from "./pages/HomePage";
 import { InvitePage } from "./pages/InvitePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { PickPage } from "./pages/PickPage";
 import { SessionProvider, useSession } from "./session";
 
 export function App() {
@@ -62,6 +63,11 @@ function Routes({ user }: { user: User | null }) {
       <Route path="/g/:id">
         {(params) => (
           <GroupPage key={params.id} groupId={params.id} user={user} />
+        )}
+      </Route>
+      <Route path="/d/:id/pick">
+        {(params) => (
+          <PickPage key={params.id} draftId={params.id} user={user} />
         )}
       </Route>
       <Route path="/d/:id">

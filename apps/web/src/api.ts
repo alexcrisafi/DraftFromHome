@@ -331,3 +331,51 @@ export function getTable(draftId: string): Promise<TableResponse> {
 }
 
 // --- end M4-T3 table ---
+
+// --- M4-T4 pick ---
+
+// A card of the pack in hand (D-040). The image URLs come from the catalog
+// (D-024, D-025); null when the catalog has none.
+export type PackCard = {
+  cardIdx: number;
+  name: string;
+  manaCost: string | null;
+  typeLine: string | null;
+  cmc: number | null;
+  colors: string[];
+  imageUrl: string | null;
+  backImageUrl: string | null;
+};
+
+// GET /api/drafts/:id/pack and POST /api/drafts/:id/picks (D-040). `pickNo`
+// counts decisions (A-011).
+export type PackResponse =
+  | { pack: null }
+  | {
+      seatPickNo: number;
+      pack: {
+        round: number;
+        pickNo: number;
+        picksPerPass: number;
+        cards: PackCard[];
+      };
+    };
+
+export type PickInput = { seatPickNo: number; cardIdxs: number[] };
+
+export function getPack(draftId: string): Promise<PackResponse> {
+  return request<PackResponse>("GET", `/api/drafts/${segment(draftId)}/pack`);
+}
+
+export function postPick(
+  draftId: string,
+  pick: PickInput,
+): Promise<PackResponse> {
+  return request<PackResponse>(
+    "POST",
+    `/api/drafts/${segment(draftId)}/picks`,
+    pick,
+  );
+}
+
+// --- end M4-T4 pick ---

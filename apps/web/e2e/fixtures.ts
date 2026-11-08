@@ -131,6 +131,15 @@ export const CARD_IMAGE_HEIGHT = 680;
 // real card image carries, so a screenshot shows when the UI covers it.
 export const CARD_IMAGE_CREDIT = "Illus. Fixture Artist ™ & ©";
 
+// The SVG is XML: a bare "&" or "<" in text makes the browser reject the image.
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 const CARD_IMAGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_IMAGE_WIDTH}" height="${CARD_IMAGE_HEIGHT}" viewBox="0 0 ${CARD_IMAGE_WIDTH} ${CARD_IMAGE_HEIGHT}">
 <rect width="${CARD_IMAGE_WIDTH}" height="${CARD_IMAGE_HEIGHT}" rx="24" fill="#2b2b2b"/>
 <rect x="20" y="20" width="448" height="40" fill="#d9d2c0"/>
@@ -138,7 +147,7 @@ const CARD_IMAGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_IM
 <rect x="20" y="70" width="448" height="330" fill="#6b8fb3"/>
 <rect x="20" y="410" width="448" height="200" fill="#e8e2d0"/>
 <rect x="0" y="626" width="${CARD_IMAGE_WIDTH}" height="54" fill="#000"/>
-<text x="24" y="660" font-family="sans-serif" font-size="22" fill="#fff">${CARD_IMAGE_CREDIT}</text>
+<text x="24" y="660" font-family="sans-serif" font-size="22" fill="#fff">${escapeXml(CARD_IMAGE_CREDIT)}</text>
 </svg>`;
 
 // Answers every card image request with the local SVG, so no image ever
