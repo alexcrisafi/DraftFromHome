@@ -476,6 +476,10 @@ select {
   line-height: 1;
 }
 
+.table {
+  --own-seat-width: 104px;
+}
+
 .seat {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -515,28 +519,39 @@ select {
   box-shadow: 0 0 0 3px var(--color-primary);
 }
 
-.seat-me {
-  position: absolute;
-  top: -6px;
-  right: -14px;
-  padding: 0 5px;
-  border-radius: var(--radius-full);
-  background: var(--color-text);
-  color: var(--color-surface);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 16px;
+/* The own seat opens nothing (D-063). Wider than the others, so a name up
+   to 8 letters shows whole next to «(tu)» (A-063); it sits alone at the
+   bottom of the table, clear of its neighbours. */
+div.seat {
+  width: var(--own-seat-width);
+  cursor: default;
 }
 
+/* As wide as its text, never wider than the seat (M10-T13-AC8). Only the
+   name is cut with the ellipsis: «(tu)» always stays whole (D-063). */
 .seat-name {
-  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+  width: auto;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  /* Taller than the glyphs, so the text stays inside the light box. */
+  line-height: 18px;
+}
+
+.seat-name-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow-wrap: normal;
-  font-size: var(--font-sm);
-  font-weight: 600;
-  line-height: 1.2;
+}
+
+.seat-you {
+  flex-shrink: 0;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 /* Name and wait stay readable over the rim of the oval. */
@@ -573,38 +588,57 @@ select {
   background: var(--color-surface);
 }
 
-.info-bar {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-}
-
-.info-item {
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.info-item dt {
-  color: var(--color-muted);
-  font-size: 12px;
-}
-
-.info-item dd {
-  margin: 0;
-  font-weight: 700;
-}
-
-.info-towards {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* The packs queued at a seat (D-063, A-063): centred at an offset from
+   the seat centre, towards the table centre (table-layout.ts,
+   packStackOffset, which also holds the sizes below: 3 backs are 24 x 19
+   px, «+N» sits on the top-right corner of the top one). */
+.seat-packs {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  width: max-content;
   white-space: nowrap;
-  overflow-wrap: normal;
-  font-size: var(--font-sm);
+  pointer-events: none;
+}
+
+/* The back of a pack; the next one overlaps it. */
+.pack-back {
+  flex-shrink: 0;
+  width: 14px;
+  height: 19px;
+  border: 1.5px solid #f5e6c8;
+  border-radius: 3px;
+  background: #8a5a2b;
+}
+
+.pack-back + .pack-back {
+  margin-left: -9px;
+}
+
+/* A-063: a small badge in the top-right corner of the stack, over the top
+   back only, so the backs underneath stay countable. White on the
+   anthracite of the table (D-054). It sticks out of the backs by
+   PACK_MORE_OVERHANG_PX (table-layout.ts) up and to the right. */
+.pack-more {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  padding: 0 2px;
+  border: 1px solid #f5e6c8;
+  border-radius: var(--radius-full);
+  background: var(--color-table);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 10px;
+}
+
+/* D-063: pack and pick under the table, for players only. */
+.info-line {
+  margin: 0;
   font-weight: 600;
+  text-align: center;
 }
 
 /* --- end M4-T3 table --- */

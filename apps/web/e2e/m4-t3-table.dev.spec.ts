@@ -21,24 +21,25 @@ import {
 // UI contract (texts in Italian), draft page /d/<id> with status running or
 // done, for every member of the group:
 // - an element with aria-label «Tavolo» holds one seat per player. A seat is
-//   a <button data-seat="<seatNo>" data-lit="true|false">, with the avatar
-//   initials and, below them, the display name of the player (A-021: global
-//   name, else username). The DOM text holds the full name; CSS may cut it.
+//   an element [data-seat="<seatNo>"][data-lit="true|false"], with the
+//   avatar initials and, below them, the display name of the player (A-021:
+//   global name, else username). The DOM text holds the full name; CSS may
+//   cut it. Another player's seat is a <button>; the own seat is not
+//   interactive (D-063, M10-T13-AC7).
 // - A lit seat always shows its wait, without «da» (D-060, M10-T10-AC1):
 //   «ora», «5 min», «3 h», «2 g», computed with the server time (`now` of
 //   GET /table, D-041). An unlit seat shows no wait.
-// - The own seat carries a «tu» marker and sits at the bottom; the other
-//   seats follow in seat order, clockwise (D-041).
-// - Tapping a seat toggles a detail: aria-expanded "false" ↔ "true" (A-012).
+// - The own seat sits at the bottom and its name reads «<nome> (tu)», with
+//   «(tu)» in its own element (D-063, M10-T13-AC6); the other seats follow
+//   in seat order, clockwise (D-041).
+// - Tapping another seat toggles a detail: aria-expanded "false" ↔ "true"
+//   (A-012).
 // - The oval rim is [data-testid="table-oval"], border-radius 50%.
-// - Players only: <dl aria-label="Informazioni"> with the terms (<dt>) and
-//   values (<dd>) «Pacchetto» («r di R»), «Pick» («p di P», decisions,
-//   A-011), «Direzione» (an arrow ↻ or ↺), «Carte prese», «Carte in mano»,
-//   «Pacchetti in coda» (head pack included, A-017). With packs in the queue
-//   a link «Scegli le carte» to /d/<id>/pick, otherwise the text «In attesa
-//   di un pacchetto».
+// - Players only: one line under the table, «Pacchetto r di R · Pick p di
+//   P» (D-063, M10-T13-AC1; the old info bar, M4-T3-AC4, is struck). With
+//   packs in the queue a link «Scegli le carte» to /d/<id>/pick.
 // - A member who does not play reads «Non giochi in questo draft» and has
-//   no info bar.
+//   no line.
 // - The page loads GET /table again every 30 s and when it returns to the
 //   foreground (D-041).
 
@@ -46,7 +47,7 @@ const PHONE_WIDTH = 390;
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
 const POLL_MS = 30_000;
-const OWN_SEAT_MARKER = /^\(?tu\)?$/;
+const INFO_LINE = /^Pacchetto \d+ di \d+ · Pick \d+ di \d+$/;
 
 function pathnameOf(url: string): string {
   return new URL(url).pathname;
@@ -57,26 +58,20 @@ function tableOf(page: Page): Locator {
 }
 
 function seatsOf(page: Page): Locator {
-  return tableOf(page).locator("button[data-seat]");
+  return tableOf(page).locator("[data-seat]");
 }
 
 function seatOf(page: Page, seatNo: number): Locator {
-  return tableOf(page).locator(`button[data-seat="${seatNo}"]`);
+  return tableOf(page).locator(`[data-seat="${seatNo}"]`);
 }
 
 function waitTextOf(seat: Locator): Locator {
   return seat.getByText(/^(ora|\d+ (min|h|g))$/);
 }
 
-function infoBarOf(page: Page): Locator {
-  return page.locator('dl[aria-label="Informazioni"]');
-}
-
-// The <dd> right after the <dt> with exactly this text.
-function infoValue(page: Page, term: string): Locator {
-  return infoBarOf(page).locator(
-    `xpath=.//dt[normalize-space()="${term}"]/following-sibling::dd[1]`,
-  );
+// The info line of a player (D-063, M10-T13-AC1).
+function infoLineOf(page: Page): Locator {
+  return page.getByText(INFO_LINE);
 }
 
 async function openTable(page: Page, draftId: string): Promise<void> {
@@ -186,10 +181,10 @@ test.describe("M4-T3 oval table", () => {
       expect(centreOf(nameBox).y).toBeGreaterThan(centreOf(seatBox).y);
     }
 
-    // The own seat carries «tu»; the others do not.
+    // The own seat's name carries «(tu)» (D-063); the others do not.
     for (const player of run.players) {
       await expect(
-        seatOf(view, player.seatNo).getByText(OWN_SEAT_MARKER),
+        seatOf(view, player.seatNo).getByText("(tu)", { exact: true }),
       ).toHaveCount(player.seatNo === viewer.seatNo ? 1 : 0);
     }
 
@@ -448,137 +443,7 @@ test.describe("M4-T3 wait times", () => {
 
 // ---- AC4 ------------------------------------------------------------------
 
-async function expectInfoBar(
-  page: Page,
-  values: {
-    pack: string;
-    pick: string;
-    taken: string;
-    inHand: string;
-    queued: string;
-  },
-): Promise<void> {
-  await expect(infoBarOf(page)).toBeVisible();
-  await expect(infoValue(page, "Pacchetto")).toHaveText(values.pack);
-  await expect(infoValue(page, "Pick")).toHaveText(values.pick);
-  await expect(infoValue(page, "Direzione")).toHaveText(/[↻↺]/);
-  await expect(infoValue(page, "Carte prese")).toHaveText(values.taken);
-  await expect(infoValue(page, "Carte in mano")).toHaveText(values.inHand);
-  await expect(infoValue(page, "Pacchetti in coda")).toHaveText(values.queued);
-}
-
-async function expectInfoBarFollowsApi(
-  page: Page,
-  draftId: string,
-): Promise<void> {
-  const table = await getTableViaApi(page, draftId);
-  if (table.me === null) {
-    throw new Error("the viewer has no seat");
-  }
-  const { info } = table.me;
-  await expectInfoBar(page, {
-    pack: `${info.round} di ${info.totalRounds}`,
-    pick: `${info.pick} di ${info.totalPicks}`,
-    taken: String(info.cardsTaken),
-    inHand: String(info.cardsInHand),
-    queued: String(info.packsInQueue),
-  });
-}
-
-test.describe("M4-T3 info bar", () => {
-  test("M4-T3-AC4: the bar shows pack and pick, direction, cards taken, cards in hand and queued packs", async ({
-    page,
-    openContext,
-  }) => {
-    const run = await seedRunningDraft({
-      page,
-      openContext,
-      prefix: "m4t3_ac4",
-      players: 3,
-      packsPerPlayer: 2,
-      packSize: 5,
-      picksPerPass: 1,
-    });
-    const viewer = playerAt(run, 0);
-    const upstream = playerAt(run, run.players.length - 1);
-    const view = viewer.page;
-    const pickLink = view.getByRole("link", { name: "Scegli le carte" });
-    const waiting = view.getByText("In attesa di un pacchetto");
-
-    // Start: pack 1 of 2, pick 1 of 5, nothing taken, 5 cards, 1 pack.
-    await openTable(view, run.draftId);
-    await expectInfoBar(view, {
-      pack: "1 di 2",
-      pick: "1 di 5",
-      taken: "0",
-      inHand: "5",
-      queued: "1",
-    });
-    await expectInfoBarFollowsApi(view, run.draftId);
-    await expect(pickLink).toHaveAttribute("href", `/d/${run.draftId}/pick`);
-    await expect(waiting).toHaveCount(0);
-    await view.screenshot({
-      path: "test-results/m4-t3-ac4-start.png",
-      fullPage: true,
-    });
-
-    // The viewer picks: pick 2 of 5, 1 taken, no pack in hand.
-    await pickViaApi(view, run.draftId);
-    await openTable(view, run.draftId);
-    await expectInfoBar(view, {
-      pack: "1 di 2",
-      pick: "2 di 5",
-      taken: "1",
-      inHand: "0",
-      queued: "0",
-    });
-    await expectInfoBarFollowsApi(view, run.draftId);
-    await expect(pickLink).toHaveCount(0);
-    await expect(waiting).toBeVisible();
-    await view.screenshot({
-      path: "test-results/m4-t3-ac4-waiting.png",
-      fullPage: true,
-    });
-
-    // The upstream seat picks: its pack (4 cards) reaches the viewer.
-    await pickViaApi(upstream.page, run.draftId);
-    await openTable(view, run.draftId);
-    await expectInfoBar(view, {
-      pack: "1 di 2",
-      pick: "2 di 5",
-      taken: "1",
-      inHand: "4",
-      queued: "1",
-    });
-    await expectInfoBarFollowsApi(view, run.draftId);
-    await expect(pickLink).toBeVisible();
-    await expect(waiting).toHaveCount(0);
-  });
-
-  test("M4-T3-AC4: a member who does not play sees the table without the info bar", async ({
-    page,
-    openContext,
-  }) => {
-    const run = await seedRunningDraft({
-      page,
-      openContext,
-      prefix: "m4t3_ac4_np",
-      players: 3,
-      packsPerPlayer: 1,
-      packSize: 5,
-      picksPerPass: 1,
-      adminPlays: false,
-    });
-    await openTable(page, run.draftId);
-    await expect(seatsOf(page)).toHaveCount(run.players.length);
-    await expect(page.getByText("Non giochi in questo draft")).toBeVisible();
-    await expect(infoBarOf(page)).toHaveCount(0);
-    await expect(
-      page.getByRole("link", { name: "Scegli le carte" }),
-    ).toHaveCount(0);
-    await expect(tableOf(page).getByText(OWN_SEAT_MARKER)).toHaveCount(0);
-  });
-});
+// M4-T3-AC4 (the info bar) is struck by D-063: see m10-t13-table-essentials.
 
 // ---- AC5 ------------------------------------------------------------------
 
@@ -677,7 +542,7 @@ test.describe("M4-T3 phone width", () => {
 
     await openTable(page, run.draftId);
     await expect(seatsOf(page)).toHaveCount(8);
-    await expect(infoBarOf(page)).toBeVisible();
+    await expect(infoLineOf(page)).toBeVisible();
     for (const player of run.players) {
       const seat = seatOf(page, player.seatNo);
       await expect(

@@ -28,7 +28,8 @@ import {
 //   N = (seatPickNo − 1) × picksPerPass, the cards picked so far;
 // - table /d/<id> while the draft runs, for a player only: the same button,
 //   with N = «carte prese» (info.cardsTaken of GET /table), both with a pack
-//   to pick and while waiting. A member who does not play has no button. At
+//   to pick and while waiting (no «Scegli le carte», the own seat
+//   [data-seat] unlit: D-063). A member who does not play has no button. At
 //   the end the button is gone and the link «Le tue carte» stays;
 // - the button opens, on the same page, a modal dialog (native <dialog>,
 //   showModal) with accessible name «Le mie carte». Its data comes only from
@@ -60,7 +61,6 @@ const PHONE_WIDTH = 390;
 const CARD_RATIO = CARD_IMAGE_WIDTH / CARD_IMAGE_HEIGHT;
 const RATIO_TOLERANCE = 0.03;
 const EMPTY_TEXT = "Nessuna carta scelta finora.";
-const WAITING_TEXT = "In attesa di un pacchetto";
 
 // ---- Expected order (A-023) -------------------------------------------------
 
@@ -829,7 +829,13 @@ test.describe("D-049 picked cards on the table", () => {
     expect(table.me?.info.packsInQueue).toBe(0);
     const taken = table.me?.info.cardsTaken ?? -1;
     expect(taken).toBe(1);
-    await expect(view.getByText(WAITING_TEXT)).toBeVisible();
+    // Waiting (D-063): no «Scegli le carte» and the own seat unlit.
+    await expect(
+      view.getByRole("link", { name: "Scegli le carte", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      view.locator(`[aria-label="Tavolo"] [data-seat="${viewer.seatNo}"]`),
+    ).toHaveAttribute("data-lit", "false");
     await expect(myCardsButton(view, taken)).toBeVisible();
     await myCardsButton(view, taken).click();
     await expect(dialog).toBeVisible();

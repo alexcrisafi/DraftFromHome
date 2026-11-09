@@ -1,6 +1,6 @@
-// Pure helpers of the oval table (M4-T3, D-041): where each seat sits, how
-// a wait and an arrival time read (D-060, A-055) and which arrow shows the
-// passing direction.
+// Pure helpers of the oval table (M4-T3, D-041): where each seat and its
+// pack stack sit (D-063, A-063), how a wait, a queue and an arrival time
+// read (D-060, A-055) and which arrow shows the passing direction.
 import type { PassDirection } from "./api";
 
 // Seat centres on an ellipse, in % of the table box. The seats sit a little
@@ -33,6 +33,78 @@ export function seatPositions(
     });
   }
   return positions;
+}
+
+// The table box is 6 wide and 7 tall (styles.css, .table): one % of its
+// height is this many % of its width.
+export const TABLE_HEIGHT_PER_WIDTH = 7 / 6;
+
+// The boxes the stack placement keeps apart, in px (styles.css): a seat
+// (.seat, its empty wait line included) and the widest stack, three pack
+// backs (.seat-packs) with the «+N» badge sticking out of their top-right
+// corner (.pack-more, A-063).
+export const SEAT_BOX_WIDTH_PX = 84;
+export const SEAT_BOX_HEIGHT_PX = 82;
+export const STACK_WIDTH_PX = 24;
+export const STACK_HEIGHT_PX = 19;
+// How far «+N» sticks out of the backs, up and to the right (.pack-more,
+// top and right).
+export const PACK_MORE_OVERHANG_PX = 4;
+// Space between the seat box and its stack.
+export const STACK_GAP_PX = 3;
+
+// A seat below the centre has the label «Pacchetto X di Y» between it and
+// the centre: its stack leans that much less sideways than the ray to the
+// centre, so it sits over the seat, clear of the label and of the rim.
+export const LOWER_STACK_SIDEWAYS_FACTOR = 0.5;
+
+export type StackOffset = { xPx: number; yPx: number };
+
+// Where the centre of a seat's pack backs sits, in px from the seat centre
+// (D-063, A-063). The whole stack, «+N» included, is centred along the ray
+// from the seat towards the table centre, just past the edge of the seat
+// box, so the stack stays attached to its seat and lies on the oval. The
+// direction does not depend on the table width.
+export function packStackOffset(position: SeatPosition): StackOffset {
+  let ux = 50 - position.leftPercent;
+  let uy = (50 - position.topPercent) * TABLE_HEIGHT_PER_WIDTH;
+  if (uy < 0) {
+    ux *= LOWER_STACK_SIDEWAYS_FACTOR;
+  }
+  const length = Math.hypot(ux, uy);
+  if (length === 0) {
+    return { xPx: 0, yPx: 0 };
+  }
+  ux /= length;
+  uy /= length;
+  // The distance at which the whole stack box just clears the seat box.
+  const halfX =
+    (SEAT_BOX_WIDTH_PX + STACK_WIDTH_PX + PACK_MORE_OVERHANG_PX) / 2 +
+    STACK_GAP_PX;
+  const halfY =
+    (SEAT_BOX_HEIGHT_PX + STACK_HEIGHT_PX + PACK_MORE_OVERHANG_PX) / 2 +
+    STACK_GAP_PX;
+  const distance = Math.min(
+    Math.abs(ux) > 1e-9 ? halfX / Math.abs(ux) : Infinity,
+    Math.abs(uy) > 1e-9 ? halfY / Math.abs(uy) : Infinity,
+  );
+  // The backs sit left of and below the centre of the whole stack: the
+  // badge sticks out up and to the right.
+  const shift = PACK_MORE_OVERHANG_PX / 2;
+  const round = (value: number): number => Math.round(value * 10) / 10;
+  return {
+    xPx: round(distance * ux - shift),
+    yPx: round(distance * uy + shift),
+  };
+}
+
+// A stack draws one pack back per queued pack up to this many, then «+N»
+// (A-063).
+export const MAX_DRAWN_PACKS = 3;
+
+// «1 pacchetto in coda», «2 pacchetti in coda» (D-063).
+export function queuePhrase(packs: number): string {
+  return packs === 1 ? "1 pacchetto in coda" : `${packs} pacchetti in coda`;
 }
 
 const MINUTE_MS = 60_000;
@@ -102,6 +174,9 @@ function zonedParts(at: number, format: Intl.DateTimeFormat): ZonedParts {
   };
 }
 
+// «alle» and the time never break apart (M10-T13-AC9).
+const AT = "alle\u00a0";
+
 // When a pack arrived, in the user's time zone (D-060, A-055): «alle 14:32»
 // on the same calendar date as `now`, else «il 7 nov alle 14:32».
 export function arrivalPhrase(
@@ -112,22 +187,13 @@ export function arrivalPhrase(
   const format = zonedFormat(timeZone);
   const arrival = zonedParts(at, format);
   if (arrival.date === zonedParts(now, format).date) {
-    return `alle ${arrival.time}`;
+    return `${AT}${arrival.time}`;
   }
   const article = ELIDED_DAYS.has(arrival.day) ? "l'" : "il ";
-  return `${article}${arrival.day} ${arrival.month} alle ${arrival.time}`;
+  return `${article}${arrival.day} ${arrival.month} ${AT}${arrival.time}`;
 }
 
 // Direction 1 passes to seat + 1, which is clockwise on this table.
 export function directionSymbol(direction: PassDirection): string {
   return direction === 1 ? "↻" : "↺";
-}
-
-// The seat that receives the packs of `seatNo` in this round.
-export function nextSeat(
-  seatNo: number,
-  direction: PassDirection,
-  count: number,
-): number {
-  return (seatNo + direction + count) % count;
 }

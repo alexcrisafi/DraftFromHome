@@ -16,20 +16,22 @@ import {
 // localhost.
 //
 // UI contract (texts in Italian), draft page /d/<id>:
-// - A seat is a <button data-seat="<seatNo>" data-lit="true|false"> inside
-//   the element with aria-label «Tavolo» (M4-T3).
+// - A seat is an element [data-seat="<seatNo>"][data-lit="true|false"]
+//   inside the element with aria-label «Tavolo» (M4-T3). Another player's
+//   seat is a <button>; the own seat is not interactive and has no detail
+//   (D-063, M10-T13-AC7).
 // - Under a lit seat only the wait, without «da»: «ora» under a minute, then
 //   «N min», «N h», «N g», rounded down, computed with `now` of GET /table
 //   (server time, D-041). An unlit seat shows no wait.
-// - Tapping a seat opens its detail, the element named by the seat's
+// - Tapping another seat opens its detail, the element named by the seat's
 //   aria-controls. Lit seat: «Tocca a <nome> da 3 h (pacchetto arrivato alle
 //   14:32).», another day in the user's time zone «… (pacchetto arrivato il
 //   7 nov alle 14:32).», under a minute «Tocca a <nome>: pacchetto appena
-//   arrivato.». Own seat: «Tocca a te …». Unlit seat: «Nessun pacchetto da
-//   scegliere.».
-// - Accessible name of a seat: «<nome>, di turno da 3 h», «<nome>, di turno:
-//   pacchetto appena arrivato» or «<nome>, ha scelto»; the own seat also
-//   carries «(tu)».
+//   arrivato.». Unlit seat: «Nessun pacchetto da scegliere.».
+// - Accessible name of a seat: «<nome>, di turno da 3 h, 2 pacchetti in
+//   coda», «<nome>, di turno: pacchetto appena arrivato, 1 pacchetto in
+//   coda» or «<nome>, ha scelto» (D-063, M10-T13-AC5); the own seat starts
+//   with «<nome> (tu), …» (M10-T13-AC6).
 //
 // Time: the test rewrites GET /table so `now` is a fixed instant and each
 // lit seat's head pack arrived `age` ms before it. The browser runs in
@@ -60,11 +62,11 @@ function tableOf(page: Page): Locator {
 }
 
 function seatsOf(page: Page): Locator {
-  return tableOf(page).locator("button[data-seat]");
+  return tableOf(page).locator("[data-seat]");
 }
 
 function seatOf(page: Page, seatNo: number): Locator {
-  return tableOf(page).locator(`button[data-seat="${seatNo}"]`);
+  return tableOf(page).locator(`[data-seat="${seatNo}"]`);
 }
 
 function playerAt(run: RunningDraft, index: number): SeededPlayer {
@@ -79,15 +81,12 @@ function nameOf(player: SeededPlayer): string {
   return displayNameOf(player.name);
 }
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-// The accessible name of the own seat: «(tu)» after the name or at the end.
-function ownSeatName(name: string, state: string): RegExp {
-  const n = escapeRegExp(name);
-  const s = escapeRegExp(state);
-  return new RegExp(`^(${n} \\(tu\\), ${s}|${n}, ${s} \\(tu\\))$`);
+// «, 1 pacchetto in coda», «, 2 pacchetti in coda»; nothing with 0 (D-063).
+function queuePart(packs: number): string {
+  if (packs === 0) {
+    return "";
+  }
+  return packs === 1 ? ", 1 pacchetto in coda" : `, ${packs} pacchetti in coda`;
 }
 
 // Rewrites GET /table: `now` is the fixed server instant and every lit seat
@@ -350,56 +349,49 @@ test.describe("M10-T10 seat detail", () => {
 
 // ---- AC4 ------------------------------------------------------------------
 
-test.describe("M10-T10 own seat detail", () => {
-  test("M10-T10-AC4: the own seat says «Tocca a te …»; an unlit seat says «Nessun pacchetto da scegliere.»", async ({
+test.describe("M10-T10 unlit seat detail", () => {
+  test("M10-T10-AC4: an unlit seat says «Nessun pacchetto da scegliere.»; the own seat has no detail", async ({
     page,
     openContext,
   }) => {
     const run = await seedThreePlayers(page, openContext, "m10t10_ac4");
     const viewer = playerAt(run, 0);
+    const other = playerAt(run, 1);
     const view = viewer.page;
     const clock: ServerClock = {
       now: SERVER_NOW,
-      ages: new Map([[viewer.seatNo, 3 * HOUR_MS]]),
+      ages: new Map([[other.seatNo, 3 * HOUR_MS]]),
     };
     await fakeServerClock(view, clock);
 
-    // Lit, 3 h.
+    // Another player picks and has no pack.
+    await pickViaApi(other.page, run.draftId);
     await openTable(view, run.draftId);
-    let detail = await openDetail(view, viewer.seatNo);
-    await expect(
-      detail.getByText("Tocca a te da 3 h (pacchetto arrivato alle 14:32).", {
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(detail).not.toContainText(nameOf(viewer) + " da");
-
-    // Lit, under a minute.
-    clock.ages = new Map([[viewer.seatNo, 10 * SECOND_MS]]);
-    await openTable(view, run.draftId);
-    detail = await openDetail(view, viewer.seatNo);
-    await expect(
-      detail.getByText("Tocca a te: pacchetto appena arrivato.", {
-        exact: true,
-      }),
-    ).toBeVisible();
-
-    // Unlit: the viewer picks and has no pack.
-    await pickViaApi(view, run.draftId);
-    await openTable(view, run.draftId);
-    await expect(seatOf(view, viewer.seatNo)).toHaveAttribute(
+    await expect(seatOf(view, other.seatNo)).toHaveAttribute(
       "data-lit",
       "false",
     );
-    detail = await openDetail(view, viewer.seatNo);
+    const detail = await openDetail(view, other.seatNo);
     await expect(
       detail.getByText("Nessun pacchetto da scegliere.", { exact: true }),
     ).toBeVisible();
     await expect(detail).not.toContainText("Tocca a");
     await view.screenshot({
-      path: "test-results/m10-t10-ac4-own-unlit.png",
+      path: "test-results/m10-t10-ac4-unlit.png",
       fullPage: true,
     });
+
+    // The own seat opens no detail (D-063, M10-T13-AC7).
+    await seatOf(view, other.seatNo).click();
+    await expect(seatOf(view, other.seatNo)).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    const own = seatOf(view, viewer.seatNo);
+    await expect(own).not.toHaveAttribute("aria-expanded");
+    await own.click();
+    await expect(view.locator("#seat-detail")).toHaveCount(0);
+    await expect(view.getByText(/Tocca a te/)).toHaveCount(0);
   });
 });
 
@@ -413,7 +405,7 @@ async function expectNoOldTexts(page: Page): Promise<void> {
 }
 
 test.describe("M10-T10 accessible names", () => {
-  test("M10-T10-AC5: seats are named «<nome>, di turno da 3 h», «… di turno: pacchetto appena arrivato», «… ha scelto», the own one with «(tu)»; no «deve scegliere» nor «da poco»", async ({
+  test("M10-T10-AC5: seats are named «<nome>, di turno da 3 h, N pacchetti in coda», «… di turno: pacchetto appena arrivato, …», «… ha scelto», the own one with «(tu)»; no «deve scegliere» nor «da poco»", async ({
     page,
     openContext,
   }) => {
@@ -434,13 +426,13 @@ test.describe("M10-T10 accessible names", () => {
 
     await openTable(view, run.draftId);
     await expect(seatOf(view, viewer.seatNo)).toHaveAccessibleName(
-      ownSeatName(nameOf(viewer), "di turno da 3 h"),
+      `${nameOf(viewer)} (tu), di turno da 3 h${queuePart(1)}`,
     );
     await expect(seatOf(view, second.seatNo)).toHaveAccessibleName(
-      `${nameOf(second)}, di turno da 3 h`,
+      `${nameOf(second)}, di turno da 3 h${queuePart(1)}`,
     );
     await expect(seatOf(view, third.seatNo)).toHaveAccessibleName(
-      `${nameOf(third)}, di turno: pacchetto appena arrivato`,
+      `${nameOf(third)}, di turno: pacchetto appena arrivato${queuePart(1)}`,
     );
     // With a detail open, too.
     await openDetail(view, third.seatNo);
@@ -464,9 +456,13 @@ test.describe("M10-T10 accessible names", () => {
       "false",
     );
     await expect(seatOf(view, viewer.seatNo)).toHaveAccessibleName(
-      ownSeatName(nameOf(viewer), "ha scelto"),
+      `${nameOf(viewer)} (tu), ha scelto`,
     );
-    await openDetail(view, viewer.seatNo);
+    // The third seat now holds 3 packs: its own and the second seat's two.
+    await expect(seatOf(view, third.seatNo)).toHaveAccessibleName(
+      `${nameOf(third)}, di turno: pacchetto appena arrivato${queuePart(3)}`,
+    );
+    await openDetail(view, third.seatNo);
     await expectNoOldTexts(view);
   });
 });

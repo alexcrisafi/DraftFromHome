@@ -21,7 +21,7 @@ import {
 // The test visits the players in turn. On each visit the player's table
 // (/d/<id>) is refreshed by a return to the foreground (D-041), never by
 // waiting 30 s, and must show what GET /table says: «Scegli le carte» with
-// packs in the queue, «In attesa di un pacchetto» without, «Il draft è
+// packs in the queue, without it the own seat unlit (D-063), «Il draft è
 // finito» at the end. With packs in the queue the player opens the pick
 // screen through the link, selects the first n cards (n = picks_per_pass):
 // one tap on each card in the overview, which stays (D-061); then it
@@ -30,9 +30,10 @@ import {
 // then back to the table. The loop ends when every table shows the end.
 //
 // UI contract used (see m4-t3-table and m4-t4-pick):
-// - table: seats `[aria-label="Tavolo"] button[data-seat]`, the info bar
-//   `<dl aria-label="Informazioni">` with «Carte prese», the link «Scegli
-//   le carte», the texts «In attesa di un pacchetto» and «Il draft è finito»;
+// - table: seats `[aria-label="Tavolo"] [data-seat]` with data-lit, the
+//   info line «Pacchetto r di R · Pick p di P» (D-063, M10-T13-AC1), the
+//   link «Scegli le carte», the text «Il draft è finito» and, at the end,
+//   the link «Le tue carte»;
 // - pick: the overview grid `main button[data-selected]` (the default; a
 //   tap selects an unselected card), the single view
 //   `[data-testid="card-frame"] img` (never opened here), «Selezionate k di
@@ -46,7 +47,6 @@ const FULL_DRAFT_TIMEOUT_MS = 10 * 60_000;
 const EXTRA_VISITS = 6;
 
 const DONE_TEXT = /^Il draft è finito\.?$/;
-const WAITING_TABLE_TEXT = "In attesa di un pacchetto";
 const WAITING_PICK_TEXT = "In attesa del prossimo pacchetto";
 
 type FullDraftConfig = {
@@ -109,21 +109,20 @@ function countDecisions(decisions: Map<number, Decision[]>): number {
 // ---- Locators ---------------------------------------------------------------
 
 function seatsOf(page: Page): Locator {
-  return page.locator('[aria-label="Tavolo"] button[data-seat]');
+  return page.locator('[aria-label="Tavolo"] [data-seat]');
 }
 
-function infoValue(page: Page, term: string): Locator {
-  return page
-    .locator('dl[aria-label="Informazioni"]')
-    .locator(
-      `xpath=.//dt[normalize-space()="${term}"]/following-sibling::dd[1]`,
-    );
+function seatOf(page: Page, seatNo: number): Locator {
+  return page.locator(`[aria-label="Tavolo"] [data-seat="${seatNo}"]`);
 }
+
+// The info line of a player (D-063, M10-T13-AC1).
+const infoLine = (page: Page) =>
+  page.getByText(/^Pacchetto \d+ di \d+ · Pick \d+ di \d+$/);
 
 const pickLink = (page: Page) =>
   page.getByRole("link", { name: "Scegli le carte", exact: true });
 const tableDoneText = (page: Page) => page.getByText(DONE_TEXT);
-const tableWaitingText = (page: Page) => page.getByText(WAITING_TABLE_TEXT);
 const backToTableLink = (page: Page) =>
   page.getByRole("link", { name: /^(Torna|Vai) al tavolo$/ });
 
@@ -171,7 +170,11 @@ async function refreshTable(page: Page, draftId: string): Promise<TableBody> {
   } else if (table.me.info.packsInQueue > 0) {
     await expect(pickLink(page)).toBeVisible();
   } else {
-    await expect(tableWaitingText(page)).toBeVisible();
+    // Nothing to pick (D-063): no link and the own seat unlit.
+    await expect(seatOf(page, table.me.seatNo)).toHaveAttribute(
+      "data-lit",
+      "false",
+    );
     await expect(pickLink(page)).toHaveCount(0);
   }
   return table;
@@ -394,15 +397,21 @@ async function expectDraftDone(
     all.length,
   );
 
-  // Every table shows the end and the cards taken.
+  // Every table shows the end, the last pick of the last round (A-017)
+  // and the way to the cards.
+  const lastRound = config.packsPerPlayer;
+  const lastPick = config.packSize / config.picksPerPass;
   for (const player of run.players) {
     await player.page.goto(`/d/${run.draftId}`);
     await expect(seatsOf(player.page).first()).toBeVisible();
     await expect(tableDoneText(player.page)).toBeVisible();
     await expect(pickLink(player.page)).toHaveCount(0);
-    await expect(infoValue(player.page, "Carte prese")).toHaveText(
-      String(cards),
+    await expect(infoLine(player.page)).toHaveText(
+      `Pacchetto ${lastRound} di ${lastRound} · Pick ${lastPick} di ${lastPick}`,
     );
+    await expect(
+      player.page.getByRole("link", { name: "Le tue carte", exact: true }),
+    ).toBeVisible();
   }
   const watcher = playerAt(run, 0).page;
   await watcher.screenshot({

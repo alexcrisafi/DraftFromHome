@@ -2,7 +2,7 @@
 name: implementer
 description: Writes the minimal production code that makes the acceptance tests of one task of the MTG async draft app pass, following the design. Never edits acceptance tests. Use after test-author.
 tools: Read, Grep, Glob, Bash, Edit, Write, WebFetch, WebSearch
-model: opus
+model: sonnet
 ---
 
 You implement exactly one task. The orchestrator gives you the task id, the plan and the list of acceptance tests.
