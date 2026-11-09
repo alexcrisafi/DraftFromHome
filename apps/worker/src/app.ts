@@ -70,7 +70,7 @@ export function createApp(deps: AppDeps = {}) {
   api.put("/me", putMe);
   api.route("/", myDraftsRoutes());
   api.route("/", groupRoutes(externalFetch, deps.sleep));
-  api.route("/", draftRoutes());
+  api.route("/", draftRoutes(externalFetch, deps.sleep));
   api.route("/", lobbyRoutes(draftEvents));
   api.route("/", draftPlayRoutes(draftEvents));
   api.route("/", draftPoolRoutes());

@@ -167,7 +167,7 @@ Il server manda i messaggi con `POST /webhooks/{webhook.id}/{webhook.token}?wait
 - `allowed_mentions.users` limita le menzioni ai giocatori scelti. Così un nome di carta o di draft non può menzionare altre persone.
 - `content` accetta al massimo 2000 caratteri.
 
-Tipi di messaggio (D-051): draft iniziato, pick completato da tutti, promemoria, nuovo round, draft finito. Inizio, pick e round menzionano tutti i giocatori; la fine nessuno (A-036); i promemoria solo i ritardatari.
+Tipi di messaggio (D-051, D-058): iscrizioni aperte, draft iniziato, pick completato da tutti, promemoria, nuovo round, draft finito. «Iscrizioni aperte» menziona i membri del gruppo tranne l'admin (A-049, al massimo 50, A-050). Inizio, pick e round menzionano tutti i giocatori; la fine nessuno (A-036); i promemoria solo i ritardatari.
 
 ### Promemoria e fascia notturna
 
@@ -182,7 +182,7 @@ Il Cron Trigger gira ogni ora, al minuto 0 (`0 * * * *`):
 
 Fuso orario: il browser legge `Intl.DateTimeFormat().resolvedOptions().timeZone` a ogni login e lo manda al server. Workers supporta l'API `Intl`. Un test nella milestone 0 conferma che i fusi IANA funzionano.
 
-Notte (A-001, A-042): se almeno un giocatore del draft è nella fascia notturna, il server manda i messaggi del draft (inizio, pick, round, fine) con il flag `SUPPRESS_NOTIFICATIONS` (valore 4096). Il messaggio resta nel canale, ma il telefono non suona. Execute Webhook accetta questo flag.
+Notte (A-001, A-042): se almeno un giocatore del draft è nella fascia notturna, il server manda i messaggi del draft (inizio, pick, round, fine) con il flag `SUPPRESS_NOTIFICATIONS` (valore 4096). Per «iscrizioni aperte» contano i membri menzionati, non l'admin (A-049). Il messaggio resta nel canale, ma il telefono non suona. Execute Webhook accetta questo flag.
 
 ### Rate limit
 

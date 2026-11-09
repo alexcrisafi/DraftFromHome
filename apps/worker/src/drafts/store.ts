@@ -49,19 +49,20 @@ export type DraftPatch = Partial<
   >
 >;
 
-// Applies `patch` only while the draft is not started. Returns the updated
-// draft, or undefined when the draft started in the meantime.
+// Applies `patch` only while the draft is in one of the `from` statuses
+// (default: not started). Returns the updated draft, or undefined when the
+// draft left those statuses in the meantime. With `from` ["setup"] it is the
+// compare-and-swap of the registrations opening (A-049).
 export async function updateDraftBeforeStart(
   db: D1Database,
   draftId: string,
   patch: DraftPatch,
+  from: readonly (typeof EDITABLE_STATUSES)[number][] = EDITABLE_STATUSES,
 ): Promise<Draft | undefined> {
   const [row] = await drizzle(db)
     .update(drafts)
     .set(patch)
-    .where(
-      and(eq(drafts.id, draftId), inArray(drafts.status, EDITABLE_STATUSES)),
-    )
+    .where(and(eq(drafts.id, draftId), inArray(drafts.status, [...from])))
     .returning();
   return row;
 }

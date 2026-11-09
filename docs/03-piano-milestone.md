@@ -625,6 +625,60 @@ Design: D-050; Requisiti > Configurazione del draft; Motore del draft > Avvio; A
 - M10-T6-AC14: un draft con 2 iscritti parte e si gioca fino alla fine via API. Il tavolo ha 2 sedie e ogni giocatore finisce con pacchetti × carte per pacchetto carte.
 - M10-T6-AC15: a 390×844 nessuno scroll orizzontale in configurazione e lobby.
 
+### M10-T7 I miei cubi
+
+Design: D-057, A-048, A-052; Import del cubo (CubeCobra, Scryfall); Modello dati; API dell'app; Permessi e sicurezza; Motore del draft > Avvio; D-024, D-025, D-036, D-037, D-039, D-050, DEV-014. Dipende da: M3-T3, M3-T4, M4-T1, M4-T6, M10-T3, M10-T6. Test: unit, int, e2e. Si fa in tre parti: M10-T7a (API della libreria, AC1–AC8), M10-T7b (pagina e menu, AC9–AC15), M10-T7c (scelta del cubo nel draft, AC16–AC26). Gli AC restano `M10-T7-ACn`; il task è `done` dopo la parte c.
+
+Parte a: API della libreria
+
+- M10-T7-AC1: `POST /api/cubes` con `{cubecobraId, cubeName, cards}` (al massimo 1000 carte) crea un cubo dell'utente senza dati del catalogo. Risponde 201 con `cube` e `{status: "pending", batchesLeft, foundCards: 0, notFound: []}`. Nessun gruppo e nessun draft cambia.
+- M10-T7-AC2: `POST /api/cubes/:id/import` con `{}` completa al massimo 75 carte con una sola richiesta al catalogo (fake), con `User-Agent` e `Accept`. Le carte non trovate, o senza immagine `normal` su `cards.scryfall.io`, si cancellano e sono nella risposta di quella chiamata. All'ultima chiamata il cubo salva `synced_at` e il numero di carte trovate. Se il catalogo fallisce: 502 `catalog_unavailable` e niente cambia. Su un cubo già completo `{}` risponde `done` senza chiamare il catalogo.
+- M10-T7-AC3: «Aggiorna»: un nuovo `POST /api/cubes` dello stesso utente con lo stesso `cubecobraId` sostituisce le carte dello stesso cubo (stesso id, nessun cubo nuovo), aggiorna il nome e azzera `synced_at` fino alla fine dell'import. Lo stesso `cubecobraId` di un altro utente crea un cubo separato.
+- M10-T7-AC4: `GET /api/cubes` dà solo i cubi del chiamante: `id`, `name`, `cubecobraId`, `cardCount` (carte trovate), `syncedAt` (`null` se l'import non è finito), dal più recente. Non legge le carte: con 2 cubi da 540 carte, `rows_read` resta sotto 20.
+- M10-T7-AC5: `DELETE /api/cubes/:id` cancella il cubo e le sue carte in un solo batch e risponde 204. I draft che lo hanno copiato non cambiano, in nessuno stato: stesse righe in `drafts` e `cube_cards` (A-048).
+- M10-T7-AC6: con il cubo di un altro utente, o inesistente, `POST /api/cubes/:id/import`, `DELETE /api/cubes/:id` e `PUT /api/drafts/:id/cube` rispondono 404 `not_found` e niente cambia. Senza sessione: 401. Nessuna risposta contiene cubi o carte di altri utenti.
+- M10-T7-AC7: un corpo non valido risponde 400 `invalid_request` (più di 1000 carte, id non valido, chiavi in più). Il cubo nuovo oltre il 50° dell'utente risponde 409 `cube_limit`; l'aggiornamento di un cubo già salvato passa sempre.
+- M10-T7-AC8: l'import della libreria legge i dati delle carte solo attraverso `CardCatalog` (D-025). Il controllo statico copre anche i moduli nuovi. Con un catalogo finto l'import funziona uguale.
+
+Parte b: pagina e menu
+
+- M10-T7-AC9: il menu ☰ ha «I miei cubi» verso `/cubi`, dopo «Crea gruppo» e prima del fuso orario. Sulla pagina ha `aria-current="page"`. È alto almeno 44 px.
+- M10-T7-AC10: «I miei cubi» elenca i cubi dell'utente: nome, «N carte» e «Aggiornato il …». Senza cubi mostra «Nessun cubo salvato» e il modulo d'import già aperto. Un cubo con l'import non finito mostra «Import non finito» e «Aggiorna».
+- M10-T7-AC11: l'utente incolla il link CubeCobra e tocca «Importa». Vede `<progress aria-label="Import del cubo">` e «Lotto x di y», poi il cubo in lista con 539 carte. Tra due chiamate passano almeno 100 ms. Il browser chiama cubeJSON (fake) una sola volta.
+- M10-T7-AC12: un cubo privato (404) mostra come renderlo «non in elenco». Le carte non trovate sono elencate e restano dopo un ricaricamento (`localStorage` per cubo).
+- M10-T7-AC13: «Aggiorna» riscarica il cubo da CubeCobra e ripete l'import sullo stesso cubo, con il progresso. Alla fine la data cambia.
+- M10-T7-AC14: «Rimuovi» chiede conferma nella riga: «Rimuovere <nome>? I draft che lo usano non cambiano.», con «Rimuovi» e «Annulla». «Annulla» non chiama l'API. Dopo la conferma il cubo sparisce dalla lista.
+- M10-T7-AC15: un altro utente non vede nella sua pagina i cubi del primo.
+
+Parte c: scelta del cubo nel draft
+
+- M10-T7-AC16: `PUT /api/drafts/:id/cube` con `{cubeId}`, chiamato dall'admin in setup o lobby, copia le carte del cubo salvato in `cube_cards` con un solo batch: `UPDATE drafts` (`cubecobra_id`, `cube_name`, `cube_synced_at`), `DELETE` della copia vecchia, `INSERT … SELECT` dalla libreria, con gli stessi `card_idx` e gli stessi dati. Risponde 200 con la vista del draft; `cube.cardCount` vale le carte del cubo.
+- M10-T7-AC17: la scelta non chiama CubeCobra né il catalogo: zero chiamate esterne e zero lookup.
+- M10-T7-AC18: ordine dei controlli: membro (404), admin (403), avviato (409 `draft_started`), corpo (400), cubo del chiamante (404 `not_found`), cubo con import finito (409 `cube_not_ready`). In ogni caso di errore niente cambia. L'admin non può usare il cubo di un altro membro, anche dello stesso gruppo.
+- M10-T7-AC19: dopo ogni copia `cube_synced_at` vale l'ora della copia ed è sempre maggiore del valore di prima, anche con due copie nello stesso millisecondo. Se una copia arriva tra la lettura dell'avvio e il suo batch, l'avvio risponde 409 `draft_changed` e il draft resta in lobby con le carte nuove. Se l'avvio è già fatto, la copia risponde 409 `draft_started` e `cube_cards` non cambia.
+- M10-T7-AC20: aggiornare o rimuovere un cubo salvato non cambia i draft che lo hanno copiato (A-048). In setup e lobby, scegliere di nuovo lo stesso cubo copia le carte aggiornate. Con il draft `running` o `done` la scelta risponde 409 e niente cambia.
+- M10-T7-AC21: copiare N carte sopra una copia vecchia di M carte è un batch di 3 istruzioni, con `rows_read` ≤ N + 10 e `rows_written` ≤ 4 × (N + M) + 10. Il piano delle query non fa `SCAN` di `cube_cards` né di `cube_library_cards`. La pagina del draft non rilegge `/api/cubes` a ogni aggiornamento automatico.
+- M10-T7-AC22: in setup e lobby la sezione «Cubo» dell'admin elenca i suoi cubi pronti (nome, carte, «Aggiornato il …»), ognuno con «Usa questo cubo». Dopo la scelta il draft mostra nome, carte e «Copiato il …», e il cubo in uso ha l'etichetta «In uso». Nessuna chiamata a CubeCobra né a `/import`.
+- M10-T7-AC23: dalla stessa sezione, «Importa un cubo nuovo» apre il modulo del link con il progresso, come in AC11. Quando l'import finisce, il cubo entra in «I miei cubi» e diventa il cubo del draft. Con la lista vuota il modulo è già aperto.
+- M10-T7-AC24: se il cubo salvato è stato aggiornato dopo la copia, l'admin vede «Il cubo è stato aggiornato dopo la copia» e «Usa le carte aggiornate». Se il cubo è stato rimosso dalla lista, il draft mostra ancora nome e «Copiato il …» e resta giocabile.
+- M10-T7-AC25: i draft importati direttamente (M3-T3) si vedono e partono come prima. In setup e lobby l'admin vede il cubo attuale come «Importato direttamente» e può sceglierne uno dei suoi, anche se l'import diretto non è finito. Dopo l'avvio non c'è nessuna scelta del cubo. Chi non è admin non vede la scelta.
+- M10-T7-AC26: a 390×844 non c'è scroll orizzontale in «I miei cubi», nella sezione «Cubo» del draft e nel menu. Ogni elemento toccabile è alto almeno 44 px. I nomi lunghi vanno a capo.
+
+
+### M10-T8 Messaggio «iscrizioni aperte»
+
+Design: D-058; Integrazione Discord > Messaggi nel canale, Promemoria e fascia notturna (Notte), Rate limit; A-001, A-042, A-049, A-050, A-051, D-044, M5-T4. Dipende da: M2-T4, M5-T4, M10-T4, M10-T6. Test: unit, int.
+
+- M10-T8-AC1: quando l'admin apre le iscrizioni (`PATCH /api/drafts/:id` con `status: "lobby"` su un draft in `setup`), il canale del gruppo riceve un solo messaggio: «Iscrizioni aperte per il draft **X**: partecipa!», con il nome del cubo reso innocuo e il link `<APP_BASE_URL>/d/<id>`.
+- M10-T8-AC2: il messaggio menziona tutti i membri del gruppo tranne l'admin, e nessun altro (A-049). `allowed_mentions` è esplicito: `parse: []` e `users` uguale agli utenti menzionati. In un gruppo con il solo admin il messaggio parte senza menzioni, con `users: []` (A-051).
+- M10-T8-AC3: un nome di cubo con `@everyone`, `<@123>` o `[x](https://…)` non aggiunge menzioni né link. Con un nome di 300 caratteri e 50 menzioni da 20 cifre, `content` resta entro 2000 caratteri. Con più di 50 membri il messaggio menziona solo i primi 50 per data d'ingresso nel gruppo (A-050).
+- M10-T8-AC4: il messaggio parte silenzioso (`flags = 4096`) se per almeno un membro menzionato sono le 00:00–07:59 locali (A-049, A-042). Se è giorno per tutti i menzionati non è silenzioso. Il fuso dell'admin non conta.
+- M10-T8-AC5: il messaggio parte una volta sola per draft. Con due `PATCH` `status: "lobby"` in parallelo da `setup` parte un solo messaggio. Un nuovo `PATCH` `status: "lobby"` su un draft già in lobby risponde 200 e non manda niente. Un `PATCH` che cambia solo la configurazione in lobby non manda niente. Un'apertura rifiutata (403, 409 `cube_not_imported`, `cube_too_small`, `draft_started`) non manda niente.
+- M10-T8-AC6: l'invio gira in background e non cambia la risposta (come M5-T2-AC4). Con il webhook che risponde 500, o con un errore di rete, il `PATCH` risponde 200 con lo stesso corpo e il draft è in lobby. L'errore finisce nei log, senza token. Con un 404 il canale diventa `invalid` (M5-T4) e non partono altre chiamate.
+- M10-T8-AC7: senza canale collegato, o con il canale `invalid`, l'apertura risponde 200 come prima. Nessuna richiesta a Discord e nessun errore nei log.
+- M10-T8-AC8: il messaggio legge da D1 prima solo il canale del gruppo (`groups`, una riga). Se il canale funziona, legge i membri del gruppo (`group_members` con `users`) con `LIMIT 50`. Senza canale funzionante legge solo `groups`. Mai `draft_players`, `picks` o `cube_cards`, e nessuna scrittura tranne il 404 di M5-T4.
+
+
 
 
 

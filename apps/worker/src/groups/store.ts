@@ -1,6 +1,6 @@
 // Groups, members and invites in D1 (M2-T3; design: Modello dati; D-035,
 // DEV-002, A-018).
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, ne } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { INVITE_LIFETIME_MS } from "../config";
 import { groupInvites, groupMembers, groups, users } from "../db/schema";
@@ -92,6 +92,31 @@ export async function findGroupChannel(
     .where(eq(groups.id, groupId))
     .limit(1);
   return row;
+}
+
+// A member to mention in the «iscrizioni aperte» message (D-058, A-049).
+export type OpenRecipient = { discordId: string; timeZone: string };
+
+// The group's members except `adminUserId`, the first `limit` by date of
+// joining the group, then by user id (A-050).
+export async function listOpenRecipients(
+  db: D1Database,
+  groupId: string,
+  adminUserId: string,
+  limit: number,
+): Promise<OpenRecipient[]> {
+  return drizzle(db)
+    .select({ discordId: users.discordId, timeZone: users.timezone })
+    .from(groupMembers)
+    .innerJoin(users, eq(users.id, groupMembers.userId))
+    .where(
+      and(
+        eq(groupMembers.groupId, groupId),
+        ne(groupMembers.userId, adminUserId),
+      ),
+    )
+    .orderBy(asc(groupMembers.joinedAt), asc(groupMembers.userId))
+    .limit(limit);
 }
 
 // What GET /api/groups returns for each group (DEV-006).

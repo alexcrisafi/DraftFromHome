@@ -1,6 +1,6 @@
-// Draft creation and configuration (M3-T2, M10-T6; design: API dell'app,
-// Permessi e sicurezza; A-009, A-010, A-019, A-047, D-023, D-036, D-050,
-// DEV-005, DEV-013). A missing draft and a draft of a group the caller is not
+// Draft creation and configuration (M3-T2, M10-T6, M10-T8; design: API
+// dell'app, Permessi e sicurezza; A-009, A-010, A-019, A-047, A-049, D-023,
+// D-036, D-050, D-058, DEV-005, DEV-013). A missing draft and a draft of a group the caller is not
 // a member of give the same 404.
 import { cubeShortfall, validateConfig } from "@mtg-draft/engine";
 import {
@@ -11,6 +11,8 @@ import {
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { UserEnv } from "../auth/require-user";
+import { runInBackground } from "../background";
+import type { Sleep } from "../discord/webhook-client";
 import {
   countDraftPlayers,
   countFoundCards,
@@ -21,10 +23,18 @@ import {
   type DraftPatch,
 } from "../drafts/store";
 import { configFor, isStartedDraft, toDraftView } from "../drafts/view";
+import type { ExternalFetch } from "../externals";
 import { findMemberGroup } from "../groups/store";
+import { notifyRegistrationsOpen } from "../notify/registrations-notice";
 import { parseJsonBody } from "./json-body";
 
 type UserContext = Context<UserEnv>;
+
+// What the «iscrizioni aperte» message needs (D-031, M5-T4).
+type NoticeDeps = {
+  externalFetchFor: (env: Env) => ExternalFetch;
+  sleep?: Sleep | undefined;
+};
 
 function limitedInt(limits: { min: number; max: number }) {
   return z.int().min(limits.min).max(limits.max);
@@ -121,8 +131,13 @@ async function getDraft(c: UserContext): Promise<Response> {
 // PATCH /drafts/:id. Checks, in order: membership (404), admin (403), not
 // started (409), body (400), merged config (400 + engine code), then for
 // status "lobby" the imported cube and its size for PLAYER_LIMITS.min
-// players (409, A-047). Nothing is saved on any error.
-async function patchDraft(c: UserContext): Promise<Response> {
+// players (409, A-047). Nothing is saved on any error. Only the request
+// whose update moves the draft from `setup` to `lobby` sends the «iscrizioni
+// aperte» message, in the background (D-058, A-049).
+async function patchDraft(
+  c: UserContext,
+  notice: NoticeDeps,
+): Promise<Response> {
   const draft = await findDraftForMember(
     c.env.DB,
     c.req.param("id") ?? "",
@@ -180,18 +195,40 @@ async function patchDraft(c: UserContext): Promise<Response> {
   if (Object.keys(patch).length === 0) {
     return c.json(toDraftView(draft, found, joined));
   }
-  const updated = await updateDraftBeforeStart(c.env.DB, draft.id, patch);
+  const opening = status === "lobby" && draft.status === "setup";
+  // Compare-and-swap on `setup`: of two parallel openings only one moves the
+  // draft (A-049).
+  const opened = opening
+    ? await updateDraftBeforeStart(c.env.DB, draft.id, patch, ["setup"])
+    : undefined;
+  // Not an opening, or another request opened first: a plain update, which
+  // answers like a repeat.
+  const updated =
+    opened ?? (await updateDraftBeforeStart(c.env.DB, draft.id, patch));
   if (updated === undefined) {
     // Started between the read and the update.
     return draftStarted(c);
+  }
+  if (opened !== undefined) {
+    runInBackground(c, "registrations open notice", () =>
+      notifyRegistrationsOpen(
+        c.env,
+        { fetch: notice.externalFetchFor(c.env), sleep: notice.sleep },
+        opened,
+      ),
+    );
   }
   return c.json(toDraftView(updated, found, joined));
 }
 
 // Routes under /api; the session check is done by the parent router.
-export function draftRoutes() {
+export function draftRoutes(
+  externalFetchFor: (env: Env) => ExternalFetch,
+  sleep?: Sleep,
+) {
+  const notice: NoticeDeps = { externalFetchFor, sleep };
   return new Hono<UserEnv>()
     .post("/groups/:id/drafts", postDraft)
     .get("/drafts/:id", getDraft)
-    .patch("/drafts/:id", patchDraft);
+    .patch("/drafts/:id", (c) => patchDraft(c, notice));
 }

@@ -17,7 +17,8 @@ export const MAX_CONTENT_LENGTH = 2000;
 // Execute Webhook flag: the message stays in the channel, the phone is quiet.
 export const SUPPRESS_NOTIFICATIONS = 4096;
 // Names longer than this are cut, so every message fits the content limit
-// (at most 8 players are mentioned).
+// (at most 8 players are mentioned, MAX_REGISTRATION_MENTIONS in the
+// «iscrizioni aperte» message).
 const MAX_NAME_LENGTH = 100;
 
 // Body of Execute Webhook.
@@ -150,6 +151,29 @@ export function buildRoundStartedMessage(
   return message(
     line(
       `Inizia il round ${String(round.round)} di ${String(round.totalRounds)} nel draft${draftTitle(draft)}.`,
+      mentions(users),
+      draftLink(draft),
+    ),
+    users,
+  );
+}
+
+// At most this many members are mentioned in the «iscrizioni aperte»
+// message, the first to join the group (A-050). Keeps content within
+// MAX_CONTENT_LENGTH and under Discord's 100 allowed users.
+export const MAX_REGISTRATION_MENTIONS = 50;
+
+// The admin opened the registrations (D-058). `discordIds` are the group's
+// members without the admin, by date of joining (A-049); with none the
+// message mentions nobody (A-051).
+export function buildRegistrationsOpenMessage(
+  draft: MsgDraft,
+  discordIds: string[],
+): WebhookMessage {
+  const users = uniqueIds(discordIds).slice(0, MAX_REGISTRATION_MENTIONS);
+  return message(
+    line(
+      `Iscrizioni aperte per il draft${draftTitle(draft)}: partecipa!`,
       mentions(users),
       draftLink(draft),
     ),

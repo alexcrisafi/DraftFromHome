@@ -10,6 +10,8 @@ export type SqlCall = {
   // Index of the batch() call that ran the statement, or null when the
   // statement ran on its own (run, all, first, raw).
   batch: number | null;
+  // Values bound with bind(), in order ([] when nothing was bound).
+  params: unknown[];
 };
 
 export type D1SpyHooks = {
@@ -32,14 +34,19 @@ export function spyD1(real: D1Database, hooks: D1SpyHooks = {}): D1Spy {
   const batches: string[][] = [];
   const statements = new WeakMap<
     object,
-    { real: D1PreparedStatement; sql: string }
+    { real: D1PreparedStatement; sql: string; params: unknown[] }
   >();
 
-  function wrap(stmt: D1PreparedStatement, sql: string): D1PreparedStatement {
+  function wrap(
+    stmt: D1PreparedStatement,
+    sql: string,
+    params: unknown[] = [],
+  ): D1PreparedStatement {
     const proxy = new Proxy(stmt, {
       get(target, prop) {
         if (prop === "bind") {
-          return (...values: unknown[]) => wrap(target.bind(...values), sql);
+          return (...values: unknown[]) =>
+            wrap(target.bind(...values), sql, values);
         }
         const value: unknown = Reflect.get(target, prop, target);
         if (typeof value !== "function") {
@@ -47,14 +54,14 @@ export function spyD1(real: D1Database, hooks: D1SpyHooks = {}): D1Spy {
         }
         if (EXEC_METHODS.has(prop)) {
           return (...args: unknown[]): unknown => {
-            calls.push({ sql, batch: null });
+            calls.push({ sql, batch: null, params });
             return (value as (...a: unknown[]) => unknown).apply(target, args);
           };
         }
         return (value as (...a: unknown[]) => unknown).bind(target);
       },
     });
-    statements.set(proxy, { real: stmt, sql });
+    statements.set(proxy, { real: stmt, sql, params });
     return proxy;
   }
 
@@ -63,12 +70,13 @@ export function spyD1(real: D1Database, hooks: D1SpyHooks = {}): D1Spy {
   ): Promise<D1Result<T>[]> {
     const index = batches.length;
     const entries = stmts.map(
-      (stmt) => statements.get(stmt) ?? { real: stmt, sql: "<unknown>" },
+      (stmt) =>
+        statements.get(stmt) ?? { real: stmt, sql: "<unknown>", params: [] },
     );
     const sqls = entries.map((entry) => entry.sql);
     batches.push(sqls);
-    for (const sql of sqls) {
-      calls.push({ sql, batch: index });
+    for (const entry of entries) {
+      calls.push({ sql: entry.sql, batch: index, params: entry.params });
     }
     if (hooks.beforeBatch !== undefined) {
       await hooks.beforeBatch(sqls, real);
