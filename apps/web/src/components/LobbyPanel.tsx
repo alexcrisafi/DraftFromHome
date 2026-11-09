@@ -1,7 +1,9 @@
-// Lobby of a draft (M4-T6; design: Motore del draft > Avvio; A-005, A-020,
-// D-041): who joined, «Partecipa» / «Ritirati» for every member (the admin
-// too: the admin plays exactly when they joined) and, for the admin only,
-// «Avvia draft». The server decides: after a 409 the page loads again.
+// Lobby of a draft (M4-T6, M10-T6; design: Motore del draft > Avvio; A-020,
+// A-046, D-041, D-050): who joined, «Partecipa» / «Ritirati» for every
+// member (the admin too: the admin plays exactly when they joined) and, for
+// the admin only, «Avvia draft». The players are the joined members, 2 to 8.
+// The server decides: after a 409 the page loads again.
+import { PLAYER_LIMITS, cubeCheckFor } from "@mtg-draft/shared";
 import { useState } from "react";
 import {
   ApiError,
@@ -16,8 +18,28 @@ import { displayName } from "../names";
 import { useExpireOnUnauthorized } from "../session";
 import { Avatar } from "./Avatar";
 
-function wrongCountText(players: number, joined: number): string {
-  return `Servono esattamente ${players} giocatori: iscritti ${joined}`;
+const LIMITS_TEXT = `(min ${PLAYER_LIMITS.min}, max ${PLAYER_LIMITS.max})`;
+
+// «N iscritti (min 2, max 8)», «1 iscritto (min 2, max 8)».
+function joinedText(joined: number): string {
+  const noun = joined === 1 ? "iscritto" : "iscritti";
+  return `${joined} ${noun} ${LIMITS_TEXT}`;
+}
+
+function shortCubeText(joined: number, missing: number): string {
+  return `Con ${joined} iscritti mancano ${missing} carte nel cubo.`;
+}
+
+// Why «Avvia draft» is off, or null when the draft can start (D-050).
+function startBlockedText(draft: DraftView, joined: number): string | null {
+  if (joined < PLAYER_LIMITS.min) {
+    return `Servono almeno ${PLAYER_LIMITS.min} iscritti.`;
+  }
+  if (joined > PLAYER_LIMITS.max) {
+    return `Possono partecipare al massimo ${PLAYER_LIMITS.max} iscritti.`;
+  }
+  const check = cubeCheckFor(draft.config, joined, draft.cube.cardCount);
+  return check.enough ? null : shortCubeText(joined, check.missing);
 }
 
 // The text of an error of join, leave or start. Null: no message, the page
@@ -28,16 +50,21 @@ export function lobbyErrorText(error: unknown): string | null {
       case "draft_full":
         return "Il draft è al completo.";
       case "wrong_player_count": {
-        const { players, joined } = error.details;
-        return typeof players === "number" && typeof joined === "number"
-          ? `${wrongCountText(players, joined)}.`
-          : "Il numero di iscritti non è quello della configurazione.";
+        const { joined, min, max } = error.details;
+        return typeof joined === "number" &&
+          typeof min === "number" &&
+          typeof max === "number"
+          ? `Servono da ${min} a ${max} iscritti: ora sono ${joined}.`
+          : `Servono da ${PLAYER_LIMITS.min} a ${PLAYER_LIMITS.max} iscritti.`;
       }
       case "cube_too_small": {
-        const { missing } = error.details;
-        return typeof missing === "number"
-          ? `Mancano ${missing} carte nel cubo.`
-          : "Il cubo non ha abbastanza carte.";
+        const { missing, players } = error.details;
+        if (typeof missing !== "number") {
+          return "Il cubo non ha abbastanza carte.";
+        }
+        return typeof players === "number"
+          ? shortCubeText(players, missing)
+          : `Mancano ${missing} carte nel cubo.`;
       }
       case "cube_not_imported":
         return "Importa il cubo prima di avviare.";
@@ -81,10 +108,11 @@ export function LobbyPanel({
   }
 
   const isAdmin = draft.adminUserId === user.id;
-  const target = draft.config.players;
+  const count = players.length;
   const joined = players.some((player) => player.userId === user.id);
-  const full = !joined && players.length >= target;
-  const countOk = players.length === target;
+  // A-046: at most 8 joined.
+  const full = !joined && count >= PLAYER_LIMITS.max;
+  const blocked = startBlockedText(draft, count);
 
   function run<T>(call: Promise<T>, onDone: (value: T) => void): void {
     setBusy(true);
@@ -109,10 +137,9 @@ export function LobbyPanel({
 
   return (
     <section className="stack">
-      <h2>
-        Iscritti {players.length} di {target}
-      </h2>
-      {players.length === 0 ? (
+      <h2>Iscritti</h2>
+      <p>{joinedText(count)}</p>
+      {count === 0 ? (
         <p className="muted">Ancora nessun iscritto.</p>
       ) : (
         <ul className="list">
@@ -160,13 +187,13 @@ export function LobbyPanel({
           <button
             className="button button-primary"
             type="button"
-            disabled={busy || !countOk}
+            disabled={busy || blocked !== null}
             onClick={() => run(startDraft(draft.id), onStarted)}
           >
             Avvia draft
           </button>
-          {!countOk && error === null && (
-            <p className="muted">{wrongCountText(target, players.length)}</p>
+          {blocked !== null && error === null && (
+            <p className="muted">{blocked}</p>
           )}
         </div>
       )}

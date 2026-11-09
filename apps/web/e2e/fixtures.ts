@@ -194,7 +194,10 @@ export async function returnToForeground(page: Page): Promise<void> {
 // ---- Seeded drafts through the API -----------------------------------------
 
 export type DraftConfigInput = {
-  players: number;
+  // How many people join the draft (D-050: the players are the joined
+  // members, not a setting). Only seedRunningDraft and seedDoneDraft read
+  // it; seedLobbyDraft uses `members`, `joinedMembers` and `adminJoins`.
+  players?: number;
   // Defaults: 1 pack of 15 cards, pick 1 (small, fast drafts).
   packsPerPlayer?: number;
   packSize?: number;
@@ -284,7 +287,13 @@ async function newUser(
 
 // Imports the fixture cube the way the browser does (D-024, D-037): the
 // cubeJSON of the CubeCobra fake, the compact list, then {} until done.
-async function importFixtureCube(page: Page, draftId: string): Promise<void> {
+// With `cardCount`, only the first `cardCount` cards of the list are sent: a
+// small cube (the found cards are then what GET /api/drafts/:id says).
+export async function importFixtureCube(
+  page: Page,
+  draftId: string,
+  cardCount?: number,
+): Promise<void> {
   const cubeJson = await okJson<unknown>(
     await page.request.get(
       `/__fakes/cubecobra/cube/api/cubeJSON/${encodeURIComponent(FIXTURE_CUBE_ID)}`,
@@ -302,7 +311,10 @@ async function importFixtureCube(page: Page, draftId: string): Promise<void> {
       data: {
         cubecobraId: FIXTURE_CUBE_ID,
         cubeName: cube.value.name.slice(0, 200),
-        cards: cube.value.cards,
+        cards:
+          cardCount === undefined
+            ? cube.value.cards
+            : cube.value.cards.slice(0, cardCount),
       },
     }),
     200,
@@ -501,14 +513,14 @@ export function groupOf(run: RunningDraft): SeededGroup {
 }
 
 // A new draft in the group, with the fixture cube and the configuration,
-// moved to the lobby. Returns its id.
+// moved to the lobby. Returns its id. The players are not configured: they
+// are the joined members (D-050).
 async function createConfiguredDraft(
   page: Page,
   groupId: string,
   options: DraftConfigInput,
 ): Promise<string> {
   const config = {
-    players: options.players,
     packsPerPlayer: options.packsPerPlayer ?? 1,
     packSize: options.packSize ?? 15,
     picksPerPass: options.picksPerPass ?? 1,
@@ -541,6 +553,7 @@ async function createConfiguredDraft(
 // seat order, with the seat the engine gave them.
 export async function seedRunningDraft(
   options: DraftConfigInput & {
+    players: number;
     page: Page;
     openContext: () => Promise<BrowserContext>;
     adminPlays?: boolean;

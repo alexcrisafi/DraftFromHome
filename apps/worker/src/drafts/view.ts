@@ -1,5 +1,7 @@
-// What GET and PATCH /api/drafts/:id return (M3-T2, DEV-005).
+// What GET and PATCH /api/drafts/:id return (M3-T2, M10-T6, DEV-005,
+// DEV-013).
 import { cubeShortfall, type DraftConfig } from "@mtg-draft/engine";
+import { PLAYER_LIMITS, maxPlayersForCube } from "@mtg-draft/shared";
 import type { Draft } from "./store";
 
 export type DraftView = {
@@ -8,7 +10,8 @@ export type DraftView = {
   adminUserId: string;
   adminPlays: boolean;
   status: Draft["status"];
-  config: DraftConfig;
+  // D-050: players is null until the start, then drafts.players.
+  config: Omit<DraftConfig, "players"> & { players: number | null };
   cube: {
     cubecobraId: string | null;
     name: string | null;
@@ -16,15 +19,22 @@ export type DraftView = {
     // Found cards only (D-036).
     cardCount: number;
   };
+  // D-050: for max(joined, 2) players before the start, drafts.players after.
   cubeCheck: {
+    players: number;
     required: number;
     available: number;
     missing: number;
     enough: boolean;
   };
+  // D-050: for how many players the found cards are enough, 0..8.
+  maxPlayers: number;
   createdAt: number;
 };
 
+// The engine config of a started draft: drafts.players is the seat count.
+// Before the start drafts.players is a placeholder (DEV-013): read it only
+// through `configFor`.
 export function draftConfig(draft: Draft): DraftConfig {
   return {
     players: draft.players,
@@ -34,8 +44,24 @@ export function draftConfig(draft: Draft): DraftConfig {
   };
 }
 
-export function toDraftView(draft: Draft, foundCards: number): DraftView {
-  const config = draftConfig(draft);
+// The engine config with `players` players (D-050: the joined members).
+export function configFor(draft: Draft, players: number): DraftConfig {
+  return { ...draftConfig(draft), players };
+}
+
+export function isStartedDraft(draft: Pick<Draft, "status">): boolean {
+  return draft.status === "running" || draft.status === "done";
+}
+
+// `joined`: the rows of draft_players, read only before the start.
+export function toDraftView(
+  draft: Draft,
+  foundCards: number,
+  joined: number,
+): DraftView {
+  const started = isStartedDraft(draft);
+  const players = started ? draft.players : Math.max(joined, PLAYER_LIMITS.min);
+  const config = configFor(draft, players);
   const shortfall = cubeShortfall(config, foundCards);
   return {
     id: draft.id,
@@ -43,14 +69,15 @@ export function toDraftView(draft: Draft, foundCards: number): DraftView {
     adminUserId: draft.adminUserId,
     adminPlays: draft.adminPlays === 1,
     status: draft.status,
-    config,
+    config: { ...config, players: started ? draft.players : null },
     cube: {
       cubecobraId: draft.cubecobraId,
       name: draft.cubeName,
       syncedAt: draft.cubeSyncedAt,
       cardCount: foundCards,
     },
-    cubeCheck: { ...shortfall, enough: shortfall.missing === 0 },
+    cubeCheck: { players, ...shortfall, enough: shortfall.missing === 0 },
+    maxPlayers: maxPlayersForCube(config, foundCards),
     createdAt: draft.createdAt,
   };
 }

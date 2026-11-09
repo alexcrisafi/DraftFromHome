@@ -1,7 +1,9 @@
-// Lobby and start (M4-T1; design: Motore del draft > Avvio, API dell'app,
-// Permessi e sicurezza; A-005, A-020, D-029, D-039, DEV-007). A missing draft
-// and a draft of a group the caller is not a member of give the same 404.
+// Lobby and start (M4-T1, M10-T6; design: Motore del draft > Avvio, API
+// dell'app, Permessi e sicurezza; A-020, A-046, D-029, D-039, D-050, DEV-007,
+// DEV-013). A missing draft and a draft of a group the caller is not a member
+// of give the same 404.
 import { assignSeats, buildPacks, cubeShortfall } from "@mtg-draft/engine";
+import { PLAYER_LIMITS } from "@mtg-draft/shared";
 import { Hono, type Context } from "hono";
 import type { UserEnv } from "../auth/require-user";
 import { runInBackground } from "../background";
@@ -14,7 +16,7 @@ import {
   startDraftBatch,
   type Draft,
 } from "../drafts/store";
-import { draftConfig, toDraftView } from "../drafts/view";
+import { configFor, isStartedDraft, toDraftView } from "../drafts/view";
 import type { DraftEventsFactory } from "../notify/draft-notifier";
 
 type UserContext = Context<UserEnv>;
@@ -28,10 +30,6 @@ function notFound(c: UserContext): Response {
 
 function draftStarted(c: UserContext): Response {
   return c.json({ error: "draft_started" }, 409);
-}
-
-function isStarted(draft: Pick<Draft, "status">): boolean {
-  return draft.status === "running" || draft.status === "done";
 }
 
 function newSeed(): string {
@@ -59,13 +57,14 @@ async function getPlayers(c: UserContext): Promise<Response> {
   return playersResponse(c, draft.id);
 }
 
-// POST /drafts/:id/join. Only in the lobby; a repeat join answers 200.
+// POST /drafts/:id/join. Only in the lobby, with at most PLAYER_LIMITS.max
+// joined (A-046); a repeat join answers 200.
 async function postJoin(c: UserContext): Promise<Response> {
   const draft = await memberDraft(c);
   if (draft === undefined) {
     return notFound(c);
   }
-  if (isStarted(draft)) {
+  if (isStartedDraft(draft)) {
     return draftStarted(c);
   }
   if (draft.status !== "lobby") {
@@ -80,7 +79,7 @@ async function postJoin(c: UserContext): Promise<Response> {
       if (now === undefined) {
         return notFound(c);
       }
-      if (isStarted(now)) {
+      if (isStartedDraft(now)) {
         return draftStarted(c);
       }
       if (now.status !== "lobby") {
@@ -99,7 +98,7 @@ async function deleteJoin(c: UserContext): Promise<Response> {
   if (draft === undefined) {
     return notFound(c);
   }
-  if (isStarted(draft)) {
+  if (isStartedDraft(draft)) {
     return draftStarted(c);
   }
   await leaveDraft(c.env.DB, draft.id, c.var.user.id);
@@ -107,7 +106,7 @@ async function deleteJoin(c: UserContext): Promise<Response> {
   if (now === undefined) {
     return notFound(c);
   }
-  if (isStarted(now)) {
+  if (isStartedDraft(now)) {
     // Started between the read and the delete: nothing was removed.
     return draftStarted(c);
   }
@@ -115,10 +114,11 @@ async function deleteJoin(c: UserContext): Promise<Response> {
 }
 
 // POST /drafts/:id/start. Checks, in order: membership (404), admin (403),
-// not started (409), lobby (409), imported cube and its size (409), joined
-// players = players (409, A-005). Then seed and seats in one compare-and-swap
-// batch (D-039), and the «draft iniziato» message in the background (step 5,
-// D-044).
+// not started (409), lobby (409), imported cube (409), joined members within
+// PLAYER_LIMITS (409), found cards for the joined members (409) (D-050,
+// DEV-013). Then seed and seats in one compare-and-swap batch that also sets
+// drafts.players to the joined count (D-039), and the «draft iniziato»
+// message in the background (step 5, D-044).
 async function postStart(
   c: UserContext,
   events: DraftEventsFactory,
@@ -130,7 +130,7 @@ async function postStart(
   if (draft.adminUserId !== c.var.user.id) {
     return c.json({ error: "forbidden" }, 403);
   }
-  if (isStarted(draft)) {
+  if (isStartedDraft(draft)) {
     return draftStarted(c);
   }
   if (draft.status !== "lobby") {
@@ -139,20 +139,25 @@ async function postStart(
   if (draft.cubeSyncedAt === null) {
     return c.json({ error: "cube_not_imported" }, 409);
   }
-  const config = draftConfig(draft);
-  const cardIdxs = await foundCardIdxs(c.env.DB, draft.id);
-  const shortfall = cubeShortfall(config, cardIdxs.length);
-  if (shortfall.missing > 0) {
-    return c.json({ error: "cube_too_small", ...shortfall }, 409);
-  }
   const players = await listDraftPlayers(c.env.DB, draft.id);
-  if (players.length !== draft.players) {
+  const joined = players.length;
+  if (joined < PLAYER_LIMITS.min || joined > PLAYER_LIMITS.max) {
     return c.json(
       {
         error: "wrong_player_count",
-        joined: players.length,
-        players: draft.players,
+        joined,
+        min: PLAYER_LIMITS.min,
+        max: PLAYER_LIMITS.max,
       },
+      409,
+    );
+  }
+  const config = configFor(draft, joined);
+  const cardIdxs = await foundCardIdxs(c.env.DB, draft.id);
+  const shortfall = cubeShortfall(config, cardIdxs.length);
+  if (shortfall.missing > 0) {
+    return c.json(
+      { error: "cube_too_small", players: joined, ...shortfall },
       409,
     );
   }
@@ -177,13 +182,14 @@ async function postStart(
   });
   if (!started) {
     const now = await memberDraft(c);
-    if (now !== undefined && isStarted(now)) {
+    if (now !== undefined && isStartedDraft(now)) {
       return draftStarted(c);
     }
     return c.json({ error: "draft_changed" }, 409);
   }
   const running: Draft = {
     ...draft,
+    players: joined,
     status: "running",
     seed,
     startedAt,
@@ -192,7 +198,7 @@ async function postStart(
   runInBackground(c, "draft started notice", () =>
     events(c.env)(running, () => Promise.resolve([{ type: "DRAFT_STARTED" }])),
   );
-  return c.json(toDraftView(running, cardIdxs.length));
+  return c.json(toDraftView(running, cardIdxs.length, joined));
 }
 
 // Routes under /api; the session check is done by the parent router.

@@ -14,17 +14,23 @@ import {
 // A-009, A-010, A-019, D-023, D-035, D-036, D-048, DEV-005).
 //
 // - POST /api/groups/:id/drafts (member, no body) -> 201 DraftView in
-//   `setup`, with the default settings (A-019 as changed by D-048: 6
-//   players, 3 packs of 15 cards, Pick 1, the admin plays). The caller is
-//   the admin. The API limits stay the ones of A-009 + D-023 (D-048).
+//   `setup`, with the default settings (A-019 as changed by D-048 and D-050:
+//   3 packs of 15 cards, Pick 1, the admin plays). The players are the
+//   joined members (D-050): config.players is null until the start and
+//   drafts.players holds a placeholder, 2 (DEV-013). The caller is the
+//   admin. The API limits stay the ones of A-009 + D-023 (D-048).
 // - GET /api/drafts/:id (member) -> 200 DraftView.
 // - PATCH /api/drafts/:id (admin), strict body. Check order: 401, 404
 //   (missing draft or not a member), 403 forbidden (member, not admin), 409
 //   draft_started (running or done, any body), 400 invalid_request (A-009
-//   limits, types, unknown keys), 400 invalid_request + engine code (merged
-//   config, D-023), then for status "lobby": 409 cube_not_imported, 409
-//   cube_too_small {required, available, missing}. Any 4xx leaves the row
+//   limits, types, unknown keys, `players` in any form: D-050), 400
+//   invalid_request + engine code (merged config, D-023), then for status
+//   "lobby": 409 cube_not_imported, 409 cube_too_small {players: 2,
+//   required, available, missing} (A-047). Any 4xx leaves the row
 //   unchanged.
+// - cubeCheck {players, required, available, missing, enough} is for
+//   max(joined, 2) players before the start (D-050); maxPlayers is how many
+//   players the cube is enough for, 0..8.
 // - Found cards = cube_cards rows with image_url set; cube imported =
 //   drafts.cube_synced_at set (D-036). The tests seed both with SQL.
 //
@@ -34,17 +40,26 @@ import {
 // Slack for timestamps taken around a request.
 const CLOCK_SLACK_MS = 5_000;
 
-type ConfigField = "players" | "packsPerPlayer" | "packSize" | "picksPerPass";
+type ConfigField = "packsPerPlayer" | "packSize" | "picksPerPass";
 const CONFIG_FIELDS: readonly ConfigField[] = [
-  "players",
   "packsPerPlayer",
   "packSize",
   "picksPerPass",
 ];
 
-type DraftConfigView = Record<ConfigField, number>;
+// The configurable fields (A-009 as changed by D-050).
+type ConfigFields = Record<ConfigField, number>;
+
+// config of the view: players is null until the start (D-050).
+type DraftConfigView = ConfigFields & { players: number | null };
+
+// DEV-013: drafts.players before the start.
+const PLACEHOLDER_PLAYERS = 2;
+// D-050: the cube check before the start is for at least 2 players.
+const MIN_PLAYERS = 2;
 
 type CubeCheck = {
+  players: number;
   required: number;
   available: number;
   missing: number;
@@ -65,6 +80,7 @@ type DraftView = {
     cardCount: number;
   };
   cubeCheck: CubeCheck;
+  maxPlayers: number;
   createdAt: number;
 };
 
@@ -119,24 +135,42 @@ type Table = {
 
 function defaultConfig(): DraftConfigView {
   return {
-    players: DEFAULT_DRAFT_SETTINGS.players,
+    players: null,
     packsPerPlayer: DEFAULT_DRAFT_SETTINGS.packsPerPlayer,
     packSize: DEFAULT_DRAFT_SETTINGS.packSize,
     picksPerPass: DEFAULT_DRAFT_SETTINGS.picksPerPass,
   };
 }
 
-function requiredCards(config: DraftConfigView): number {
-  return config.players * config.packsPerPlayer * config.packSize;
+function fieldsOf(config: ConfigFields): ConfigFields {
+  return {
+    packsPerPlayer: config.packsPerPlayer,
+    packSize: config.packSize,
+    picksPerPass: config.picksPerPass,
+  };
+}
+
+// Found cards needed for `players` (D-050: at least 2 before the start).
+function requiredCards(config: ConfigFields, players = MIN_PLAYERS): number {
+  return players * config.packsPerPlayer * config.packSize;
 }
 
 function expectedCubeCheck(
-  config: DraftConfigView,
+  config: ConfigFields,
   available: number,
+  players = MIN_PLAYERS,
 ): CubeCheck {
-  const required = requiredCards(config);
+  const required = requiredCards(config, players);
   const missing = Math.max(0, required - available);
-  return { required, available, missing, enough: missing === 0 };
+  return { players, required, available, missing, enough: missing === 0 };
+}
+
+// For how many players the found cards are enough, 0..8 (D-050).
+function expectedMaxPlayers(config: ConfigFields, available: number): number {
+  return Math.min(
+    8,
+    Math.floor(available / (config.packsPerPlayer * config.packSize)),
+  );
 }
 
 // ---- API ------------------------------------------------------------------
@@ -231,6 +265,15 @@ async function patchOk(
   return (await res.json()) as DraftView;
 }
 
+// POST /join in the lobby (M4-T1).
+async function joinDraft(user: TestUser, draftId: string): Promise<void> {
+  const res = await callApi(`${draftPath(draftId)}/join`, {
+    method: "POST",
+    cookie: user.cookie,
+  });
+  expect(res.status, `join ${user.username}`).toBe(200);
+}
+
 async function setupTable(prefix: string): Promise<Table> {
   const owner = await loginAs(`${prefix}_owner`);
   const admin = await loginAs(`${prefix}_admin`);
@@ -274,12 +317,11 @@ async function draftRowsOfGroup(groupId: string): Promise<DraftRow[]> {
   return results;
 }
 
-function configOfRow(row: DraftRow | null): DraftConfigView | null {
+function configOfRow(row: DraftRow | null): ConfigFields | null {
   if (row === null) {
     return null;
   }
   return {
-    players: row.players,
     packsPerPlayer: row.packs_per_player,
     packSize: row.pack_size,
     picksPerPass: row.picks_per_pass,
@@ -378,9 +420,10 @@ describe("M3-T2 draft creation and configuration", () => {
     expect(res.status).toBe(201);
     const view = (await res.json()) as DraftView;
     const config = defaultConfig();
-    // A-019 as changed by D-048: 6 players, 3 packs of 15 cards, Pick 1.
+    // A-019 as changed by D-048 and D-050: 3 packs of 15 cards, Pick 1, no
+    // players until the start.
     expect(view.config).toEqual({
-      players: 6,
+      players: null,
       packsPerPlayer: 3,
       packSize: 15,
       picksPerPass: 1,
@@ -394,6 +437,7 @@ describe("M3-T2 draft creation and configuration", () => {
       config,
       cube: { cubecobraId: null, name: null, syncedAt: null, cardCount: 0 },
       cubeCheck: expectedCubeCheck(config, 0),
+      maxPlayers: 0,
       createdAt: expect.any(Number),
     });
     expect(view.id).not.toBe("");
@@ -409,7 +453,7 @@ describe("M3-T2 draft creation and configuration", () => {
       cubecobra_id: null,
       cube_name: null,
       cube_synced_at: null,
-      players: config.players,
+      players: PLACEHOLDER_PLAYERS,
       packs_per_player: config.packsPerPlayer,
       pack_size: config.packSize,
       picks_per_pass: config.picksPerPass,
@@ -514,7 +558,7 @@ describe("M3-T2 draft creation and configuration", () => {
         { error: "unauthorized" },
         `GET ${label}`,
       );
-      const body = { players: DRAFT_CONFIG_LIMITS.players.min };
+      const body = { packSize: DRAFT_CONFIG_LIMITS.packSize.min };
       await expectJsonError(
         await patchDraft(
           table.draft.id,
@@ -558,8 +602,8 @@ describe("M3-T2 draft creation and configuration", () => {
 
   it("M3-T2-AC2: the configuration limits are the ones of A-009", () => {
     // D-047: only Pick 1 and Pick 2, so picksPerPass goes from 1 to 2.
+    // D-050: players is not a setting any more.
     expect(DRAFT_CONFIG_LIMITS).toEqual({
-      players: { min: 2, max: 8 },
       packsPerPlayer: { min: 1, max: 5 },
       packSize: { min: 5, max: 20 },
       picksPerPass: { min: 1, max: 2 },
@@ -574,7 +618,7 @@ describe("M3-T2 draft creation and configuration", () => {
     for (const field of CONFIG_FIELDS) {
       const { min, max } = DRAFT_CONFIG_LIMITS[field];
       for (const value of [min, max]) {
-        const body: Partial<DraftConfigView> = { [field]: value };
+        const body: Partial<ConfigFields> = { [field]: value };
         // Keep packSize an exact multiple of picksPerPass (D-023).
         if (field === "picksPerPass" && current.packSize % value !== 0) {
           body.packSize =
@@ -590,7 +634,9 @@ describe("M3-T2 draft creation and configuration", () => {
         expect(view.status, label).toBe("setup");
         expect(view.config, label).toEqual(expected);
         expect(view.cubeCheck, label).toEqual(expectedCubeCheck(expected, 0));
-        expect(configOfRow(await draftRow(draft.id)), label).toEqual(expected);
+        expect(configOfRow(await draftRow(draft.id)), label).toEqual(
+          fieldsOf(expected),
+        );
 
         const got = await getDraft(draft.id, admin.cookie);
         expect(await got.json(), label).toEqual(view);
@@ -640,13 +686,21 @@ describe("M3-T2 draft creation and configuration", () => {
         "picksPerPass 3 with packSize 18 (D-047)",
         { json: { picksPerPass: 3, packSize: 18 } },
       ],
+      // D-050: players is not a setting, whatever the value.
+      ["players 2", { json: { players: 2 } }],
+      ["players 8", { json: { players: 8 } }],
       ["players 0", { json: { players: 0 } }],
       ["players negative", { json: { players: -4 } }],
       ['players "8"', { json: { players: "8" } }],
+      ["players null", { json: { players: null } }],
+      [
+        "players next to a valid field",
+        { json: { players: 4, packSize: DRAFT_CONFIG_LIMITS.packSize.min } },
+      ],
       ["unknown key", { json: { rounds: 3 } }],
       [
         "unknown key next to a valid one",
-        { json: { players: DRAFT_CONFIG_LIMITS.players.min, seed: "x" } },
+        { json: { packSize: DRAFT_CONFIG_LIMITS.packSize.min, seed: "x" } },
       ],
       ['adminPlays "yes"', { json: { adminPlays: "yes" } }],
       ["adminPlays 1", { json: { adminPlays: 1 } }],
@@ -654,9 +708,9 @@ describe("M3-T2 draft creation and configuration", () => {
       ['status "done"', { json: { status: "done" } }],
       ['status "setup"', { json: { status: "setup" } }],
       ["status null", { json: { status: null } }],
-      ["not an object", { json: [DRAFT_CONFIG_LIMITS.players.min] }],
+      ["not an object", { json: [DRAFT_CONFIG_LIMITS.packSize.min] }],
       ["null body", { json: null }],
-      ["malformed JSON", { rawBody: '{"players": 4' }],
+      ["malformed JSON", { rawBody: '{"packSize": 5' }],
     );
 
     for (const [label, options] of cases) {
@@ -698,7 +752,9 @@ describe("M3-T2 draft creation and configuration", () => {
       packSize: 14,
       picksPerPass: 2,
     });
-    expect(configOfRow(await draftRow(draft.id))).toEqual(view.config);
+    expect(configOfRow(await draftRow(draft.id))).toEqual(
+      fieldsOf(view.config),
+    );
 
     // The stored picksPerPass (2) is merged with a new packSize.
     const afterPickTwo = await draftRow(draft.id);
@@ -717,7 +773,7 @@ describe("M3-T2 draft creation and configuration", () => {
   it("M3-T2-AC2: a member who is not the admin gets 403, a non-member and a missing draft 404", async () => {
     const table = await setupTable("m3t2_ac2_perm");
     const before = await draftRow(table.draft.id);
-    const body = { players: DRAFT_CONFIG_LIMITS.players.min };
+    const body = { packSize: DRAFT_CONFIG_LIMITS.packSize.min };
 
     // The group owner is a member but not the admin of this draft.
     for (const [label, user] of [
@@ -732,7 +788,7 @@ describe("M3-T2 draft creation and configuration", () => {
       );
       // 403 comes before the body validation.
       await expectJsonError(
-        await patchAs(user, table.draft.id, { players: 99 }),
+        await patchAs(user, table.draft.id, { packSize: 99 }),
         403,
         { error: "forbidden" },
         `${label}, invalid body`,
@@ -745,7 +801,7 @@ describe("M3-T2 draft creation and configuration", () => {
       "non-member",
     );
     await expectJsonError(
-      await patchAs(table.outsider, table.draft.id, { players: 99 }),
+      await patchAs(table.outsider, table.draft.id, { packSize: 99 }),
       404,
       { error: "not_found" },
       "non-member, invalid body",
@@ -761,7 +817,9 @@ describe("M3-T2 draft creation and configuration", () => {
 
   it("M3-T2-AC3: without a cube the draft misses every required card", async () => {
     const { admin, draft } = await setupTable("m3t2_ac3_nocube");
+    // D-050: before the start the check is for 2 players.
     const required = requiredCards(draft.config);
+    expect(required).toBe(MIN_PLAYERS * 3 * 15);
 
     expect(draft.cube).toEqual({
       cubecobraId: null,
@@ -770,11 +828,13 @@ describe("M3-T2 draft creation and configuration", () => {
       cardCount: 0,
     });
     expect(draft.cubeCheck).toEqual({
+      players: MIN_PLAYERS,
       required,
       available: 0,
       missing: required,
       enough: false,
     });
+    expect(draft.maxPlayers).toBe(0);
 
     const got = await getDraft(draft.id, admin.cookie);
     expect(((await got.json()) as DraftView).cubeCheck).toEqual(
@@ -797,26 +857,30 @@ describe("M3-T2 draft creation and configuration", () => {
       syncedAt,
     });
     expect(view.cubeCheck).toEqual({
+      players: MIN_PLAYERS,
       required,
       available: found,
       missing: 7,
       enough: false,
     });
+    expect(view.maxPlayers).toBe(1);
 
     // A smaller configuration is enough for the same cube.
     const smaller = {
-      players: DRAFT_CONFIG_LIMITS.players.min,
       packsPerPlayer: DRAFT_CONFIG_LIMITS.packsPerPlayer.min,
     };
     const patched = await patchOk(admin, draft.id, smaller);
-    const smallerRequired = requiredCards({ ...draft.config, ...smaller });
+    const smallerConfig = { ...draft.config, ...smaller };
+    const smallerRequired = requiredCards(smallerConfig);
     expect(smallerRequired).toBeLessThanOrEqual(found);
     expect(patched.cubeCheck).toEqual({
+      players: MIN_PLAYERS,
       required: smallerRequired,
       available: found,
       missing: 0,
       enough: true,
     });
+    expect(patched.maxPlayers).toBe(expectedMaxPlayers(smallerConfig, found));
 
     const got = await getDraft(draft.id, admin.cookie);
     expect(((await got.json()) as DraftView).cubeCheck).toEqual(
@@ -833,33 +897,56 @@ describe("M3-T2 draft creation and configuration", () => {
     expect(res.status).toBe(200);
     const view = (await res.json()) as DraftView;
     expect(view.cubeCheck).toEqual({
+      players: MIN_PLAYERS,
       required,
       available: required,
       missing: 0,
       enough: true,
     });
+    expect(view.maxPlayers).toBe(MIN_PLAYERS);
 
-    // A smaller config stays enough; a bigger one is short again.
-    const players = draft.config.players - 1;
-    const fewer = await patchOk(admin, draft.id, { players });
-    expect(fewer.cubeCheck).toEqual(
-      expectedCubeCheck({ ...draft.config, players }, required),
-    );
-    expect(fewer.cubeCheck.enough).toBe(true);
-    const more = await patchOk(admin, draft.id, {
-      players: draft.config.players,
-      packSize: draft.config.packSize + draft.config.picksPerPass,
-    });
+    // A bigger pack size is short again; back to the old size is enough.
+    const packSize = draft.config.packSize + draft.config.picksPerPass;
+    const more = await patchOk(admin, draft.id, { packSize });
     expect(more.cubeCheck).toEqual(
-      expectedCubeCheck(
-        {
-          ...draft.config,
-          packSize: draft.config.packSize + draft.config.picksPerPass,
-        },
-        required,
-      ),
+      expectedCubeCheck({ ...draft.config, packSize }, required),
     );
     expect(more.cubeCheck.enough).toBe(false);
+    const back = await patchOk(admin, draft.id, {
+      packSize: draft.config.packSize,
+    });
+    expect(back.cubeCheck).toEqual(expectedCubeCheck(draft.config, required));
+    expect(back.cubeCheck.enough).toBe(true);
+  });
+
+  it("M3-T2-AC3: the check follows the joined members, at least 2 (D-050)", async () => {
+    const table = await setupTable("m3t2_ac3_joined");
+    const { owner, admin, member, draft } = table;
+    // Enough for 2 players, 45 cards short for 3.
+    const found = requiredCards(draft.config);
+    await seedImportedCube(draft.id, found);
+    await patchOk(admin, draft.id, { status: "lobby" });
+
+    // One joined: still checked for 2.
+    await joinDraft(admin, draft.id);
+    let view = (await (
+      await getDraft(draft.id, member.cookie)
+    ).json()) as DraftView;
+    expect(view.cubeCheck).toEqual(expectedCubeCheck(draft.config, found));
+
+    await joinDraft(member, draft.id);
+    view = (await (
+      await getDraft(draft.id, member.cookie)
+    ).json()) as DraftView;
+    expect(view.cubeCheck).toEqual(expectedCubeCheck(draft.config, found));
+    expect(view.cubeCheck.enough).toBe(true);
+
+    // Three joined: checked for 3, 45 cards missing.
+    await joinDraft(owner, draft.id);
+    view = (await (await getDraft(draft.id, admin.cookie)).json()) as DraftView;
+    expect(view.cubeCheck).toEqual(expectedCubeCheck(draft.config, found, 3));
+    expect(view.cubeCheck.missing).toBe(45);
+    expect(view.maxPlayers).toBe(MIN_PLAYERS);
   });
 
   it("M3-T2-AC3: only not found cards means nothing is available", async () => {
@@ -868,12 +955,15 @@ describe("M3-T2 draft creation and configuration", () => {
     await seedImportedCube(draft.id, 0, required + 10);
 
     const res = await getDraft(draft.id, admin.cookie);
-    expect(((await res.json()) as DraftView).cubeCheck).toEqual({
+    const view = (await res.json()) as DraftView;
+    expect(view.cubeCheck).toEqual({
+      players: MIN_PLAYERS,
       required,
       available: 0,
       missing: required,
       enough: false,
     });
+    expect(view.maxPlayers).toBe(0);
   });
 
   for (const status of ["running", "done"] as const) {
@@ -886,11 +976,12 @@ describe("M3-T2 draft creation and configuration", () => {
       const bodies: [string, ApiRequestOptions][] = [
         [
           "valid config",
-          { json: { players: DRAFT_CONFIG_LIMITS.players.min } },
+          { json: { packSize: DRAFT_CONFIG_LIMITS.packSize.min } },
         ],
         ["adminPlays", { json: { adminPlays: false } }],
         ["status lobby", { json: { status: "lobby" } }],
-        ["out of limits", { json: { players: 99 } }],
+        ["out of limits", { json: { packSize: 99 } }],
+        ["players", { json: { players: 2 } }],
         ["unknown key", { json: { rounds: 3 } }],
         ["not multiple", { json: { picksPerPass: 2, packSize: 15 } }],
       ];
@@ -916,17 +1007,17 @@ describe("M3-T2 draft creation and configuration", () => {
     const lobby = await patchOk(admin, draft.id, { status: "lobby" });
     expect(lobby.status).toBe("lobby");
 
-    const players = DRAFT_CONFIG_LIMITS.players.min;
-    const view = await patchOk(admin, draft.id, { players });
+    const packSize = DRAFT_CONFIG_LIMITS.packSize.min;
+    const view = await patchOk(admin, draft.id, { packSize });
     expect(view.status).toBe("lobby");
-    expect(view.config).toEqual({ ...draft.config, players });
+    expect(view.config).toEqual({ ...draft.config, packSize });
     const row = await draftRow(draft.id);
     expect(row?.status).toBe("lobby");
-    expect(row?.players).toBe(players);
+    expect(row?.pack_size).toBe(packSize);
 
     // The limits still apply in lobby.
     await expectJsonError(
-      await patchAs(admin, draft.id, { players: 99 }),
+      await patchAs(admin, draft.id, { packSize: 99 }),
       400,
       { error: "invalid_request" },
       "out of limits in lobby",
@@ -951,7 +1042,7 @@ describe("M3-T2 draft creation and configuration", () => {
     await expectJsonError(
       await patchAs(admin, draft.id, {
         status: "lobby",
-        players: DRAFT_CONFIG_LIMITS.players.min,
+        packsPerPlayer: DRAFT_CONFIG_LIMITS.packsPerPlayer.min,
       }),
       409,
       { error: "cube_not_imported" },
@@ -960,7 +1051,7 @@ describe("M3-T2 draft creation and configuration", () => {
     expect(await draftRow(draft.id)).toEqual(before);
   });
 
-  it("M3-T2-AC5: a cube too small keeps the draft in setup (409 cube_too_small with missing)", async () => {
+  it("M3-T2-AC5: a cube too small for 2 players keeps the draft in setup (409 cube_too_small with missing)", async () => {
     const { admin, draft } = await setupTable("m3t2_ac5_small");
     const required = requiredCards(draft.config);
     const found = required - 11;
@@ -970,7 +1061,13 @@ describe("M3-T2 draft creation and configuration", () => {
     await expectJsonError(
       await patchAs(admin, draft.id, { status: "lobby" }),
       409,
-      { error: "cube_too_small", required, available: found, missing: 11 },
+      {
+        error: "cube_too_small",
+        players: MIN_PLAYERS,
+        required,
+        available: found,
+        missing: 11,
+      },
     );
     expect(await draftRow(draft.id)).toEqual(before);
 
@@ -982,6 +1079,7 @@ describe("M3-T2 draft creation and configuration", () => {
       409,
       {
         error: "cube_too_small",
+        players: MIN_PLAYERS,
         required: biggerRequired,
         available: found,
         missing: biggerRequired - found,
@@ -1007,11 +1105,20 @@ describe("M3-T2 draft creation and configuration", () => {
     await expectJsonError(
       await patchAs(admin, draft.id, {
         status: "lobby",
-        players: DRAFT_CONFIG_LIMITS.players.max + 1,
+        packSize: DRAFT_CONFIG_LIMITS.packSize.max + 1,
       }),
       400,
       { error: "invalid_request" },
       "out of limits",
+    );
+    expect(await draftRow(draft.id)).toEqual(before);
+
+    // D-050: players is not a setting.
+    await expectJsonError(
+      await patchAs(admin, draft.id, { status: "lobby", players: 2 }),
+      400,
+      { error: "invalid_request" },
+      "players",
     );
     expect(await draftRow(draft.id)).toEqual(before);
   });
@@ -1069,7 +1176,6 @@ describe("M3-T2 draft creation and configuration", () => {
   it("M3-T2-AC5: a config change in the same body can make the cube enough", async () => {
     const { admin, draft } = await setupTable("m3t2_ac5_merge");
     const smaller = {
-      players: DRAFT_CONFIG_LIMITS.players.min,
       packsPerPlayer: DRAFT_CONFIG_LIMITS.packsPerPlayer.min,
     };
     const smallerConfig = { ...draft.config, ...smaller };
@@ -1084,6 +1190,8 @@ describe("M3-T2 draft creation and configuration", () => {
     expect(view.status).toBe("lobby");
     expect(view.config).toEqual(smallerConfig);
     expect(view.cubeCheck).toEqual(expectedCubeCheck(smallerConfig, found));
-    expect(configOfRow(await draftRow(draft.id))).toEqual(smallerConfig);
+    expect(configOfRow(await draftRow(draft.id))).toEqual(
+      fieldsOf(smallerConfig),
+    );
   });
 });

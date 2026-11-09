@@ -3,37 +3,36 @@ import {
   displayNameOf,
   expect,
   getPlayersViaApi,
-  leaveDraftViaApi,
   returnToForeground,
   seedLobbyDraft,
   startDraftViaApi,
   test,
 } from "./fixtures";
 
-// Acceptance tests for M4-T6, Playwright project "dev": the lobby screen of a
-// draft (requirements: Interfaccia; design: Motore del draft > Avvio, API
-// dell'app; A-005, A-020, D-039, D-041, DEV-007). The drafts are seeded
-// through the API with the fixture cube (fixtures.ts): no request leaves
-// localhost.
+// Acceptance tests for M4-T6 AC1 and AC3, Playwright project "dev": the
+// lobby screen of a draft (requirements: Interfaccia; design: Motore del
+// draft > Avvio, API dell'app; A-020, D-039, D-041, D-050, DEV-007). AC2
+// (start with joined = players, A-005) was replaced by D-050: see M10-T6
+// (m10-t6-players-joined.dev.spec.ts). The drafts are seeded through the
+// API with the fixture cube (fixtures.ts): no request leaves localhost.
 //
 // UI contract (texts in Italian), draft page /d/<id> in status lobby, for
 // every member of the group (D-041: lobby panel for everyone):
-// - the text «Iscritti X di N» (X = joined players, N = config.players);
+// - the text «N iscritti (min 2, max 8)», «1 iscritto (min 2, max 8)» for
+//   one (D-050);
 // - the joined players as list items (<li>), each with the display name
 //   (or the username when there is none, A-021);
 // - a «Partecipa» button for a member who has not joined (POST /join) and a
 //   «Ritirati» button for one who has (DELETE /join); the panel follows the
 //   answer at once;
-// - admin only: an «Avvia draft» button (POST /start). With joined ≠ players
-//   it is disabled and the hint reads «Servono esattamente N giocatori:
-//   iscritti X» (A-005). A 409 wrong_player_count shows a role="alert" with
-//   the two numbers and «giocatori», and the list is loaded again.
+// - admin only: an «Avvia draft» button (POST /start), see M10-T6-AC11.
 // - After the start the badge reads «In corso» (DRAFT_STATUS_TEXT), with no
 //   cube import, «Sincronizza», configuration or lobby buttons. A member's
 //   page loads the draft again when it returns to the foreground (D-041).
 
 const LOBBY_BADGE = "In attesa dei giocatori";
 const RUNNING_BADGE = "In corso";
+// D-050: «Giocatori» is not a field any more; it must not come back.
 const CONFIG_LABELS = [
   "Giocatori",
   "Formato",
@@ -45,12 +44,16 @@ function pathnameOf(url: string): string {
   return new URL(url).pathname;
 }
 
-function joinedCounter(page: Page, joined: number, players: number): Locator {
-  return page.getByText(new RegExp(`Iscritti ${joined} di ${players}`));
+// «N iscritti (min 2, max 8)», «1 iscritto (min 2, max 8)» (D-050).
+function joinedCounter(page: Page, joined: number): Locator {
+  const noun = joined === 1 ? "iscritto" : "iscritti";
+  return page.getByText(
+    new RegExp(`(^|\\D)${joined} ${noun} \\(min 2, max 8\\)`),
+  );
 }
 
 function anyJoinedCounter(page: Page): Locator {
-  return page.getByText(/Iscritti \d+ di \d+/);
+  return page.getByText(/\d+ iscritt[oi] \(min 2, max 8\)/);
 }
 
 function playerItem(page: Page, name: string): Locator {
@@ -94,7 +97,6 @@ test.describe("M4-T6 join and leave", () => {
       page,
       openContext,
       prefix: "m4t6_ac1",
-      players: 3,
       members: 1,
       joinedMembers: 0,
     });
@@ -106,7 +108,7 @@ test.describe("M4-T6 join and leave", () => {
 
     await openLobby(member.page, draftId);
     await expect(badge(member.page, LOBBY_BADGE)).toBeVisible();
-    await expect(joinedCounter(member.page, 1, 3)).toBeVisible();
+    await expect(joinedCounter(member.page, 1)).toBeVisible();
     await expect(playerItem(member.page, admin.name)).toBeVisible();
     await expect(playerItem(member.page, member.name)).toHaveCount(0);
     await expect(button(member.page, "Partecipa")).toBeVisible();
@@ -124,8 +126,8 @@ test.describe("M4-T6 join and leave", () => {
     expect((await joined).status()).toBe(200);
     await expect(playerItem(member.page, member.name)).toBeVisible();
     await expect(playerItem(member.page, admin.name)).toBeVisible();
-    await expect(joinedCounter(member.page, 2, 3)).toBeVisible();
-    await expect(joinedCounter(member.page, 1, 3)).toHaveCount(0);
+    await expect(joinedCounter(member.page, 2)).toBeVisible();
+    await expect(joinedCounter(member.page, 1)).toHaveCount(0);
     await expect(button(member.page, "Ritirati")).toBeVisible();
     await expect(button(member.page, "Partecipa")).toHaveCount(0);
     expect(
@@ -138,7 +140,7 @@ test.describe("M4-T6 join and leave", () => {
 
     // The admin sees the new player too.
     await openLobby(admin.page, draftId);
-    await expect(joinedCounter(admin.page, 2, 3)).toBeVisible();
+    await expect(joinedCounter(admin.page, 2)).toBeVisible();
     await expect(playerItem(admin.page, member.name)).toBeVisible();
 
     // «Ritirati»: one click, one DELETE /join.
@@ -146,7 +148,7 @@ test.describe("M4-T6 join and leave", () => {
     await button(member.page, "Ritirati").click();
     expect((await left).status()).toBe(200);
     await expect(playerItem(member.page, member.name)).toHaveCount(0);
-    await expect(joinedCounter(member.page, 1, 3)).toBeVisible();
+    await expect(joinedCounter(member.page, 1)).toBeVisible();
     await expect(button(member.page, "Partecipa")).toBeVisible();
     await expect(button(member.page, "Ritirati")).toHaveCount(0);
     expect(
@@ -155,127 +157,8 @@ test.describe("M4-T6 join and leave", () => {
 
     // The state comes from the server: the same after a reload.
     await openLobby(member.page, draftId);
-    await expect(joinedCounter(member.page, 1, 3)).toBeVisible();
+    await expect(joinedCounter(member.page, 1)).toBeVisible();
     await expect(button(member.page, "Partecipa")).toBeVisible();
-  });
-});
-
-// ---- AC2 ------------------------------------------------------------------
-
-test.describe("M4-T6 start", () => {
-  test("M4-T6-AC2: with 2 of 3 joined «Avvia draft» is disabled and says how many are needed", async ({
-    page,
-    openContext,
-  }) => {
-    const { draftId } = await seedLobbyDraft({
-      page,
-      openContext,
-      prefix: "m4t6_ac2a",
-      players: 3,
-      members: 2,
-      joinedMembers: 1,
-    });
-
-    await openLobby(page, draftId);
-    await expect(joinedCounter(page, 2, 3)).toBeVisible();
-    await expect(button(page, "Avvia draft")).toBeVisible();
-    await expect(button(page, "Avvia draft")).toBeDisabled();
-    await expect(
-      page.getByText("Servono esattamente 3 giocatori: iscritti 2"),
-    ).toBeVisible();
-    await page.screenshot({
-      path: "test-results/m4-t6-ac2-disabled.png",
-      fullPage: true,
-    });
-  });
-
-  test("M4-T6-AC2: a player who leaves just before the start gives a clear message and a fresh list", async ({
-    page,
-    openContext,
-  }) => {
-    const lobby = await seedLobbyDraft({
-      page,
-      openContext,
-      prefix: "m4t6_ac2b",
-      players: 3,
-      members: 2,
-      joinedMembers: 2,
-    });
-    const leaver = lobby.members[1];
-    if (leaver === undefined) {
-      throw new Error("missing member");
-    }
-    const { draftId } = lobby;
-
-    await openLobby(page, draftId);
-    await expect(joinedCounter(page, 3, 3)).toBeVisible();
-    await expect(playerItem(page, leaver.name)).toBeVisible();
-    await expect(button(page, "Avvia draft")).toBeEnabled();
-
-    // The page still shows 3 of 3 when the player leaves.
-    await leaveDraftViaApi(leaver.page, draftId);
-
-    const started = waitForDraftCall(page, "POST", draftId, "start");
-    await button(page, "Avvia draft").click();
-    const response = await started;
-    expect(response.status()).toBe(409);
-    expect(await response.json()).toEqual({
-      error: "wrong_player_count",
-      joined: 2,
-      players: 3,
-    });
-
-    const alert = page.getByRole("alert").filter({ hasText: "giocatori" });
-    await expect(alert).toBeVisible();
-    await expect(alert).toHaveText(/(^|\D)3(\D|$)/);
-    await expect(alert).toHaveText(/(^|\D)2(\D|$)/);
-
-    // The list is loaded again: 2 of 3, without the player who left.
-    await expect(joinedCounter(page, 2, 3)).toBeVisible();
-    await expect(playerItem(page, leaver.name)).toHaveCount(0);
-    await expect(button(page, "Avvia draft")).toBeDisabled();
-    await expect(badge(page, LOBBY_BADGE)).toBeVisible();
-    await page.screenshot({
-      path: "test-results/m4-t6-ac2-wrong-count.png",
-      fullPage: true,
-    });
-
-    const view = (await (
-      await page.request.get(`/api/drafts/${draftId}`)
-    ).json()) as { status: string };
-    expect(view.status).toBe("lobby");
-  });
-
-  test("M4-T6-AC2: with 3 of 3 joined «Avvia draft» starts the draft", async ({
-    page,
-    openContext,
-  }) => {
-    const { draftId } = await seedLobbyDraft({
-      page,
-      openContext,
-      prefix: "m4t6_ac2c",
-      players: 3,
-      members: 2,
-      joinedMembers: 2,
-    });
-
-    await openLobby(page, draftId);
-    await expect(joinedCounter(page, 3, 3)).toBeVisible();
-    await expect(
-      page.getByText(/Servono esattamente \d+ giocatori/),
-    ).toHaveCount(0);
-    await expect(button(page, "Avvia draft")).toBeEnabled();
-
-    const started = waitForDraftCall(page, "POST", draftId, "start");
-    await button(page, "Avvia draft").click();
-    expect((await started).status()).toBe(200);
-    await expect(page.getByRole("alert")).toHaveCount(0);
-
-    const players = await getPlayersViaApi(page, draftId);
-    expect(players).toHaveLength(3);
-    for (const player of players) {
-      expect(player.seatNo).not.toBeNull();
-    }
   });
 });
 
@@ -306,7 +189,6 @@ test.describe("M4-T6 after the start", () => {
       page,
       openContext,
       prefix: "m4t6_ac3",
-      players: 3,
       members: 2,
       joinedMembers: 2,
     });
@@ -343,7 +225,6 @@ test.describe("M4-T6 after the start", () => {
       page,
       openContext,
       prefix: "m4t6_ac3_fg",
-      players: 3,
       members: 2,
       joinedMembers: 2,
     });

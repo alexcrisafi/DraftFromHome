@@ -22,8 +22,8 @@ import {
 //   undefined when no D-048 total exists for it.
 // - formatDefaults(picksPerPass): the configuration a format change goes to
 //   (Pick 1: 15x3, Pick 2: 14x3).
-// - DEFAULT_DRAFT_SETTINGS (A-019 as changed by D-048): 6 players, Pick 1,
-//   15x3, the admin plays.
+// - DEFAULT_DRAFT_SETTINGS (A-019 as changed by D-048 and D-050): Pick 1,
+//   15x3, the admin plays. No players: they are the joined members.
 // The API limits of A-009 do not change (DRAFT_CONFIG_LIMITS, M3-T2-AC2).
 
 const PICKS = [1, 2] as const;
@@ -126,9 +126,9 @@ describe("M3-T4 pack size options", () => {
       );
     }
 
-    // A new draft: 6 players, Pick 1, 15x3, the admin plays (A-019, D-048).
+    // A new draft: Pick 1, 15x3, the admin plays (A-019, D-048). The
+    // players are not a setting: they are the joined members (D-050).
     expect(DEFAULT_DRAFT_SETTINGS).toEqual({
-      players: 6,
       packsPerPlayer: 3,
       packSize: 15,
       picksPerPass: 1,

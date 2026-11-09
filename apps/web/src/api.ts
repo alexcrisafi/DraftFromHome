@@ -53,12 +53,18 @@ export type Invite = { token: string; url: string; expiresAt: number };
 // Same limit as the Worker (D-035).
 export const MAX_GROUP_NAME_LENGTH = 60;
 
-export type DraftConfig = {
-  players: number;
+// The configurable fields of a draft (A-009 as changed by D-050).
+export type PackConfig = {
   packsPerPlayer: number;
   packSize: number;
   picksPerPass: number;
 };
+
+// D-050: players is null until the start, then the seat count.
+export type DraftConfig = PackConfig & { players: number | null };
+
+// The config of a started draft: players is the seat count.
+export type StartedDraftConfig = PackConfig & { players: number };
 
 // GET and PATCH /api/drafts/:id (DEV-005).
 export type DraftView = {
@@ -75,16 +81,20 @@ export type DraftView = {
     // Found cards only (D-036).
     cardCount: number;
   };
+  // D-050: for max(joined, 2) players before the start, the seat count after.
   cubeCheck: {
+    players: number;
     required: number;
     available: number;
     missing: number;
     enough: boolean;
   };
+  // D-050: for how many players the found cards are enough, 0..8.
+  maxPlayers: number;
   createdAt: number;
 };
 
-export type DraftPatch = Partial<DraftConfig> & { status?: "lobby" };
+export type DraftPatch = Partial<PackConfig> & { status?: "lobby" };
 
 export type NotFoundCard = {
   cardIdx: number;
@@ -603,7 +613,7 @@ export type ReplayStep = {
 // GET /api/drafts/:id/replay (members, 409 draft_not_done before the end;
 // A-034): the cards of the steps once each, the steps in log order.
 export type ReplayResponse = {
-  config: DraftConfig;
+  config: StartedDraftConfig;
   players: ReplayPlayer[];
   cards: PackCard[];
   steps: ReplayStep[];

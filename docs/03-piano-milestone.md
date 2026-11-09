@@ -280,9 +280,9 @@ Design: Requisiti > Configurazione del draft; API dell'app. Dipende da: M2-T3. P
 
 - M3-T2-AC1: `POST /api/groups/:id/drafts` crea un draft in `setup`. Chi lo crea è l'admin.
 - M3-T2-AC2: `PATCH /api/drafts/:id` accetta i valori nei limiti di `decisions.md` (A-009), con `pack_size` multiplo esatto di `picks_per_pass` (D-023). Altri valori rispondono 400.
-- M3-T2-AC3: la risposta dice se il cubo basta e, se non basta, quante carte mancano.
+- M3-T2-AC3: la risposta dice se il cubo basta per gli iscritti (almeno 2, D-050) e, se non basta, quante carte mancano.
 - M3-T2-AC4: un `PATCH` dopo l'avvio risponde 409.
-- M3-T2-AC5: l'admin apre la lobby (`setup` → `lobby`) solo con il cubo importato e la configurazione valida.
+- M3-T2-AC5: l'admin apre la lobby (`setup` → `lobby`) solo con il cubo importato, la configurazione valida e il cubo sufficiente per 2 giocatori (D-050).
 
 ### M3-T3 Import nel Worker
 
@@ -306,7 +306,7 @@ Design: Import del cubo; Requisiti > Configurazione del draft. Dipende da: T1–
 - M3-T4-AC3: le carte non trovate sono elencate.
 - M3-T4-AC4: il pulsante «Sincronizza» ripete l'import. Dopo l'avvio non c'è più.
 - M3-T4-AC5: l'errore «carte insufficienti» mostra quante carte mancano.
-- M3-T4-AC6: la configurazione si sceglie in quest'ordine: numero di giocatori, formato (pick 1 o 2, D-047), carte per pacchetto. Per le carte per pacchetto si possono scegliere solo multipli esatti del formato (D-023) con 42–50 carte a testa in al massimo 4 pacchetti (D-048). I pacchetti per giocatore non si scelgono: si mostrano come testo («3 pacchetti · 45 carte a testa»). Cambiando formato si passa al suo default (Pick 1: 15×3, Pick 2: 14×3). Un draft nuovo parte con 6 giocatori, Pick 1, 15×3.
+- M3-T4-AC6: la configurazione si sceglie in quest'ordine: formato (pick 1 o 2, D-047), carte per pacchetto. Il numero di giocatori non si sceglie: sono gli iscritti (D-050). Per le carte per pacchetto si possono scegliere solo multipli esatti del formato (D-023) con 42–50 carte a testa in al massimo 4 pacchetti (D-048). I pacchetti per giocatore non si scelgono: si mostrano come testo («3 pacchetti · 45 carte a testa»). Cambiando formato si passa al suo default (Pick 1: 15×3, Pick 2: 14×3). Un draft nuovo parte con Pick 1, 15×3.
 
 ---
 
@@ -317,7 +317,7 @@ Design: Import del cubo; Requisiti > Configurazione del draft. Dipende da: T1–
 Design: Motore del draft > Avvio; API dell'app. Dipende da: M1, M3.
 
 - M4-T1-AC1: un membro si iscrive e si ritira prima dell'avvio. Un non membro riceve 404.
-- M4-T1-AC2: un avvio con iscritti diversi da `players` risponde 409 con un messaggio chiaro (assunzione A-005).
+- ~~M4-T1-AC2: un avvio con iscritti diversi da `players` risponde 409 con un messaggio chiaro (assunzione A-005).~~ Superato da D-050, vedi M10-T6.
 - M4-T1-AC3: un avvio valido salva il seed, assegna i `seat_no` con il motore, mette `status = running` e `started_at`.
 - M4-T1-AC4: dopo l'avvio, l'import risponde 409.
 - M4-T1-AC5: il messaggio «draft iniziato» arriva al webhook del gruppo (fake) con le menzioni di tutti i giocatori.
@@ -378,7 +378,7 @@ Design: tutto il flusso del draft. Dipende da: T3, T4. Test: e2e.
 Design: Motore del draft > Avvio; API dell'app. Dipende da: M4-T1, M3-T4. Test: e2e e revisione UI. Aggiunto il 8/11/2026 (D-039).
 
 - M4-T6-AC1: un membro vede chi si è iscritto e si iscrive e si ritira con un pulsante.
-- M4-T6-AC2: l'admin avvia quando gli iscritti sono `players`. Con iscritti diversi vede un messaggio chiaro (A-005).
+- ~~M4-T6-AC2: l'admin avvia quando gli iscritti sono `players`. Con iscritti diversi vede un messaggio chiaro (A-005).~~ Superato da D-050, vedi M10-T6.
 - M4-T6-AC3: dopo l'avvio la pagina mostra il draft iniziato, senza configurazione né «Sincronizza».
 
 ---
@@ -604,6 +604,27 @@ Design: D-055; Integrazione Discord > Collegare il canale del gruppo, con il WAR
 - M10-T5-AC8: se `guildId` o `channelId` mancano o non sono numerici, il link non c'è e resta lo stato.
 - M10-T5-AC9: senza canale, il membro non proprietario vede «Da collegare» e «Nessun canale collegato: chiedi al proprietario del gruppo di collegarlo.» Con il canale non valido vede «Da ricollegare» e un avviso che finisce con «Chiedi al proprietario di ricollegarlo.»
 - M10-T5-AC10: a 390×844 nessuno scroll orizzontale. Il link è alto almeno 44 px. La pagina del membro non contiene `/api/webhooks/` né il token.
+
+### M10-T6 Giocatori = iscritti
+
+Design: D-050; Requisiti > Configurazione del draft; Motore del draft > Avvio; API dell'app; A-005, A-009, A-019, A-020, A-046, A-047, D-023, D-039, D-048, DEV-013. Dipende da: M3-T2, M3-T4, M4-T1, M4-T6. Test: unit, int, e2e.
+
+- M10-T6-AC1: la configurazione non ha più «Giocatori». Restano, in quest'ordine, «Formato» e «Carte per pacchetto», poi il testo «3 pacchetti · 45 carte a testa». Le scelte seguono D-023 e D-048 come prima.
+- M10-T6-AC2: un `PATCH /api/drafts/:id` con `players` risponde 400 `invalid_request` e non cambia niente, anche con altri campi validi. Gli altri campi funzionano come prima (A-009).
+- M10-T6-AC3: un draft nuovo parte con Pick 1, 15×3 e l'admin che gioca (A-019). Fino all'avvio la risposta ha `config.players = null`.
+- M10-T6-AC4: all'avvio `drafts.players` diventa il numero di iscritti. Ogni iscritto ha una sedia da 0 a N−1. L'admin ha una sedia solo se si è iscritto, e `admin_plays` dice lo stesso (A-020).
+- M10-T6-AC5: un avvio con meno di 2 iscritti risponde 409 `wrong_player_count` con `joined`, `min: 2` e `max: 8`. Il draft resta in lobby, senza seed né sedie. Vale lo stesso con più di 8 righe in `draft_players`, seminate in D1.
+- M10-T6-AC6: l'iscrizione del nono giocatore risponde 409 `draft_full` e non scrive niente (A-046). Chi è già iscritto può ripetere l'iscrizione (200). Con due iscrizioni in parallelo per l'ottavo posto, ne passa una sola.
+- M10-T6-AC7: l'avvio ricontrolla il cubo con il numero vero di iscritti: servono N × pacchetti × carte per pacchetto carte trovate. Se non bastano: 409 `cube_too_small` con `players`, `required`, `available` e `missing`, e niente cambia. Ordine dei controlli: cubo importato, numero di iscritti, carte sufficienti (DEV-013).
+- M10-T6-AC8: «Apri iscrizioni» (`setup` → `lobby`) richiede il cubo importato e sufficiente per 2 giocatori (A-047). Altrimenti 409 `cube_too_small` con `players: 2`.
+- M10-T6-AC9: `GET /api/drafts/:id` dà `cubeCheck`, calcolato prima dell'avvio sul numero di iscritti con un minimo di 2 e dopo l'avvio su `drafts.players`, e `maxPlayers`: per quanti giocatori basta il cubo, da 0 a 8.
+- M10-T6-AC10: la schermata di configurazione dice se il cubo basta per gli iscritti di ora (in setup: per 2) e, se non basta, quante carte mancano. Se il cubo non basta per 8, avvisa: «Il cubo basta fino a K giocatori: con 8 mancano M carte.»
+- M10-T6-AC11: la lobby mostra «N iscritti (min 2, max 8)». «Avvia draft» è attivo solo con 2–8 iscritti e il cubo sufficiente per loro; altrimenti è disattivato e dice perché: «Servono almeno 2 iscritti.» oppure «Con N iscritti mancano M carte nel cubo.» Con 8 iscritti, chi non è iscritto vede «Partecipa» disattivato e «Il draft è al completo.»
+- M10-T6-AC12: le carte a testa (D-048) non dipendono dagli iscritti. Con 2 e con 8 iscritti, formato, carte per pacchetto e «3 pacchetti · 45 carte a testa» sono gli stessi. Un iscritto in più cambia solo il controllo del cubo.
+- M10-T6-AC13: un draft già in `setup` o `lobby` con `players` salvato, per esempio 6, segue le regole nuove: accetta fino a 8 iscritti e parte con 3; dopo l'avvio `drafts.players` vale 3. I draft `running` e `done` non cambiano. Nessuna migrazione.
+- M10-T6-AC14: un draft con 2 iscritti parte e si gioca fino alla fine via API. Il tavolo ha 2 sedie e ogni giocatore finisce con pacchetti × carte per pacchetto carte.
+- M10-T6-AC15: a 390×844 nessuno scroll orizzontale in configurazione e lobby.
+
 
 
 

@@ -5,12 +5,18 @@ import {
   PRIVATE_CUBE_ID,
 } from "../../../fakes/src/fixtures/cards.ts";
 import { buildCubeJson } from "../../../fakes/src/fixtures/cubecobra.ts";
-import { expect, loginAs, test, uniqueUserName } from "./fixtures";
+import {
+  expect,
+  importFixtureCube,
+  loginAs,
+  test,
+  uniqueUserName,
+} from "./fixtures";
 
 // Acceptance tests for M3-T4, Playwright project "dev": the setup screen of a
 // draft (requirements: Configurazione del draft, Interfaccia; design: Import
 // del cubo; A-009, A-019, D-023, D-024, D-036, D-037, D-038, D-039, D-047,
-// D-048, DEV-005).
+// D-048, D-050, DEV-005).
 // CubeCobra is the fake on the same origin (/__fakes/cubecobra), Scryfall is
 // the fake behind the Worker: no request leaves localhost.
 //
@@ -27,23 +33,24 @@ import { expect, loginAs, test, uniqueUserName } from "./fixtures";
 //   - a private or unknown cube (CubeCobra 404): role="alert" that explains
 //     how to make the cube «non in elenco»;
 //   - at least 100 ms between two POST /import calls (D-037);
-//   - three <select> fields labelled, in this DOM order, «Giocatori» (2..8),
-//     «Formato» (only «Pick 1» and «Pick 2», D-047), «Carte per pacchetto»
-//     (only the sizes of D-048 for the format: Pick 1 11, 12, 14, 15, 16;
-//     Pick 2 12, 14, 16); after them an element that is NOT a <select>
-//     (for example <output>) with the accessible name «Pacchetti per
-//     giocatore» and the text «<packs> pacchetti · <packs x size> carte a
-//     testa» (middle dot U+00B7), e.g. «3 pacchetti · 45 carte a testa»;
-//   - a new draft shows 6, «Pick 1», 15 (A-019, D-048);
+//   - two <select> fields labelled, in this DOM order, «Formato» (only
+//     «Pick 1» and «Pick 2», D-047) and «Carte per pacchetto» (only the
+//     sizes of D-048 for the format: Pick 1 11, 12, 14, 15, 16; Pick 2 12,
+//     14, 16); no «Giocatori»: the players are the joined members (D-050);
+//     after them an element that is NOT a <select> (for example <output>)
+//     with the accessible name «Pacchetti per giocatore» and the text
+//     «<packs> pacchetti · <packs x size> carte a testa» (middle dot
+//     U+00B7), e.g. «3 pacchetti · 45 carte a testa»;
+//   - a new draft shows «Pick 1», 15 (A-019, D-048);
 //   - every change is ONE PATCH at once: a format change sends picksPerPass
 //     with the format default (Pick 1: packSize 15, packsPerPlayer 3; Pick
 //     2: packSize 14, packsPerPlayer 3); a pack size change sends packSize
-//     and its packsPerPlayer (11, 12 -> 4; 14, 15, 16 -> 3); a players
-//     change sends only players;
+//     and its packsPerPlayer (11, 12 -> 4; 14, 15, 16 -> 3);
 //   - a draft configured outside D-048 through the API is shown as it is,
 //     with no correcting PATCH (D-048);
-//   - with too few cards a text with «mancano N carte» (N =
-//     cubeCheck.missing); an «Apri iscrizioni» button (PATCH status lobby).
+//   - with too few cards for the joined members (at least 2, D-050) a text
+//     with «mancano N carte» (N = cubeCheck.missing); an «Apri iscrizioni»
+//     button (PATCH status lobby).
 // - After the start (status running): no «Importa», no «Sincronizza», no
 //   configuration fields.
 
@@ -53,12 +60,8 @@ const CUBE_LINK_LABEL = "Link del cubo CubeCobra";
 const PROGRESS_LABEL = "Import del cubo";
 const BATCH_TEXT = /Lotto \d+ di \d+/;
 const NOT_FOUND_TESTID = "not-found-cards";
-// The three configuration <select>, in DOM order.
-const CONFIG_SELECT_LABELS = [
-  "Giocatori",
-  "Formato",
-  "Carte per pacchetto",
-] as const;
+// The two configuration <select>, in DOM order (D-050: no «Giocatori»).
+const CONFIG_SELECT_LABELS = ["Formato", "Carte per pacchetto"] as const;
 // D-048: the packs per player are shown, not chosen.
 const PACKS_LABEL = "Pacchetti per giocatore";
 const CONFIG_LABELS = [...CONFIG_SELECT_LABELS, PACKS_LABEL] as const;
@@ -82,7 +85,8 @@ type DraftView = {
   adminUserId: string;
   status: DraftStatus;
   config: {
-    players: number;
+    // D-050: null until the start.
+    players: number | null;
     packsPerPlayer: number;
     packSize: number;
     picksPerPass: number;
@@ -122,14 +126,6 @@ function uniqueGroupName(): string {
 
 function cubeLink(cubeId: string): string {
   return `https://cubecobra.com/cube/list/${cubeId}`;
-}
-
-function range(from: number, to: number, step = 1): number[] {
-  const values: number[] = [];
-  for (let value = from; value <= to; value += step) {
-    values.push(value);
-  }
-  return values;
 }
 
 function pathnameOf(url: string): string {
@@ -571,8 +567,6 @@ test.describe("M3-T4 sync", () => {
     const { groupId, draftId } = await adminOnNewDraft(page, "m3t4_ac4_start");
     await importFromPage(page, draftId);
 
-    await patchDraftViaApi(page, draftId, { players: 2 });
-
     // «Apri iscrizioni» opens the lobby.
     await openDraftPage(page, draftId);
     const opened = waitForPatch(page, draftId);
@@ -610,8 +604,8 @@ test.describe("M3-T4 sync", () => {
     await expect(importButton(page)).toHaveCount(0);
     await expect(cubeLinkInput(page)).toHaveCount(0);
     // No configuration field (D-048: «Pacchetti per giocatore» is found by
-    // its accessible name, not as a select).
-    for (const label of CONFIG_LABELS) {
+    // its accessible name, not as a select; D-050: no «Giocatori» either).
+    for (const label of [...CONFIG_LABELS, "Giocatori"]) {
       await expect(configField(page, label)).toHaveCount(0);
     }
   });
@@ -624,21 +618,14 @@ test.describe("M3-T4 not enough cards", () => {
     page,
   }) => {
     const { draftId } = await adminOnNewDraft(page, "m3t4_ac5");
-    await importFromPage(page, draftId);
-
-    // Default 6 x 3 x 15 = 270 cards: the 539 found cards are enough.
-    await expect(page.getByText(/mancano \d+ carte/)).toHaveCount(0);
-
-    // The D-048 choices of the page never need more than 8 x 4 x 12 = 384
-    // cards, so the shortfall is set through the API, which keeps the A-009
-    // limits: 8 x 5 x 20 = 800 cards, pick 1.
-    const oversized = {
-      players: 8,
-      packsPerPlayer: 5,
-      packSize: 20,
-      picksPerPass: 1,
-    };
-    await patchDraftViaApi(page, draftId, oversized);
+    // A small cube: only the first 60 cards of the fixture list.
+    await importFixtureCube(page, draftId, 60);
+    const imported = await getDraftViaApi(page, draftId);
+    const found = imported.cube.cardCount;
+    expect(found).toBeGreaterThan(0);
+    // Default 3 x 15 for 2 players (D-050: at least 2 before the start): 90
+    // cards, more than the cube has.
+    expect(imported.cubeCheck.missing).toBe(2 * 3 * 15 - found);
 
     const patches: Request[] = [];
     page.on("request", (request) => {
@@ -651,9 +638,21 @@ test.describe("M3-T4 not enough cards", () => {
     });
 
     await openDraftPage(page, draftId);
+    await expect(
+      page.getByText(new RegExp(`mancano ${2 * 3 * 15 - found} carte`)).first(),
+    ).toBeVisible();
+
+    // The D-048 choices of the page never need more than 4 x 12 = 48 cards a
+    // player, so a bigger shortfall is set through the API, which keeps the
+    // A-009 limits: 2 x 5 x 20 = 200 cards, pick 1.
+    const oversized = { packsPerPlayer: 5, packSize: 20, picksPerPass: 1 };
+    await patchDraftViaApi(page, draftId, oversized);
+    const before = patches.length;
+
+    await openDraftPage(page, draftId);
     const view = await getDraftViaApi(page, draftId);
-    expect(view.config).toEqual(oversized);
-    expect(view.cubeCheck.missing).toBeGreaterThan(0);
+    expect(view.config).toEqual({ players: null, ...oversized });
+    expect(view.cubeCheck.missing).toBe(2 * 5 * 20 - found);
     const missingText = new RegExp(`mancano ${view.cubeCheck.missing} carte`);
     await expect(page.getByText(missingText).first()).toBeVisible();
 
@@ -661,15 +660,20 @@ test.describe("M3-T4 not enough cards", () => {
     // does not correct it (D-048).
     await openDraftPage(page, draftId);
     await expect(page.getByText(missingText).first()).toBeVisible();
-    expect(patches.map((request) => request.postData())).toEqual([]);
-    expect((await getDraftViaApi(page, draftId)).config).toEqual(oversized);
+    expect(patches.slice(before).map((request) => request.postData())).toEqual(
+      [],
+    );
+    expect((await getDraftViaApi(page, draftId)).config).toEqual({
+      players: null,
+      ...oversized,
+    });
   });
 });
 
 // ---- AC6 ------------------------------------------------------------------
 
 test.describe("M3-T4 configuration", () => {
-  test("M3-T4-AC6: config order is players → format → pack size, the choices follow D-023 and D-048", async ({
+  test("M3-T4-AC6: config order is format → pack size, no players, the choices follow D-023 and D-048", async ({
     page,
   }) => {
     const { draftId } = await adminOnNewDraft(page, "m3t4_ac6");
@@ -685,12 +689,11 @@ test.describe("M3-T4 configuration", () => {
       }
     });
 
-    const players = configField(page, "Giocatori");
     const format = configField(page, "Formato");
     const packSize = configField(page, "Carte per pacchetto");
     const packs = configField(page, PACKS_LABEL);
 
-    // Three <select> in this DOM order, then the packs text, not a select.
+    // Two <select> in this DOM order, then the packs text, not a select.
     const selects = CONFIG_SELECT_LABELS.map((label) =>
       configField(page, label),
     );
@@ -698,6 +701,9 @@ test.describe("M3-T4 configuration", () => {
       await expect(select).toBeVisible();
       await expect(select).toHaveJSProperty("tagName", "SELECT");
     }
+    // D-050: the number of players is not chosen.
+    await expect(configField(page, "Giocatori")).toHaveCount(0);
+    await expect(page.locator("select")).toHaveCount(selects.length);
     await expect(packs).toHaveCount(1);
     await expect(packs).toBeVisible();
     await expect(packs).not.toHaveJSProperty("tagName", "SELECT");
@@ -713,14 +719,12 @@ test.describe("M3-T4 configuration", () => {
       ).toBe(true);
     }
 
-    // A new draft: 6 players, Pick 1, 15 x 3 (A-019, D-048).
-    await expect(players).toHaveValue("6");
+    // A new draft: Pick 1, 15 x 3 (A-019, D-048, D-050).
     await expect(format.locator("option:checked")).toHaveText("Pick 1");
     await expect(packSize).toHaveValue("15");
     await expect(packs).toContainText(packsText(3, 15));
 
-    // A-009 players; D-047 formats; D-048 pack sizes.
-    expect(await optionValues(players)).toEqual(range(2, 8));
+    // D-047 formats; D-048 pack sizes.
     await expect(format.locator("option")).toHaveText(["Pick 1", "Pick 2"]);
     await expect(format.locator("option", { hasText: "Pick 3" })).toHaveCount(
       0,
@@ -756,7 +760,7 @@ test.describe("M3-T4 configuration", () => {
     await expect(packs).toContainText(packsText(3, 14));
     let view = await getDraftViaApi(page, draftId);
     expect(view.config).toEqual({
-      players: 6,
+      players: null,
       packsPerPlayer: 3,
       packSize: 14,
       picksPerPass: 2,
@@ -791,13 +795,9 @@ test.describe("M3-T4 configuration", () => {
     });
     await expect(packSize).toHaveValue("11");
     await expect(packs).toContainText(packsText(4, 11));
-
-    // Players change alone.
-    await change(() => players.selectOption("4"), { players: 4 });
-    await expect(players).toHaveValue("4");
     view = await getDraftViaApi(page, draftId);
     expect(view.config).toEqual({
-      players: 4,
+      players: null,
       packsPerPlayer: 4,
       packSize: 11,
       picksPerPass: 1,
@@ -805,15 +805,15 @@ test.describe("M3-T4 configuration", () => {
 
     // The saved configuration comes back after a reload, with no PATCH.
     await openDraftPage(page, draftId);
-    await expect(players).toHaveValue("4");
     await expect(format.locator("option:checked")).toHaveText("Pick 1");
     await expect(packSize).toHaveValue("11");
     expect(await optionValues(packSize)).toEqual(PICK1_PACK_SIZES);
     await expect(packs).toContainText(packsText(4, 11));
+    await expect(configField(page, "Giocatori")).toHaveCount(0);
     await page.screenshot({
       path: "test-results/m3-t4-ac6-reload.png",
       fullPage: true,
     });
-    expect(patches).toHaveLength(5);
+    expect(patches).toHaveLength(4);
   });
 });

@@ -45,7 +45,7 @@ Il database è D1 (SQLite). La tabella `picks` è il registro delle decisioni: l
 | `groups` | `id`, `name`, `owner_user_id`, `discord_guild_id`, `discord_channel_id`, `webhook_id`, `webhook_token`, `webhook_status`, `created_at` | Un canale per gruppo. Il server cifra `webhook_token`. `webhook_status`: `ok` o `invalid` (DEV-001). |
 | `group_members` | `group_id`, `user_id`, `joined_at` | Chiave primaria: `group_id` + `user_id`. |
 | `group_invites` | `token`, `group_id`, `created_by`, `expires_at`, `revoked_at` | Link d'invito al gruppo. `revoked_at` è vuoto finché l'invito è valido (DEV-002). |
-| `drafts` | `id`, `group_id`, `admin_user_id`, `admin_plays`, `status`, `cubecobra_id`, `cube_name`, `cube_synced_at`, `players`, `packs_per_player`, `pack_size`, `picks_per_pass`, `seed`, `created_at`, `started_at`, `finished_at` | `status`: `setup`, `lobby`, `running`, `done`. In setup l'admin importa il cubo e configura il draft. In lobby i membri si iscrivono. Il `seed` è casuale e fissato all'avvio. |
+| `drafts` | `id`, `group_id`, `admin_user_id`, `admin_plays`, `status`, `cubecobra_id`, `cube_name`, `cube_synced_at`, `players`, `packs_per_player`, `pack_size`, `picks_per_pass`, `seed`, `created_at`, `started_at`, `finished_at` | `status`: `setup`, `lobby`, `running`, `done`. In setup l'admin importa il cubo e configura il draft. In lobby i membri si iscrivono. Il `seed` è casuale e fissato all'avvio. `players` si scrive all'avvio con il numero di iscritti (D-050); prima vale un segnaposto che non si legge (DEV-013). |
 | `draft_players` | `draft_id`, `user_id`, `seat_no`, `joined_at`, `last_reminder_at` | `seat_no` è vuoto fino all'avvio, poi è casuale. |
 | `cube_cards` | `draft_id`, `card_idx`, `scryfall_id`, `oracle_id`, `name`, `mana_cost`, `type_line`, `cmc`, `colors`, `image_url`, `back_image_url` | Copia del cubo. Ogni sincronizzazione la sostituisce. Dopo l'avvio è bloccata. |
 | `picks` | `id`, `draft_id`, `seat_no`, `seat_pick_no`, `slot`, `round`, `pack_origin_seat`, `pick_no`, `card_idx`, `created_at` | Una riga per carta presa. Unicità: `draft_id` + `seat_no` + `seat_pick_no` + `slot`, e `draft_id` + `card_idx`. `slot` va da 0 a `picks_per_pass − 1`. L'ordine di `id` è l'ordine dei pick. |
@@ -74,7 +74,7 @@ La parte asincrona tra persone è nostra: in CubeCobra il draft gira nel browser
 
 ### Avvio
 
-1. Controllare che `players × packs_per_player × pack_size` sia minore o uguale al numero di carte del cubo. Se il controllo fallisce, bloccare l'avvio e mostrare quante carte mancano.
+1. Contare gli iscritti N: devono essere da 2 a 8 (D-050). Controllare che `N × packs_per_player × pack_size` sia minore o uguale al numero di carte del cubo. Se il controllo fallisce, bloccare l'avvio e mostrare quante carte mancano. `players` = N.
 2. Creare `seed` con `crypto.getRandomValues` e salvarlo in `drafts`.
 3. Assegnare i `seat_no` in ordine casuale, con un generatore pseudo-casuale inizializzato da `seed`.
 4. Mettere `status = running` e `started_at`.

@@ -174,6 +174,7 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
           />
           <ConfigForm
             draft={draft}
+            joined={players?.length ?? 0}
             importing={importing}
             onSaved={applyDraft}
             onChanged={refresh}

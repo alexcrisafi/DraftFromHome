@@ -1,5 +1,6 @@
-// Drafts in D1 (M3-T2, M4-T1; design: Modello dati, Motore del draft >
-// Avvio; D-036, D-039).
+// Drafts in D1 (M3-T2, M4-T1, M10-T6; design: Modello dati, Motore del
+// draft > Avvio; D-036, D-039, D-050, DEV-013).
+import { PLAYER_LIMITS } from "@mtg-draft/shared";
 import { and, asc, count, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import {
@@ -44,12 +45,7 @@ export async function findDraftForMember(
 export type DraftPatch = Partial<
   Pick<
     Draft,
-    | "adminPlays"
-    | "status"
-    | "players"
-    | "packsPerPlayer"
-    | "packSize"
-    | "picksPerPass"
+    "adminPlays" | "status" | "packsPerPlayer" | "packSize" | "picksPerPass"
   >
 >;
 
@@ -131,6 +127,19 @@ export type DraftPlayer = {
   joinedAt: number;
 };
 
+// How many rows draft_players has for the draft (the joined members before
+// the start).
+export async function countDraftPlayers(
+  db: D1Database,
+  draftId: string,
+): Promise<number> {
+  const [row] = await drizzle(db)
+    .select({ joined: count() })
+    .from(draftPlayers)
+    .where(eq(draftPlayers.draftId, draftId));
+  return row?.joined ?? 0;
+}
+
 // The joined players with their user data. Seats are NULL before the start
 // and all set after it, so one order gives joined_at, user_id before the
 // start and seat_no after it.
@@ -157,8 +166,9 @@ export async function listDraftPlayers(
     );
 }
 
-// Adds the user to the lobby: only while the draft is in the lobby and not
-// full. A repeat join changes nothing. True when a row was written.
+// Adds the user to the lobby: only while the draft is in the lobby and has
+// fewer than PLAYER_LIMITS.max joined (A-046). A repeat join changes nothing.
+// True when a row was written.
 export async function joinDraft(
   db: D1Database,
   draftId: string,
@@ -172,10 +182,10 @@ export async function joinDraft(
        WHERE EXISTS (
          SELECT 1 FROM drafts
          WHERE id = ?1 AND status = 'lobby'
-           AND (SELECT COUNT(*) FROM draft_players WHERE draft_id = ?1) < players
+           AND (SELECT COUNT(*) FROM draft_players WHERE draft_id = ?1) < ?4
        )`,
     )
-    .bind(draftId, userId, now)
+    .bind(draftId, userId, now, PLAYER_LIMITS.max)
     .run();
   return result.meta.changes > 0;
 }
@@ -208,8 +218,9 @@ export type DraftStart = {
 // Starts the draft in one batch that acts as a compare-and-swap (D-039).
 // The draft becomes running only if it is still in the lobby with the
 // configuration, cube sync and joined players read by the caller (`draft`,
-// `start.seats`); the seats are written only if that update happened. False,
-// with nothing written, when anything changed.
+// `start.seats`); drafts.players becomes the seat count (D-050) and the seats
+// are written only if that update happened. False, with nothing written,
+// when anything changed.
 export async function startDraftBatch(
   db: D1Database,
   draft: Draft,
@@ -222,9 +233,10 @@ export async function startDraftBatch(
   const [updated] = await db.batch([
     db
       .prepare(
-        `UPDATE drafts SET status = 'running', seed = ?2, started_at = ?3, admin_plays = ?4
+        `UPDATE drafts SET status = 'running', seed = ?2, started_at = ?3, admin_plays = ?4,
+           players = ?6
          WHERE id = ?1 AND status = 'lobby' AND cube_synced_at = ?5
-           AND players = ?6 AND packs_per_player = ?7 AND pack_size = ?8
+           AND packs_per_player = ?7 AND pack_size = ?8
            AND picks_per_pass = ?9
            AND (SELECT COUNT(*) FROM draft_players WHERE draft_id = ?1) = ?10
            AND NOT EXISTS (
@@ -238,7 +250,7 @@ export async function startDraftBatch(
         start.startedAt,
         start.adminPlays,
         draft.cubeSyncedAt,
-        draft.players,
+        start.seats.length,
         draft.packsPerPlayer,
         draft.packSize,
         draft.picksPerPass,

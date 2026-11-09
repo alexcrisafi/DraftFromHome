@@ -1,11 +1,14 @@
 // Draft configuration limits and defaults, shared by the Worker and the web
 // app (requirements: Configurazione del draft).
 
-// A-009, D-047: the technical limits of the API. packSize must also be an
-// exact multiple of picksPerPass (D-023): that rule is checked by the
-// engine's validateConfig. The API does not apply D-048.
+// D-050: the players are the joined members, not a setting. A draft starts
+// with PLAYER_LIMITS.min to PLAYER_LIMITS.max joined members.
+export const PLAYER_LIMITS = { min: 2, max: 8 } as const;
+
+// A-009, D-047 (as changed by D-050): the technical limits of the API.
+// packSize must also be an exact multiple of picksPerPass (D-023): that rule
+// is checked by the engine's validateConfig. The API does not apply D-048.
 export const DRAFT_CONFIG_LIMITS = {
-  players: { min: 2, max: 8 },
   packsPerPlayer: { min: 1, max: 5 },
   packSize: { min: 5, max: 20 },
   picksPerPass: { min: 1, max: 2 },
@@ -17,9 +20,8 @@ export const DRAFT_CONFIG_LIMITS = {
 export const DRAFT_CARDS_PER_PLAYER = { min: 42, max: 50 } as const;
 export const MAX_OFFERED_PACKS = 4;
 
-// A-019 as changed by D-048: settings of a new draft.
+// A-019 as changed by D-048 and D-050: settings of a new draft.
 export const DEFAULT_DRAFT_SETTINGS = {
-  players: 6,
   packsPerPlayer: 3,
   packSize: 15,
   picksPerPass: 1,
@@ -84,4 +86,48 @@ export function formatDefaults(picksPerPass: number): {
     packsPerPlayer:
       packsPerPlayerFor(packSize) ?? DEFAULT_DRAFT_SETTINGS.packsPerPlayer,
   };
+}
+
+// The pack fields of a configuration: what the cube check needs.
+export type PackCounts = {
+  readonly packsPerPlayer: number;
+  readonly packSize: number;
+};
+
+// D-048: the cards each player has at the end of the draft. They never
+// depend on the joined members (D-050).
+export function cardsPerPlayer(config: PackCounts): number {
+  return config.packsPerPlayer * config.packSize;
+}
+
+export type CubeCheck = {
+  players: number;
+  required: number;
+  available: number;
+  missing: number;
+  enough: boolean;
+};
+
+// D-050: whether `available` found cards are enough for `players` players.
+export function cubeCheckFor(
+  config: PackCounts,
+  players: number,
+  available: number,
+): CubeCheck {
+  const required = players * cardsPerPlayer(config);
+  const missing = Math.max(0, required - available);
+  return { players, required, available, missing, enough: missing === 0 };
+}
+
+// D-050: for how many players the found cards are enough, 0 to
+// PLAYER_LIMITS.max.
+export function maxPlayersForCube(
+  config: PackCounts,
+  available: number,
+): number {
+  const cards = cardsPerPlayer(config);
+  if (cards <= 0) {
+    return PLAYER_LIMITS.max;
+  }
+  return Math.min(PLAYER_LIMITS.max, Math.floor(available / cards));
 }

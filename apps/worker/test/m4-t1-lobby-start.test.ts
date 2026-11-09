@@ -15,28 +15,32 @@ import {
   type TestUser,
 } from "./helpers/auth";
 
-// Acceptance tests for M4-T1 AC1-AC4: lobby and start (design: Motore del
-// draft > Avvio, API dell'app, Permessi e sicurezza; A-005, A-020, D-027,
-// D-029, D-036, D-037, D-039, DEV-007). AC5 (the «draft iniziato» message)
-// is deferred (D-039).
+// Acceptance tests for M4-T1 AC1, AC3, AC4: lobby and start (design: Motore
+// del draft > Avvio, API dell'app, Permessi e sicurezza; A-020, D-027,
+// D-029, D-036, D-037, D-039, D-050, DEV-007, DEV-013). AC2 (joined =
+// players, A-005) was replaced by D-050: the players are the joined
+// members, see M10-T6. AC5 (the «draft iniziato» message) is in its own
+// file.
 //
 // - POST /api/drafts/:id/join (member): 404 not_found (missing draft, not a
 //   member); 409 draft_started (running, done); 409 draft_not_open (setup);
-//   409 draft_full (joined === players, caller not joined). A repeat join
+//   409 draft_full (8 joined, caller not joined, A-046). A repeat join
 //   answers 200. Answer 200 {players}.
 // - DELETE /api/drafts/:id/join (member): allowed in setup and lobby; repeat
 //   answers 200; 409 draft_started after the start. Answer 200 {players}.
 // - GET /api/drafts/:id/players (member, DEV-007): {players: [{userId,
 //   username, displayName, avatar, seatNo, joinedAt}]}, ordered by joined_at
 //   then userId before the start, by seat_no after the start.
-// - POST /api/drafts/:id/start (admin). Check order: 404, 403 forbidden, 409
-//   draft_started, 409 draft_not_open (setup), 409 cube_not_imported, 409
-//   cube_too_small {required, available, missing}, 409 wrong_player_count
-//   {joined, players} (A-005). Then: seed = 16 random bytes in lowercase hex;
-//   seats = engine assignSeats(joined user ids, seed); admin_plays = admin is
-//   among the joined (A-020); status running; started_at now. One batch that
-//   acts as a compare-and-swap: of two parallel starts one answers 200, the
-//   other 409 draft_started or draft_changed. Answer 200 DraftView (M3-T2).
+// - POST /api/drafts/:id/start (admin). Check order (DEV-013): 404, 403
+//   forbidden, 409 draft_started, 409 draft_not_open (setup), 409
+//   cube_not_imported, 409 wrong_player_count {joined, min: 2, max: 8}, 409
+//   cube_too_small {players, required, available, missing} for the joined
+//   count N. Then: seed = 16 random bytes in lowercase hex; seats = engine
+//   assignSeats(joined user ids, seed); drafts.players = N; admin_plays =
+//   admin is among the joined (A-020); status running; started_at now. One
+//   batch that acts as a compare-and-swap: of two parallel starts one
+//   answers 200, the other 409 draft_started or draft_changed. Answer 200
+//   DraftView (M3-T2).
 // - draft_players has UNIQUE (draft_id, seat_no) (migration 0002, D-029).
 // - After the start, POST /api/drafts/:id/import answers 409 draft_started.
 //
@@ -48,8 +52,11 @@ import {
 
 // Slack for timestamps taken around a request.
 const CLOCK_SLACK_MS = 5_000;
-// Config of the drafts in this file: 3 x 1 x 5 = 15 cards needed.
+// Config of the drafts in this file: 1 pack of 5 cards a player. Most tests
+// start with PLAYERS joined: 3 x 1 x 5 = 15 cards needed, 20 found.
 const PLAYERS = 3;
+// D-050, A-046: the most members that can join.
+const MAX_PLAYERS = 8;
 const PACKS_PER_PLAYER = 1;
 const PACK_SIZE = 5;
 const PICKS_PER_PASS = 1;
@@ -66,7 +73,8 @@ type DraftView = {
   adminPlays: boolean;
   status: DraftStatus;
   config: {
-    players: number;
+    // D-050: null until the start, then the joined count.
+    players: number | null;
     packsPerPlayer: number;
     packSize: number;
     picksPerPass: number;
@@ -78,11 +86,13 @@ type DraftView = {
     cardCount: number;
   };
   cubeCheck: {
+    players: number;
     required: number;
     available: number;
     missing: number;
     enough: boolean;
   };
+  maxPlayers: number;
   createdAt: number;
 };
 
@@ -251,7 +261,7 @@ async function joinGroup(
 async function createReadyDraft(
   admin: TestUser,
   groupId: string,
-  options: { lobby?: boolean; players?: number } = {},
+  options: { lobby?: boolean } = {},
 ): Promise<string> {
   const res = await call(
     admin,
@@ -261,7 +271,6 @@ async function createReadyDraft(
   expect(res.status).toBe(201);
   const draftId = ((await res.json()) as DraftView).id;
   await patchOk(admin, draftId, {
-    players: options.players ?? PLAYERS,
     packsPerPlayer: PACKS_PER_PLAYER,
     packSize: PACK_SIZE,
     picksPerPass: PICKS_PER_PASS,
@@ -276,7 +285,7 @@ async function createReadyDraft(
 
 async function setupTable(
   prefix: string,
-  options: { lobby?: boolean; players?: number } = {},
+  options: { lobby?: boolean } = {},
 ): Promise<Table> {
   const owner = await loginAs(`${prefix}_owner`);
   const admin = await loginAs(`${prefix}_admin`);
@@ -646,10 +655,20 @@ describe("M4-T1 lobby", () => {
     });
     expect(await playerRows(setup.draftId)).toEqual([]);
 
-    const t = await setupTable("m4t1_ac1_full", { players: 2 });
-    await joinOk(t.m1, t.draftId);
-    await joinOk(t.m2, t.draftId);
+    // D-050, A-046: the lobby is full with 8 joined.
+    const t = await setupTable("m4t1_ac1_full");
+    const extra: TestUser[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      extra.push(await loginAs(`m4t1_ac1_full_x${String(i)}`));
+    }
+    await joinGroup(t.owner, t.groupId, extra);
+    const eight = [t.owner, t.admin, t.m1, t.m2, ...extra];
+    expect(eight).toHaveLength(MAX_PLAYERS);
+    for (const user of eight) {
+      await joinOk(user, t.draftId);
+    }
     const rows = await playerRows(t.draftId);
+    expect(rows).toHaveLength(MAX_PLAYERS);
 
     await expectJsonError(await join(t.m3, t.draftId), 409, {
       error: "draft_full",
@@ -666,42 +685,7 @@ describe("M4-T1 lobby", () => {
 });
 
 describe("M4-T1 start checks", () => {
-  it("M4-T1-AC2: start with joined ≠ players answers 409 wrong_player_count", async () => {
-    const t = await setupTable("m4t1_ac2_count");
-
-    // Fewer than players.
-    await joinOk(t.admin, t.draftId);
-    await joinOk(t.m1, t.draftId);
-    let draftBefore = await draftRow(t.draftId);
-    let rowsBefore = await playerRows(t.draftId);
-    await expectJsonError(
-      await start(t.admin, t.draftId),
-      409,
-      { error: "wrong_player_count", joined: 2, players: PLAYERS },
-      "fewer",
-    );
-    expect(await draftRow(t.draftId)).toEqual(draftBefore);
-    expect(await playerRows(t.draftId)).toEqual(rowsBefore);
-
-    // More than players, after the admin lowers players in the lobby.
-    await joinOk(t.m2, t.draftId);
-    await patchOk(t.admin, t.draftId, { players: 2 });
-    draftBefore = await draftRow(t.draftId);
-    rowsBefore = await playerRows(t.draftId);
-    await expectJsonError(
-      await start(t.admin, t.draftId),
-      409,
-      { error: "wrong_player_count", joined: 3, players: 2 },
-      "more",
-    );
-    expect(await draftRow(t.draftId)).toEqual(draftBefore);
-    expect(await playerRows(t.draftId)).toEqual(rowsBefore);
-    expect(draftBefore?.status).toBe("lobby");
-    expect(draftBefore?.seed).toBeNull();
-    expect(rowsBefore.every((row) => row.seat_no === null)).toBe(true);
-  });
-
-  it("M4-T1-AC2: start answers 403 to a member who is not the admin and 409 draft_not_open in setup", async () => {
+  it("M4-T1-AC3: start answers 403 to a member who is not the admin and 409 draft_not_open in setup", async () => {
     const t = await setupTable("m4t1_ac2_admin");
     await joinOk(t.admin, t.draftId);
     await joinOk(t.m1, t.draftId);
@@ -729,16 +713,18 @@ describe("M4-T1 start checks", () => {
     expect(await draftRow(setup.draftId)).toEqual(setupBefore);
   });
 
-  it("M4-T1-AC2: start answers 409 cube_not_imported and cube_too_small before checking the players", async () => {
-    const t = await setupTable("m4t1_ac2_cube");
-    // Wrong player count too: the cube checks come first.
+  it("M4-T1-AC3: start checks the imported cube, then the joined count, then the cube size (DEV-013)", async () => {
+    const t = await setupTable("m4t1_ac3_order");
+    // One joined: a wrong count.
     await joinOk(t.admin, t.draftId);
 
-    // Cube not imported (a new import started after the lobby opened).
+    // Cube not imported (a new import started after the lobby opened): it
+    // comes before the count.
     await env.DB.prepare("UPDATE drafts SET cube_synced_at = NULL WHERE id = ?")
       .bind(t.draftId)
       .run();
     let draftBefore = await draftRow(t.draftId);
+    let rowsBefore = await playerRows(t.draftId);
     await expectJsonError(
       await start(t.admin, t.draftId),
       409,
@@ -747,19 +733,34 @@ describe("M4-T1 start checks", () => {
     );
     expect(await draftRow(t.draftId)).toEqual(draftBefore);
 
-    // Imported again, but too small for the new pack size: 3 x 1 x 10 = 30
-    // cards needed, 20 found (rows without image do not count).
+    // Imported again, and too small for the new pack size: the count still
+    // comes first.
     await env.DB.prepare("UPDATE drafts SET cube_synced_at = ? WHERE id = ?")
       .bind(Date.now() - 1_000, t.draftId)
       .run();
     await patchOk(t.admin, t.draftId, { packSize: 10 });
     draftBefore = await draftRow(t.draftId);
-    const rowsBefore = await playerRows(t.draftId);
+    await expectJsonError(
+      await start(t.admin, t.draftId),
+      409,
+      { error: "wrong_player_count", joined: 1, min: 2, max: MAX_PLAYERS },
+      "count before cube",
+    );
+    expect(await draftRow(t.draftId)).toEqual(draftBefore);
+    expect(await playerRows(t.draftId)).toEqual(rowsBefore);
+
+    // PLAYERS joined: 3 x 1 x 10 = 30 cards needed, 20 found (rows without
+    // image do not count).
+    await joinOk(t.m1, t.draftId);
+    await joinOk(t.m2, t.draftId);
+    draftBefore = await draftRow(t.draftId);
+    rowsBefore = await playerRows(t.draftId);
     await expectJsonError(
       await start(t.admin, t.draftId),
       409,
       {
         error: "cube_too_small",
+        players: PLAYERS,
         required: PLAYERS * PACKS_PER_PLAYER * 10,
         available: FOUND_CARDS,
         missing: PLAYERS * PACKS_PER_PLAYER * 10 - FOUND_CARDS,

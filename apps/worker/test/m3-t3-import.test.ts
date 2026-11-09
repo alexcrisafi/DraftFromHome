@@ -79,7 +79,8 @@ type DraftView = {
   id: string;
   status: "setup" | "lobby" | "running" | "done";
   config: {
-    players: number;
+    // D-050: null until the start.
+    players: number | null;
     packsPerPlayer: number;
     packSize: number;
     picksPerPass: number;
@@ -91,11 +92,14 @@ type DraftView = {
     cardCount: number;
   };
   cubeCheck: {
+    players: number;
     required: number;
     available: number;
     missing: number;
     enough: boolean;
   };
+  // D-050: for how many players the found cards are enough, 0..8.
+  maxPlayers: number;
 };
 
 type GroupView = { id: string };
@@ -739,9 +743,10 @@ describe("M3-T3 cube import in the Worker", () => {
     );
     expect(rows.some((row) => row.card_idx === NOT_FOUND_IDX)).toBe(false);
 
-    // 6 x 5 x 18 = 540 cards needed: the 540-card list has only 539 found.
+    // 5 x 18 = 90 cards a player: the 540-card list would be enough for 6
+    // players (540), but only 539 are found, so the cube is enough for 5
+    // (D-050: the players are the joined members, maxPlayers 0..8).
     const patched = await patchDraft(table.admin, table.draftId, {
-      players: 6,
       packsPerPlayer: 5,
       packSize: 18,
     });
@@ -750,21 +755,13 @@ describe("M3-T3 cube import in the Worker", () => {
     expect(view.cube.cardCount).toBe(FOUND_IN_CUBE);
     expect(view.cube.syncedAt).not.toBeNull();
     expect(view.cubeCheck).toEqual({
-      required: 540,
+      players: 2,
+      required: 180,
       available: FOUND_IN_CUBE,
-      missing: 1,
-      enough: false,
+      missing: 0,
+      enough: true,
     });
-    await expectJsonError(
-      await patchDraft(table.admin, table.draftId, { status: "lobby" }),
-      409,
-      {
-        error: "cube_too_small",
-        required: 540,
-        available: FOUND_IN_CUBE,
-        missing: 1,
-      },
-    );
+    expect(view.maxPlayers).toBe(5);
     expect((await draftRow(table.draftId))?.status).toBe("setup");
   });
 

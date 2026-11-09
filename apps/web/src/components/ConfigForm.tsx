@@ -1,11 +1,15 @@
-// Configuration of a draft before the start (M3-T4; requirements:
-// Configurazione del draft; A-009, A-019, D-023, D-036, D-048). The fields
-// come in this order: players, format, cards per pack; the packs per player
-// are not chosen, they follow from the pack size and are shown as text. Every
+// Configuration of a draft before the start (M3-T4, M10-T6; requirements:
+// Configurazione del draft; A-009, A-019, D-023, D-036, D-048, D-050). The
+// fields come in this order: format, cards per pack; the packs per player
+// are not chosen, they follow from the pack size and are shown as text. The
+// players are not chosen either: they are the joined members (D-050). Every
 // change is saved at once with one PATCH.
 import {
   DRAFT_CONFIG_LIMITS,
+  PLAYER_LIMITS,
+  cubeCheckFor,
   formatDefaults,
+  maxPlayersForCube,
   packSizeOptions,
   packsPerPlayerFor,
 } from "@mtg-draft/shared";
@@ -22,7 +26,6 @@ function range({ min, max }: { min: number; max: number }): number[] {
   return values;
 }
 
-const PLAYER_OPTIONS = range(DRAFT_CONFIG_LIMITS.players);
 const PICK_OPTIONS = range(DRAFT_CONFIG_LIMITS.picksPerPass);
 
 // D-048: the pack sizes of the select. A draft configured outside D-048
@@ -49,10 +52,13 @@ export function draftPatchErrorText(error: unknown): string {
       return "Importa prima il cubo.";
     }
     if (error.code === "cube_too_small") {
-      const missing = error.details.missing;
-      return typeof missing === "number"
-        ? `Carte insufficienti: mancano ${missing} carte.`
-        : "Carte insufficienti per questa configurazione.";
+      const { missing, players } = error.details;
+      if (typeof missing !== "number") {
+        return "Carte insufficienti per questa configurazione.";
+      }
+      return typeof players === "number"
+        ? `Carte insufficienti per ${players} giocatori: mancano ${missing} carte.`
+        : `Carte insufficienti: mancano ${missing} carte.`;
     }
     if (error.code === "draft_started") {
       return "Il draft è già iniziato: la configurazione non si può più cambiare.";
@@ -63,11 +69,14 @@ export function draftPatchErrorText(error: unknown): string {
 
 export function ConfigForm({
   draft,
+  joined,
   importing,
   onSaved,
   onChanged,
 }: {
   draft: DraftView;
+  // The joined members now (D-050): the cube check is for at least 2.
+  joined: number;
   // A cube import is in progress: the Worker refuses changes until its end.
   importing: boolean;
   // The new view of the draft (also before the answer, then the answer).
@@ -76,7 +85,6 @@ export function ConfigForm({
   onChanged: () => void;
 }) {
   const ids = {
-    players: useId(),
     format: useId(),
     packSize: useId(),
     packs: useId(),
@@ -131,22 +139,6 @@ export function ConfigForm({
       {importing && <p className="muted">{WAIT_FOR_IMPORT_TEXT}</p>}
       <fieldset className="config" disabled={saving || importing}>
         <div className="field">
-          <label className="field-label" htmlFor={ids.players}>
-            Giocatori
-          </label>
-          <select
-            id={ids.players}
-            value={config.players}
-            onChange={(event) => save({ players: Number(event.target.value) })}
-          >
-            {PLAYER_OPTIONS.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
           <label className="field-label" htmlFor={ids.format}>
             Formato
           </label>
@@ -189,7 +181,7 @@ export function ConfigForm({
           </output>
         </div>
       </fieldset>
-      {!importing && <CubeCheck draft={draft} />}
+      {!importing && <CubeCheck draft={draft} joined={joined} />}
       {error !== null && (
         <p role="alert" className="error">
           {error}
@@ -199,27 +191,56 @@ export function ConfigForm({
   );
 }
 
-// Whether the found cards are enough for the configuration (D-036).
-function CubeCheck({ draft }: { draft: DraftView }) {
-  const { required, available, missing, enough } = draft.cubeCheck;
+// Whether the found cards are enough for the joined members, at least 2
+// (D-036, D-050), and, when the cube is not enough for 8, up to how many
+// players it is. Computed here from the shown config and the joined list, so
+// it follows a change before the answer of the Worker.
+function CubeCheck({ draft, joined }: { draft: DraftView; joined: number }) {
+  const available = draft.cube.cardCount;
+  const players = Math.max(joined, PLAYER_LIMITS.min);
+  const { required, missing, enough } = cubeCheckFor(
+    draft.config,
+    players,
+    available,
+  );
   if (draft.cube.syncedAt === null) {
     return (
       <p className="muted">
-        Servono {required} carte. Importa il cubo per controllare se bastano.
-      </p>
-    );
-  }
-  if (enough) {
-    return (
-      <p className="muted">
-        Servono {required} carte, ne hai {available}.
+        Con {players} giocatori servono {required} carte. Importa il cubo per
+        controllare se bastano.
       </p>
     );
   }
   return (
-    <p className="error">
-      Carte insufficienti: mancano {missing} carte (servono {required}, ne hai{" "}
-      {available}).
+    <>
+      {enough ? (
+        <p className="muted">
+          Con {players} giocatori servono {required} carte, ne hai {available}.
+        </p>
+      ) : (
+        <p className="error">
+          Carte insufficienti: con {players} giocatori mancano {missing} carte
+          (servono {required}, ne hai {available}).
+        </p>
+      )}
+      <EightWarning draft={draft} />
+    </>
+  );
+}
+
+// «Il cubo basta fino a K giocatori: con 8 mancano M carte.» (D-050). Not
+// shown when the cube is not enough even for 2: the shortfall above says it.
+function EightWarning({ draft }: { draft: DraftView }) {
+  const available = draft.cube.cardCount;
+  const upTo = maxPlayersForCube(draft.config, available);
+  if (upTo >= PLAYER_LIMITS.max || upTo < PLAYER_LIMITS.min) {
+    return null;
+  }
+  const { missing } = cubeCheckFor(draft.config, PLAYER_LIMITS.max, available);
+  return (
+    <p className="muted">
+      Il cubo basta fino a {upTo} giocatori: con {PLAYER_LIMITS.max} mancano{" "}
+      {missing} carte.
     </p>
   );
 }

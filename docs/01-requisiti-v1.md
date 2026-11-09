@@ -30,7 +30,7 @@ Una web app per fare draft asincroni di Magic: The Gathering tra amici. L'app si
 Prima dell'avvio l'admin può sincronizzare il cubo da CubeCobra quante volte vuole. Dopo l'avvio il cubo resta bloccato. L'admin imposta questi parametri:
 
 - Lista del cubo (link CubeCobra).
-- Numero di giocatori.
+- Numero di giocatori: quelli che si iscrivono, da 2 a 8 (D-050). Non si sceglie.
 - Numero di pacchetti per giocatore.
 - Numero di carte per pacchetto.
 - Numero di carte da scegliere per ogni pick (ad esempio pick 1 o pick 2).
