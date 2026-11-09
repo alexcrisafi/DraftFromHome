@@ -16,16 +16,11 @@ export interface PickRequest {
   readonly cardIdxs: readonly number[];
 }
 
-/** Rows to append to `picks`, with the states before and after them. */
+/** Rows to append to `picks`, with the state after them. */
 export interface PickOutcome {
   readonly rows: readonly PickRecord[];
   /** State after the new rows. */
   readonly state: DraftState;
-  /**
-   * State before the new rows (the replayed log). With `state` it feeds
-   * `notifications(previous, state)`, so the server needs no third replay.
-   */
-  readonly previous: DraftState;
 }
 
 /**
@@ -99,5 +94,5 @@ export function applyPick(
   if (!next.ok) {
     return next;
   }
-  return ok({ rows, state: next.value, previous: state });
+  return ok({ rows, state: next.value });
 }

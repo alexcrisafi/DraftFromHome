@@ -1,5 +1,6 @@
 // Sends the notices of a draft to the group's Discord channel (design:
-// Integrazione Discord > Messaggi nel canale; D-034, D-044, A-001, A-026).
+// Integrazione Discord > Messaggi nel canale; D-044, D-051, A-001, A-036,
+// A-042).
 // Runs in the background (runInBackground): nothing here changes a
 // response. The webhook token is never logged. Sends go through the shared
 // channel sender: 429 retried, 404 marks the channel invalid and stops the
@@ -23,15 +24,17 @@ import type { DraftNotice } from "./draft-events";
 import {
   buildDraftDoneMessage,
   buildDraftStartedMessage,
+  buildPickDoneMessage,
   buildRoundStartedMessage,
-  buildYourTurnMessage,
+  silentAtNight,
   type MsgDraft,
   type WebhookMessage,
 } from "./messages";
 
-// Receives the notices of a started draft or of a committed pick. The
-// notices are loaded only when there is somewhere to send them, so a group
-// without a working channel costs no read of the pick log.
+// Receives the notices of a started draft or of a committed pick. Reads in
+// order (M10-T4-AC11): the group's channel; the notices only when the channel
+// works, so a group without one costs no read of the pick log; the players
+// only when a notice goes out.
 export type DraftEventsSink = (
   draft: Draft,
   loadNotices: () => Promise<readonly DraftNotice[]>,
@@ -41,46 +44,32 @@ export type DraftEventsFactory = (env: Env) => DraftEventsSink;
 
 type NoticeDraft = MsgDraft & { totalRounds: number };
 
-// The message of one notice; undefined when a mentioned seat is unknown.
+// The message of one notice. Start, pick and round mention every seated
+// player; the end mentions nobody (D-051, A-036).
 function buildNoticeMessage(
   draft: NoticeDraft,
   notice: DraftNotice,
   recipients: readonly SeatRecipient[],
-  now: number,
-): WebhookMessage | undefined {
-  const discordIdsOf = (seats: readonly number[]) =>
-    recipients
-      .filter((recipient) => seats.includes(recipient.seatNo))
-      .map((recipient) => recipient.discordId);
+): WebhookMessage {
+  const discordIds = recipients.map((recipient) => recipient.discordId);
   switch (notice.type) {
     case "DRAFT_STARTED":
-      return buildDraftStartedMessage(
-        draft,
-        recipients.map((recipient) => recipient.discordId),
-      );
-    case "YOUR_TURN": {
-      const recipient = recipients.find((r) => r.seatNo === notice.seatNo);
-      return recipient === undefined
-        ? undefined
-        : buildYourTurnMessage(
-            draft,
-            {
-              discordId: recipient.discordId,
-              timeZone: recipient.timeZone,
-              packsWaiting: notice.packsWaiting,
-            },
-            now,
-          );
-    }
+      return buildDraftStartedMessage(draft, discordIds);
+    case "PICK_DONE":
+      return buildPickDoneMessage(draft, {
+        round: notice.round,
+        pickNo: notice.pickNo,
+        totalRounds: draft.totalRounds,
+        discordIds,
+      });
     case "ROUND_STARTED":
-      // One message for everyone, no separate «tocca a te» (D-034).
+      // Takes the place of the pick message (A-044).
       return buildRoundStartedMessage(draft, {
         round: notice.round,
         totalRounds: draft.totalRounds,
-        discordIds: discordIdsOf(notice.seats),
+        discordIds,
       });
     case "DRAFT_DONE":
-      // No mentions (A-026).
       return buildDraftDoneMessage(draft);
   }
 }
@@ -122,16 +111,14 @@ export function discordDraftEvents(
       baseUrl,
       totalRounds: draft.packsPerPlayer,
     };
+    const timeZones = recipients.map((recipient) => recipient.timeZone);
     for (const notice of notices) {
-      const message = buildNoticeMessage(
-        msgDraft,
-        notice,
-        recipients,
+      // Silent for the whole table when it is night for a player (A-042).
+      const message = silentAtNight(
+        buildNoticeMessage(msgDraft, notice, recipients),
+        timeZones,
         Date.now(),
       );
-      if (message === undefined) {
-        continue;
-      }
       // One failed message does not stop the others; a dead channel does.
       try {
         const sent = await sender.send(message);

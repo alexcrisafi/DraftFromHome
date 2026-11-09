@@ -4,33 +4,30 @@ import {
   buildChannelLinkedMessage,
   buildDraftDoneMessage,
   buildDraftStartedMessage,
+  buildPickDoneMessage,
   buildReminderMessage,
   buildRoundStartedMessage,
-  buildYourTurnMessage,
   type MsgDraft,
   type WebhookMessage,
 } from "../../src/notify/messages";
 
 // Acceptance tests for M5-T1: the Discord messages are built by pure
 // functions (design: Integrazione Discord > Messaggi nel canale; Promemoria e
-// fascia notturna; D-044, A-001, A-026).
+// fascia notturna; D-044, D-051, A-036).
 //
+// - Message types (D-051): draft started, pick done by everyone, reminder,
+//   new round, draft done. The personal «tocca a te» is gone (M5-T1-AC3
+//   retired; the night flag is tested in M10-T4-AC7).
 // - Every message: content at most 2000 characters, the link
 //   `${baseUrl}/d/${id}`, `allowed_mentions` always explicit with
 //   `parse: []` and `users` = exactly the mentioned Discord ids, without
 //   duplicates.
-// - «Draft finito» mentions nobody (A-026).
+// - «Draft finito» mentions nobody (A-036).
 // - Names are made harmless: a draft or group name cannot add mentions.
-// - «Tocca a te» has flags = 4096 (SUPPRESS_NOTIFICATIONS) when the player's
-//   local time is 00:00–07:59 (A-001); otherwise no flags.
-//
-// `now` is epoch milliseconds, like every clock in the Worker.
 
 const BASE_URL = "https://mtg-draft.invalid";
 const DRAFT_ID = "6f1c2a4e-1b7d-4c3a-9e2f-0a1b2c3d4e5f";
 const MAX_CONTENT = 2000;
-// Daytime in Rome (CET): 14:00 local.
-const ROME_DAY = Date.parse("2026-01-15T13:00:00Z");
 
 const PLAYERS = [
   "100000000000000001",
@@ -66,19 +63,15 @@ const BUILDERS: Builder[] = [
     mentions: unique,
   },
   {
-    type: "your turn",
-    // Only one player is mentioned: the first id.
+    type: "pick done",
     build: (d, ids) =>
-      buildYourTurnMessage(
-        d,
-        {
-          discordId: ids[0] ?? PLAYERS[0] ?? "",
-          timeZone: "Europe/Rome",
-          packsWaiting: 2,
-        },
-        ROME_DAY,
-      ),
-    mentions: (ids) => [ids[0] ?? PLAYERS[0] ?? ""],
+      buildPickDoneMessage(d, {
+        round: 2,
+        pickNo: 3,
+        totalRounds: 3,
+        discordIds: ids,
+      }),
+    mentions: unique,
   },
   {
     type: "reminder",
@@ -176,7 +169,7 @@ describe("M5-T1 message builders", () => {
     });
   }
 
-  it("M5-T1-AC1: draft done mentions nobody (A-026)", () => {
+  it("M5-T1-AC1: draft done mentions nobody (A-036)", () => {
     const message = buildDraftDoneMessage(draft("Cubo di Alex"));
     expect(message.allowed_mentions).toEqual({ parse: [], users: [] });
     expect(mentionedIds(message.content)).toEqual([]);
@@ -209,51 +202,6 @@ describe("M5-T1 message builders", () => {
       expect(linked.content, `channel linked: ${text}`).not.toContain(text);
     }
     expect(linked.allowed_mentions).toEqual({ parse: [], users: [] });
-  });
-
-  it("M5-T1-AC3: your-turn at 00:00–07:59 local has flags 4096", () => {
-    const player = PLAYERS[0] ?? "";
-    const cases: [string, string, string, boolean][] = [
-      // Rome, winter (CET, UTC+1).
-      ["Rome 23:59", "Europe/Rome", "2026-01-15T22:59:00Z", false],
-      ["Rome 00:00", "Europe/Rome", "2026-01-15T23:00:00Z", true],
-      ["Rome 07:59", "Europe/Rome", "2026-01-16T06:59:00Z", true],
-      ["Rome 08:00", "Europe/Rome", "2026-01-16T07:00:00Z", false],
-      // Rome, summer (CEST, UTC+2).
-      ["Rome summer 23:59", "Europe/Rome", "2026-07-14T21:59:00Z", false],
-      ["Rome summer 00:00", "Europe/Rome", "2026-07-14T22:00:00Z", true],
-      ["Rome summer 07:59", "Europe/Rome", "2026-07-15T05:59:00Z", true],
-      ["Rome summer 08:00", "Europe/Rome", "2026-07-15T06:00:00Z", false],
-      // Rome, the day the clocks go forward (29 March 2026, 02:00 -> 03:00).
-      ["Rome DST day 07:59", "Europe/Rome", "2026-03-29T05:59:00Z", true],
-      ["Rome DST day 08:00", "Europe/Rome", "2026-03-29T06:00:00Z", false],
-      // New York, winter (EST, UTC-5): night in UTC is evening there.
-      ["New York 21:00", "America/New_York", "2026-01-16T02:00:00Z", false],
-      ["New York 00:00", "America/New_York", "2026-01-16T05:00:00Z", true],
-      ["New York 07:59", "America/New_York", "2026-01-16T12:59:00Z", true],
-      ["New York 08:00", "America/New_York", "2026-01-16T13:00:00Z", false],
-      // Tokyo (UTC+9): day in UTC is night there.
-      ["Tokyo 03:00", "Asia/Tokyo", "2026-01-15T18:00:00Z", true],
-      ["Tokyo 11:00", "Asia/Tokyo", "2026-01-16T02:00:00Z", false],
-    ];
-
-    for (const [label, timeZone, iso, night] of cases) {
-      const message = buildYourTurnMessage(
-        draft("Cubo di Alex"),
-        { discordId: player, timeZone, packsWaiting: 1 },
-        Date.parse(iso),
-      );
-      const sent = JSON.parse(JSON.stringify(message)) as Record<
-        string,
-        unknown
-      >;
-      if (night) {
-        expect(sent.flags, label).toBe(4096);
-      } else {
-        expect(sent, label).not.toHaveProperty("flags");
-      }
-      expect(message.allowed_mentions.users, label).toEqual([player]);
-    }
   });
 
   it("channel linked message has no mentions and fits Discord", async () => {

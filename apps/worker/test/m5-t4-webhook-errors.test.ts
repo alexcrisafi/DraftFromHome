@@ -186,9 +186,10 @@ async function dueReminder(tag: string): Promise<ReminderFixture> {
   return { group, draft, webhookId };
 }
 
-// A running draft where seat 1 has played its own pack: seat 0's next pick
-// fills seat 1's empty queue («tocca a te»). Real times, as the pick API
-// stamps rows with the real clock.
+// A running draft where seats 1 and 2 have made their first decision: seat
+// 0's next pick completes pick 1 of round 1 and sends «Tutti hanno scelto il
+// pick 1» to every player (D-051). Real times, as the pick API stamps rows
+// with the real clock.
 async function pickFixture(tag: string): Promise<ReminderFixture> {
   const group = await seedReminderGroup(tag, 3);
   const startedAt = Date.now() - HOUR;
@@ -196,7 +197,10 @@ async function pickFixture(tag: string): Promise<ReminderFixture> {
     tag: tag.replaceAll("_", ""),
     config: TRI,
     startedAt,
-    decisions: [{ seatNo: 1, at: startedAt + 1000 }],
+    decisions: [
+      { seatNo: 1, at: startedAt + 1000 },
+      { seatNo: 2, at: startedAt + 2000 },
+    ],
   });
   const webhookId = await linkChannel(at(group.players, 0), group.groupId);
   return { group, draft, webhookId };
@@ -339,7 +343,7 @@ describe("M5-T4 rate limit", () => {
     expect(await newMessagesSince(f.webhookId, before)).toHaveLength(1);
   });
 
-  it("M5-T4-AC1: the pick notices use the same retry: a 429 on «tocca a te» is repeated", async () => {
+  it("M5-T4-AC1: the pick notices use the same retry: a 429 on «Tutti hanno scelto il pick 1» is repeated", async () => {
     const f = await pickFixture("m5t4_ac1pick");
     const before = (await messagesFor(f.webhookId)).length;
     const recorder = discordRecorder(
@@ -356,10 +360,12 @@ describe("M5-T4 rate limit", () => {
       await newMessagesSince(f.webhookId, before),
       "messages stored by the Discord fake",
     );
-    expect(message.content).toContain("tocca a te");
-    expectChannelMessage(message, f.draft.draftId, [
-      discordIdOf(at(f.group.players, 1)),
-    ]);
+    expect(message.content).toContain("Tutti hanno scelto il pick 1!");
+    expectChannelMessage(
+      message,
+      f.draft.draftId,
+      f.group.players.map(discordIdOf),
+    );
   });
 });
 
@@ -402,7 +408,7 @@ describe("M5-T4 unknown webhook", () => {
     expect(later.discordCalls()).toEqual([]);
   });
 
-  it("M5-T4-AC2: after a 404 on «tocca a te», the next pick sends nothing to Discord", async () => {
+  it("M5-T4-AC2: after a 404 on «Tutti hanno scelto il pick 1», the next picks send nothing to Discord", async () => {
     const f = await pickFixture("m5t4_ac2pick");
     const recorder = discordRecorder(
       scriptFor(f.webhookId, () => unknownWebhook()),
@@ -416,12 +422,19 @@ describe("M5-T4 unknown webhook", () => {
       "invalid",
     );
 
-    // Seat 2 passes to seat 0, whose queue is empty: a «tocca a te» notice,
-    // which must not reach the dead webhook.
+    // Seats 1, 2 and 0 make their second decision: seat 0's completes pick
+    // 2, a notice which must not reach the dead webhook.
     const after = discordRecorder();
-    const next = await postPick(f, 2, after.deps);
-
-    expect(next.status).toBe(200);
+    for (const seatNo of [1, 2, 0]) {
+      const next = await postPick(f, seatNo, after.deps);
+      expect(next.status, `pick of seat ${String(seatNo)}`).toBe(200);
+    }
+    const { results } = await env.DB.prepare(
+      "SELECT seat_no, COUNT(*) AS n FROM picks WHERE draft_id = ? GROUP BY seat_no ORDER BY seat_no",
+    )
+      .bind(f.draft.draftId)
+      .all<{ seat_no: number; n: number }>();
+    expect(results.map((r) => r.n)).toEqual([2, 2, 2]);
     expect(after.discordCalls()).toEqual([]);
   });
 

@@ -102,8 +102,8 @@ Dentro un round non serve una barriera per ogni pick. Una sedia riceve un pacche
 3. Controllare che la sedia abbia un pacchetto in testa, che le carte siano nel pacchetto e che il numero di carte sia giusto.
 4. Scrivere le righe in `picks` in un solo `batch`. `seat_pick_no` = decisioni già fatte dalla sedia + 1.
 5. Se il vincolo di unicità rifiuta il `batch`, D1 annulla tutto e il server risponde `409`. Il client ricarica il pacchetto.
-6. Calcolare il nuovo stato. Se la coda della sedia vicina passa da vuota a non vuota, mandare la notifica «tocca a te».
-7. Se il round è finito, mandare il messaggio di nuovo round. Se il draft è finito, aggiornare `drafts` e creare le partite.
+6. Dopo il commit, leggere dal log solo `seat_no` e `seat_pick_no` (D-051). Il «giro» G è il minimo, sulle sedie, delle decisioni fatte. Se la decisione fa salire G a w, con D = `pack_size / picks_per_pass`: se w è l'ultima decisione del draft, «draft finito»; se w è multiplo di D, messaggio del nuovo round; altrimenti «Tutti hanno scelto il pick k» con k = w − (round−1)·D. Nessun «tocca a te» per il singolo giocatore.
+7. Se il draft è finito, aggiornare `drafts` e creare le partite.
 
 Tempi d'attesa: un pacchetto arriva in una coda al `created_at` del pick che lo passa. All'inizio di un round, arriva al `created_at` dell'ultimo pick del round precedente. Il tempo d'attesa sulla sedia è `ora − arrivo` del pacchetto in testa.
 
@@ -154,12 +154,12 @@ Permessi: l'endpoint Create Webhook di Discord richiede `MANAGE_WEBHOOKS` («Ges
 
 ### Messaggi nel canale
 
-Il server manda i messaggi con `POST /webhooks/{webhook.id}/{webhook.token}?wait=true`. Esempio di «tocca a te»:
+Il server manda i messaggi con `POST /webhooks/{webhook.id}/{webhook.token}?wait=true`. Esempio di messaggio del pick (D-051):
 
 ```json
 {
-  "content": "<@123456789> tocca a te nel draft **Cubo di Alex**: 2 pacchetti in attesa. [Apri il draft](https://example.workers.dev/d/abc)",
-  "allowed_mentions": { "users": ["123456789"] }
+  "content": "Tutti hanno scelto il pick 3! Via al pick 4 (round 2 di 3) nel draft **Cubo di Alex**. <@123456789> <@987654321> [Apri il draft](https://example.workers.dev/d/abc)",
+  "allowed_mentions": { "parse": [], "users": ["123456789", "987654321"] }
 }
 ```
 
@@ -167,7 +167,7 @@ Il server manda i messaggi con `POST /webhooks/{webhook.id}/{webhook.token}?wait
 - `allowed_mentions.users` limita le menzioni ai giocatori scelti. Così un nome di carta o di draft non può menzionare altre persone.
 - `content` accetta al massimo 2000 caratteri.
 
-Tipi di messaggio: draft iniziato, tocca a te, promemoria, nuovo round, draft finito.
+Tipi di messaggio (D-051): draft iniziato, pick completato da tutti, promemoria, nuovo round, draft finito. Inizio, pick e round menzionano tutti i giocatori; la fine nessuno (A-036); i promemoria solo i ritardatari.
 
 ### Promemoria e fascia notturna
 
@@ -182,7 +182,7 @@ Il Cron Trigger gira ogni ora, al minuto 0 (`0 * * * *`):
 
 Fuso orario: il browser legge `Intl.DateTimeFormat().resolvedOptions().timeZone` a ogni login e lo manda al server. Workers supporta l'API `Intl`. Un test nella milestone 0 conferma che i fusi IANA funzionano.
 
-Notte e «tocca a te» (proposta, da confermare): se il giocatore menzionato è nella fascia notturna, il server manda il messaggio con il flag `SUPPRESS_NOTIFICATIONS` (valore 4096). Il messaggio resta nel canale, ma il telefono non suona. Execute Webhook accetta questo flag.
+Notte (A-001, A-042): se almeno un giocatore del draft è nella fascia notturna, il server manda i messaggi del draft (inizio, pick, round, fine) con il flag `SUPPRESS_NOTIFICATIONS` (valore 4096). Il messaggio resta nel canale, ma il telefono non suona. Execute Webhook accetta questo flag.
 
 ### Rate limit
 

@@ -137,9 +137,14 @@ export const REMINDER_AFTER_MS = 4 * 60 * 60 * 1000;
 // left over are still due at the next run, oldest wait first.
 export const MAX_REMINDER_MESSAGES_PER_RUN = 12;
 
-// A-001: «tocca a te» during the player's night (local 00:00–07:59, see
-// time-zone.ts) is sent with SUPPRESS_NOTIFICATIONS.
-export const SILENT_YOUR_TURN_AT_NIGHT = true;
+// A-001, A-042 (provisional): the draft messages (start, pick, round, done)
+// mention the whole table, so they are silent for everyone or for nobody.
+// They go out with SUPPRESS_NOTIFICATIONS when it is night (local
+// 00:00–07:59, see time-zone.ts) for "any" player of the draft, or only when
+// it is night for "all" of them.
+export const SILENT_AT_NIGHT = true;
+export type NightSilenceRule = "any" | "all";
+export const NIGHT_SILENCE_RULE: NightSilenceRule = "any";
 
 // ---- Scryfall card catalog (M3-T3, D-025, D-037) ----------------------------
 

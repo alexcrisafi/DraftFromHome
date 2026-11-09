@@ -188,10 +188,10 @@ Design: Requisiti > Interfaccia; Motore del draft > Tempi d'attesa. Dipende da: 
 
 Design: Integrazione Discord > Messaggi nel canale; Motore del draft > Pick. Dipende da: T6.
 
-- M1-T7-AC1: dopo un pick, `notifications(prev, next)` contiene `YOUR_TURN` per la sedia vicina solo se la sua coda passa da vuota a non vuota.
-- M1-T7-AC2: contiene `ROUND_STARTED`, con tutte le sedie, quando inizia un nuovo round.
-- M1-T7-AC3: contiene `DRAFT_DONE` dopo l'ultimo pick.
-- M1-T7-AC4: non contiene `YOUR_TURN` se la coda della vicina era già non vuota.
+- ~~M1-T7-AC1: dopo un pick, `notifications(prev, next)` contiene `YOUR_TURN` per la sedia vicina solo se la sua coda passa da vuota a non vuota.~~ Superato da D-051, vedi M10-T4.
+- M1-T7-AC2: il motore segnala `ROUND_STARTED` del round r+1 per la decisione che chiude il round r, e per nessun'altra (D-051).
+- M1-T7-AC3: il motore segnala `DRAFT_DONE` per l'ultima decisione del draft, e per nessun'altra (D-051).
+- ~~M1-T7-AC4: non contiene `YOUR_TURN` se la coda della vicina era già non vuota.~~ Superato da D-051, vedi M10-T4.
 
 ### M1-T8 Test di proprietà
 
@@ -387,16 +387,16 @@ Design: Motore del draft > Avvio; API dell'app. Dipende da: M4-T1, M3-T4. Test: 
 
 Design: Integrazione Discord > Messaggi nel canale; Promemoria e fascia notturna. Dipende da: M1-T7. Parallelo con: M4. Test: unit.
 
-- M5-T1-AC1: ogni tipo di messaggio (inizio, tocca a te, promemoria, nuovo round, fine) ha `content` di massimo 2000 caratteri, il link al draft e `allowed_mentions.users` con solo gli utenti menzionati.
+- M5-T1-AC1: ogni tipo di messaggio (inizio, pick completato, promemoria, nuovo round, fine; D-051) ha `content` di massimo 2000 caratteri, il link al draft e `allowed_mentions.users` con solo gli utenti menzionati.
 - M5-T1-AC2: un nome di draft che contiene `@everyone` o `<@123>` non produce menzioni in più.
-- M5-T1-AC3: se il giocatore menzionato è tra le 00:00 e le 07:59 nel suo fuso, il messaggio «tocca a te» ha `flags = 4096` (assunzione A-001).
+- ~~M5-T1-AC3: se il giocatore menzionato è tra le 00:00 e le 07:59 nel suo fuso, il messaggio «tocca a te» ha `flags = 4096` (assunzione A-001).~~ Superato da D-051, vedi M10-T4.
 
 ### M5-T2 Notifiche sugli eventi del draft
 
 Design: Motore del draft > Pick: procedura del server, passi 6 e 7. Dipende da: T1, M4-T2.
 
-- M5-T2-AC1: un pick che riempie una coda vuota manda «tocca a te» alla sedia vicina (fake).
-- M5-T2-AC2: un pick verso una coda già piena non manda messaggi.
+- ~~M5-T2-AC1: un pick che riempie una coda vuota manda «tocca a te» alla sedia vicina (fake).~~ Superato da D-051, vedi M10-T4.
+- ~~M5-T2-AC2: un pick verso una coda già piena non manda messaggi.~~ Superato da D-051, vedi M10-T4.
 - M5-T2-AC3: la fine di un round manda «nuovo round». La fine del draft manda «draft finito».
 - M5-T2-AC4: un errore del webhook non annulla il pick. Il pick resta salvato e l'errore è registrato.
 
@@ -569,4 +569,23 @@ Design: D-056. Dipende da: M10-T1, M10-T2. Test: e2e.
 - M10-T3-AC4: «Invita amici» nel menu crea un link d'invito del gruppo e lo passa alla condivisione del telefono (`navigator.share`). Dove la condivisione non c'è, copia il link e lo dice («Link copiato»). Un errore resta visibile nel menu.
 - M10-T3-AC5: «Crea gruppo» nel menu porta al modulo «Nuovo gruppo» della home, con il campo del nome a fuoco.
 - M10-T3-AC6: a 390×844 nessuno scroll orizzontale nel menu; ogni elemento toccabile è alto almeno 44 px; il menu si chiude con Esc e «Chiudi» come prima (M10-T2-AC1).
+
+### M10-T4 Notifiche a giri
+
+Design: D-051 (sostituisce D-034), Messaggi nel canale, Promemoria e fascia notturna, Pick: procedura del server (passi 6 e 7); A-001, A-027, A-036, A-042, A-043, A-044, D-044. Dipende da: M1-T7, M4-T1, M5-T1, M5-T2, M5-T3, M5-T4. Test: unit, int.
+
+D = carte per pacchetto / formato: le decisioni di una sedia in un round. Il pick k del round r di una sedia è la sua decisione numero (r−1)·D + k.
+
+- M10-T4-AC1: l'avvio manda un solo messaggio «draft iniziato». Menziona tutti i giocatori seduti e nessun altro.
+- M10-T4-AC2: il motore segnala che tutte le sedie hanno fatto il pick k del round r quando ogni sedia ha almeno (r−1)·D + k decisioni. Con Pick 2, k conta le decisioni, non le carte. Il risultato coincide con il replay su draft casuali.
+- M10-T4-AC3: la decisione che completa il pick k del round, con k < D, manda un solo messaggio «Tutti hanno scelto il pick k! Via al pick k+1», con il round (A-043). Il messaggio menziona tutti i giocatori. Le altre decisioni non mandano niente.
+- M10-T4-AC4: la decisione che chiude un round manda solo il messaggio del nuovo round (A-044), con tutte le menzioni. Nessun messaggio del pick.
+- M10-T4-AC5: l'ultima decisione del draft manda solo «draft finito», senza menzioni (A-036). Nessun messaggio del pick né del round.
+- M10-T4-AC6: non c'è più il «tocca a te» del singolo giocatore. Un pick che riempie la coda vuota della vicina, senza completare il pick del round, non manda niente.
+- M10-T4-AC7: un messaggio del draft (inizio, pick, round, fine) parte silenzioso (`flags = 4096`) se per almeno un giocatore del draft sono le 00:00–07:59 locali (A-001, A-042). Se è giorno per tutti, il messaggio non è silenzioso.
+- M10-T4-AC8: ogni messaggio ha `allowed_mentions` esplicito: `parse: []` e `users` con esattamente gli utenti menzionati. Un nome di draft con `@everyone` o `<@123>` non aggiunge menzioni. Con 8 giocatori e un nome di 300 caratteri, `content` resta entro 2000 caratteri.
+- M10-T4-AC9: ogni messaggio del pick o del round parte una volta sola. Con due pick paralleli che completano lo stesso pick parte un solo messaggio. Un doppio tocco (409) non ne manda altri. In un draft intero ci sono esattamente `pacchetti × (D−1)` messaggi del pick, `pacchetti − 1` del round e un «draft finito».
+- M10-T4-AC10: i promemoria menzionano solo i ritardatari: le sedie con un pacchetto in mano che aspettano da almeno 4 ore (A-027). Mai chi aspetta il vicino, mai di notte.
+- M10-T4-AC11: dopo un pick, le notifiche leggono da D1 solo il canale del gruppo; se il canale funziona, anche `seat_no` e `seat_pick_no` dei pick; i giocatori solo se parte un messaggio. Mai `cube_cards`.
+
 

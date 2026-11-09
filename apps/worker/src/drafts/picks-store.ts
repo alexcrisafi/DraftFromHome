@@ -1,6 +1,6 @@
 // The pick log and the card data of the packs in D1 (M4-T2; design: Motore
 // del draft > Pick: procedura del server; D-030, D-040).
-import type { PickRecord } from "@mtg-draft/engine";
+import type { DecisionRef, PickRecord } from "@mtg-draft/engine";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { cubeCards, picks } from "../db/schema";
@@ -23,6 +23,19 @@ export async function listPicks(
       cardIdx: picks.cardIdx,
       createdAt: picks.createdAt,
     })
+    .from(picks)
+    .where(eq(picks.draftId, draftId))
+    .orderBy(asc(picks.id));
+}
+
+// Seat and decision number of every row of the draft, in insertion order:
+// all the channel notices need after a pick (D-051). No cards, no times.
+export async function listDecisionRefs(
+  db: D1Database,
+  draftId: string,
+): Promise<DecisionRef[]> {
+  return drizzle(db)
+    .select({ seatNo: picks.seatNo, seatPickNo: picks.seatPickNo })
     .from(picks)
     .where(eq(picks.draftId, draftId))
     .orderBy(asc(picks.id));

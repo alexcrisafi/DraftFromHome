@@ -1,9 +1,7 @@
 import {
   applyPick,
-  notifications,
   replay,
   type DraftConfig,
-  type DraftEvent,
   type DraftState,
   type EngineResult,
   type PickRecord,
@@ -27,7 +25,6 @@ import {
   linkChannel,
   messagesFor,
   newMessagesSince,
-  setWebhookStatus,
   webhookIdOf,
 } from "./helpers/discord-channel";
 import {
@@ -39,27 +36,26 @@ import {
   toPickRecord,
   type SeedCard,
 } from "./helpers/draft-seed";
+import { setTimeZone } from "./helpers/reminder-seed";
+import { DAY_HOUR, zoneWithLocalHour } from "./helpers/time-zones";
 
 // Acceptance tests for M5-T2: notifications on the events of the draft
 // (design: Motore del draft > Pick: procedura del server, steps 6 and 7;
-// Integrazione Discord > Messaggi nel canale, Promemoria e fascia notturna;
-// D-034, D-040, D-044, A-001, A-026).
+// Integrazione Discord > Messaggi nel canale; D-044, D-051, A-036, A-044).
+//
+// M5-T2-AC1 and AC2 («tocca a te») are retired by D-051: the waves of picks
+// are tested in m10-t4-round-notices.test.ts.
 //
 // Contract:
 // - After a committed POST /api/drafts/:id/picks, the Worker computes the
-//   engine events of that decision (notifications(prev, next), D-034) and
-//   sends the messages to the group's webhook in the background
+//   notice of that decision from its place in the log (D-044, D-051) and
+//   sends the message to the group's webhook in the background
 //   (ExecutionContext.waitUntil). The default createApp() does it, through
 //   AppDeps.externalFetch (D-031); in tests that is the Discord fake.
-// - YOUR_TURN: one «tocca a te» per seat whose queue goes from empty to
-//   non-empty, mentioning only that player (buildYourTurnMessage), with
-//   flags = 4096 when it is 00:00–07:59 in the player's users.timezone
-//   (A-001), no flags otherwise. The picker is never notified.
-// - A pick into a queue that already has packs sends nothing.
-// - ROUND_STARTED: one «nuovo round» mentioning every seated player, and no
-//   separate «tocca a te» (D-034).
-// - DRAFT_DONE: one «draft finito» without mentions (A-026).
-// - No group channel, or webhook_status `invalid`: no request to Discord.
+// - The decision that closes a round: one «Inizia il round r di N» mentioning
+//   every seated player (A-044). The last decision: one «draft finito»
+//   without mentions (A-036). Every player is in a daytime zone here, so the
+//   messages are not silent (A-042).
 // - A Discord failure (5xx or network error) never changes the response:
 //   the pick answers 200 with the usual body, the rows stay in D1, and the
 //   failure is logged without the token. The response does not wait for
@@ -80,10 +76,6 @@ const TRI: DraftConfig = {
 
 const CUBE_ROWS = 40;
 const NOT_FOUND_POSITIONS = [3, 10, 18, 27, 36];
-
-// Local hours used for the night check (night = 00:00–07:59, A-001).
-const NIGHT_HOUR = 3;
-const DAY_HOUR = 15;
 
 type Fixture = {
   tag: string;
@@ -190,9 +182,12 @@ function playSeats(
   return picks;
 }
 
-// The engine events of `seatNo`'s next decision after the seeded log: a
-// check that each fixture really is the case the test is about.
-function eventsOfNextPick(f: Fixture, seatNo: number): readonly DraftEvent[] {
+// Decisions per seat after the log plus `seatNo`'s next decision: a check
+// that each fixture really is the case the test is about.
+function decisionsAround(
+  f: Fixture,
+  seatNo: number,
+): { before: number[]; after: number[] } {
   const state = stateOf(f, f.log);
   const outcome = expectOk(
     applyPick(
@@ -201,7 +196,10 @@ function eventsOfNextPick(f: Fixture, seatNo: number): readonly DraftEvent[] {
       Date.now(),
     ),
   );
-  return notifications(outcome.previous, outcome.state);
+  return {
+    before: state.seats.map((seat) => seat.decisions),
+    after: outcome.state.seats.map((seat) => seat.decisions),
+  };
 }
 
 function totalDecisions(config: DraftConfig): number {
@@ -224,7 +222,10 @@ async function setup(
 ): Promise<Fixture> {
   const players: TestUser[] = [];
   for (let i = 0; i < TRI.players; i += 1) {
-    players.push(await loginAs(`m5t2_${tag}_p${String(i)}`));
+    const player = await loginAs(`m5t2_${tag}_p${String(i)}`);
+    // Day for everyone: the messages are not silent (A-042).
+    await setTimeZone(player, zoneWithLocalHour(DAY_HOUR));
+    players.push(player);
   }
   const admin = at(players, 0);
   const groupId = await insertGroup(
@@ -263,10 +264,16 @@ async function setup(
   };
 }
 
-// Seat 1 has already played its first pack: its queue is empty. Seat 0's
-// next pick passes to seat 1 (round 1: seat + 1), filling an empty queue.
-function setupNeighbourEmpty(tag: string): Promise<Fixture> {
-  return setup(tag, [1]);
+// Seats 1 and 2 have made their first decision: seat 0's next pick
+// completes pick 1 of round 1 and sends «Tutti hanno scelto il pick 1»
+// (D-051). Seat 2 passed its pack to seat 0, so seat 0 still has a pack
+// after the pick.
+async function setupPickOneAlmostDone(tag: string): Promise<Fixture> {
+  const f = await setup(tag, [1, 2]);
+  const { before, after } = decisionsAround(f, 0);
+  expect(before).toEqual([0, 1, 1]);
+  expect(after).toEqual([1, 1, 1]);
+  return f;
 }
 
 // ---- API -------------------------------------------------------------------
@@ -300,159 +307,12 @@ async function draftStatus(draftId: string): Promise<string | undefined> {
   return row?.status;
 }
 
-async function setTimeZone(user: TestUser, timeZone: string): Promise<void> {
-  await env.DB.prepare("UPDATE users SET timezone = ? WHERE id = ?")
-    .bind(timeZone, user.userId)
-    .run();
-}
-
-// An IANA zone (Etc/GMT±N) where the local hour is `hour` right now. Etc
-// names have the inverted sign: Etc/GMT-3 is UTC+3.
-function zoneWithLocalHour(hour: number): string {
-  const utcHour = new Date().getUTCHours();
-  let offset = (((hour - utcHour) % 24) + 24) % 24;
-  if (offset > 14) {
-    offset -= 24;
-  }
-  const zone =
-    offset === 0
-      ? "Etc/GMT"
-      : offset > 0
-        ? `Etc/GMT-${String(offset)}`
-        : `Etc/GMT+${String(-offset)}`;
-  const local = Number(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: zone,
-      hour: "numeric",
-      hourCycle: "h23",
-    }).format(Date.now()),
-  );
-  expect(local, `local hour in ${zone}`).toBe(hour);
-  return zone;
-}
-
 function only<T>(items: readonly T[], what: string): T {
   expect(items, what).toHaveLength(1);
   return at(items, 0);
 }
 
 // ---- Tests -------------------------------------------------------------------
-
-describe("M5-T2 your turn", () => {
-  it("M5-T2-AC1: a pick that fills an empty queue sends «tocca a te» to the neighbouring seat", async () => {
-    const f = await setupNeighbourEmpty("ac1");
-    expect(eventsOfNextPick(f, 0)).toEqual([{ type: "YOUR_TURN", seatNo: 1 }]);
-    await setTimeZone(at(f.players, 1), zoneWithLocalHour(DAY_HOUR));
-    const webhookId = await linkChannel(at(f.players, 0), f.groupId);
-    const before = (await messagesFor(webhookId)).length;
-    const recorder = discordRecorder();
-
-    const { result: res, logs } = await captureLogs(() =>
-      postPick(f, 0, recorder.deps),
-    );
-    const responseText = await res.clone().text();
-
-    expect(res.status).toBe(200);
-    const message = only(
-      await newMessagesSince(webhookId, before),
-      "messages stored by the Discord fake",
-    );
-    expect(message.content).toContain("tocca a te");
-    expect(message.content).toContain("1 pacchetto in attesa");
-    // Only the neighbour, never the picker.
-    expectChannelMessage(message, f.draftId, [discordIdOf(at(f.players, 1))]);
-    expect(message.content).not.toContain(discordIdOf(at(f.players, 0)));
-    expect(message.flags).toBe(0);
-
-    // Sent through the app's external fetch, to this group's webhook; the
-    // fake accepts only the right token, so the stored message proves the
-    // Worker decrypted it. The token never leaks.
-    expect(recorder.executeWebhookCalls().map(webhookIdOf)).toEqual([
-      webhookId,
-    ]);
-    expect(responseText).not.toContain(FAKE_TOKEN_PREFIX);
-    expect(logs.map((l) => l.text).join("\n")).not.toContain(FAKE_TOKEN_PREFIX);
-  });
-
-  it("M5-T2-AC1: at night in the player's time zone «tocca a te» is silent (flags 4096)", async () => {
-    const night = await setupNeighbourEmpty("ac1night");
-    await setTimeZone(at(night.players, 1), zoneWithLocalHour(NIGHT_HOUR));
-    // The picker's own zone does not matter: daytime here.
-    await setTimeZone(at(night.players, 0), zoneWithLocalHour(DAY_HOUR));
-    const nightHook = await linkChannel(at(night.players, 0), night.groupId);
-    const nightBefore = (await messagesFor(nightHook)).length;
-
-    const day = await setupNeighbourEmpty("ac1day");
-    await setTimeZone(at(day.players, 1), zoneWithLocalHour(DAY_HOUR));
-    await setTimeZone(at(day.players, 0), zoneWithLocalHour(NIGHT_HOUR));
-    const dayHook = await linkChannel(at(day.players, 0), day.groupId);
-    const dayBefore = (await messagesFor(dayHook)).length;
-
-    expect((await postPick(night, 0)).status).toBe(200);
-    expect((await postPick(day, 0)).status).toBe(200);
-
-    const silent = only(
-      await newMessagesSince(nightHook, nightBefore),
-      "night message",
-    );
-    expect(silent.content).toContain("tocca a te");
-    expectChannelMessage(silent, night.draftId, [
-      discordIdOf(at(night.players, 1)),
-    ]);
-    expect(silent.flags).toBe(4096);
-
-    const loud = only(
-      await newMessagesSince(dayHook, dayBefore),
-      "day message",
-    );
-    expect(loud.content).toContain("tocca a te");
-    expectChannelMessage(loud, day.draftId, [discordIdOf(at(day.players, 1))]);
-    expect(loud.flags).toBe(0);
-  });
-
-  it("M5-T2-AC1: without a linked channel the pick sends nothing to Discord", async () => {
-    const f = await setupNeighbourEmpty("ac1nochannel");
-    const recorder = discordRecorder();
-
-    const res = await postPick(f, 0, recorder.deps);
-
-    expect(res.status).toBe(200);
-    expect(await dbLog(f)).toHaveLength(f.log.length + 1);
-    expect(recorder.discordCalls()).toEqual([]);
-  });
-
-  it("M5-T2-AC1: a channel marked invalid gets no «tocca a te»", async () => {
-    const f = await setupNeighbourEmpty("ac1invalid");
-    const webhookId = await linkChannel(at(f.players, 0), f.groupId);
-    await setWebhookStatus(f.groupId, "invalid");
-    const before = (await messagesFor(webhookId)).length;
-    const recorder = discordRecorder();
-
-    const res = await postPick(f, 0, recorder.deps);
-
-    expect(res.status).toBe(200);
-    expect(recorder.discordCalls()).toEqual([]);
-    expect(await newMessagesSince(webhookId, before)).toEqual([]);
-  });
-});
-
-describe("M5-T2 full queue", () => {
-  it("M5-T2-AC2: a pick into a queue that already has a pack sends no message", async () => {
-    // First pick of the draft: seat 1 still holds its own pack.
-    const f = await setup("ac2", []);
-    expect(eventsOfNextPick(f, 0)).toEqual([]);
-    const webhookId = await linkChannel(at(f.players, 0), f.groupId);
-    const before = (await messagesFor(webhookId)).length;
-    const recorder = discordRecorder();
-
-    const res = await postPick(f, 0, recorder.deps);
-
-    expect(res.status).toBe(200);
-    expect(await dbLog(f)).toHaveLength(1);
-    expect(await newMessagesSince(webhookId, before)).toEqual([]);
-    expect(recorder.executeWebhookCalls()).toEqual([]);
-  });
-});
 
 describe("M5-T2 round and draft end", () => {
   it("M5-T2-AC3: the end of a round sends one «nuovo round» mentioning every player", async () => {
@@ -463,9 +323,9 @@ describe("M5-T2 round and draft end", () => {
     );
     const state = stateOf(f, f.log);
     const lastSeat = balancedSeat(state);
-    expect(eventsOfNextPick(f, lastSeat)).toEqual([
-      { type: "ROUND_STARTED", round: 2, seats: [0, 1, 2] },
-    ]);
+    // The decision closes round 1: every seat reaches D = 5 decisions.
+    expect(Math.min(...decisionsAround(f, lastSeat).after)).toBe(5);
+    expect(stateOf(f, f.log).round).toBe(1);
     const webhookId = await linkChannel(at(f.players, 0), f.groupId);
     const before = (await messagesFor(webhookId)).length;
 
@@ -477,9 +337,11 @@ describe("M5-T2 round and draft end", () => {
       await newMessagesSince(webhookId, before),
       "messages stored by the Discord fake",
     );
-    expect(message.content).toContain("round 2 di 2");
+    expect(message.content).toContain("Inizia il round 2 di 2");
     expect(message.content).not.toContain("tocca a te");
+    expect(message.content).not.toContain("Tutti hanno scelto");
     expectChannelMessage(message, f.draftId, f.players.map(discordIdOf));
+    expect(message.flags).toBe(0);
   });
 
   it("M5-T2-AC3: the end of the draft sends one «draft finito» without mentions", async () => {
@@ -490,7 +352,8 @@ describe("M5-T2 round and draft end", () => {
     );
     const state = stateOf(f, f.log);
     const lastSeat = balancedSeat(state);
-    expect(eventsOfNextPick(f, lastSeat)).toEqual([{ type: "DRAFT_DONE" }]);
+    // The last decision of the draft: every seat reaches 2 × 5 decisions.
+    expect(Math.min(...decisionsAround(f, lastSeat).after)).toBe(10);
     const webhookId = await linkChannel(at(f.players, 0), f.groupId);
     const before = (await messagesFor(webhookId)).length;
 
@@ -504,15 +367,18 @@ describe("M5-T2 round and draft end", () => {
     );
     expect(message.content).toContain("è finito");
     expect(message.content).not.toContain("tocca a te");
-    // A-026: nobody is mentioned.
+    expect(message.content).not.toContain("Tutti hanno scelto");
+    expect(message.content).not.toContain("Inizia il round");
+    // A-036: nobody is mentioned.
     expectChannelMessage(message, f.draftId, []);
     expect(message.content).not.toMatch(/<@/);
+    expect(message.flags).toBe(0);
   });
 });
 
 describe("M5-T2 webhook errors", () => {
   it("M5-T2-AC4: a Discord 500 does not undo the pick: 200, rows saved, error logged", async () => {
-    const f = await setupNeighbourEmpty("ac4500");
+    const f = await setupPickOneAlmostDone("ac4500");
     const webhookId = await linkChannel(at(f.players, 0), f.groupId);
     const before = (await messagesFor(webhookId)).length;
     const recorder = discordRecorder(() =>
@@ -525,9 +391,12 @@ describe("M5-T2 webhook errors", () => {
       postPick(f, 0, recorder.deps),
     );
 
-    // The usual answer: seat 0 played its only pack.
+    // The usual answer: seat 0's next pack (the one seat 2 passed).
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ pack: null });
+    expect(await res.json()).toMatchObject({
+      seatPickNo: 2,
+      pack: { round: 1, pickNo: 2 },
+    });
     const rows = await dbLog(f);
     expect(rows).toHaveLength(f.log.length + 1);
     expect(rows.at(-1)).toMatchObject({ seatNo: 0, seatPickNo: 1 });
@@ -548,7 +417,7 @@ describe("M5-T2 webhook errors", () => {
   });
 
   it("M5-T2-AC4: a network error towards Discord does not undo the pick", async () => {
-    const f = await setupNeighbourEmpty("ac4network");
+    const f = await setupPickOneAlmostDone("ac4network");
     await linkChannel(at(f.players, 0), f.groupId);
     const recorder = discordRecorder(() =>
       Promise.reject(new TypeError("Network connection lost")),
@@ -559,7 +428,7 @@ describe("M5-T2 webhook errors", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ pack: null });
+    expect(await res.json()).toMatchObject({ seatPickNo: 2 });
     expect(await dbLog(f)).toHaveLength(f.log.length + 1);
     expect(recorder.executeWebhookCalls()).toHaveLength(1);
     expect(
@@ -570,7 +439,7 @@ describe("M5-T2 webhook errors", () => {
   });
 
   it("M5-T2-AC4: the response does not wait for Discord (the message goes out in the background)", async () => {
-    const f = await setupNeighbourEmpty("ac4background");
+    const f = await setupPickOneAlmostDone("ac4background");
     const webhookId = await linkChannel(at(f.players, 0), f.groupId);
     const before = (await messagesFor(webhookId)).length;
 
@@ -605,7 +474,7 @@ describe("M5-T2 webhook errors", () => {
       await newMessagesSince(webhookId, before),
       "messages stored by the Discord fake",
     );
-    expect(message.content).toContain("tocca a te");
+    expect(message.content).toContain("Tutti hanno scelto il pick 1!");
   });
 });
 

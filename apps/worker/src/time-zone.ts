@@ -31,7 +31,7 @@ export function canonicalTimeZone(timeZone: string): string | null {
 
 // ---- Night hours (design: Promemoria e fascia notturna; A-001) -------------
 
-// The night is local 00:00–07:59: no reminders, silent «tocca a te».
+// The night is local 00:00–07:59: no reminders, silent draft messages.
 export const NIGHT_END_HOUR = 8;
 
 // Hour 0–23 at `now` (epoch ms) in `timeZone`. An invalid name counts as UTC.

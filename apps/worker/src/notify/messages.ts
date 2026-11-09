@@ -1,10 +1,15 @@
 // Messages for the group's Discord channel (design: Integrazione Discord >
-// Messaggi nel canale; Promemoria e fascia notturna; D-044, A-001, A-026).
+// Messaggi nel canale; Promemoria e fascia notturna; D-044, D-051, A-001,
+// A-036, A-042, A-043, A-044).
 // Pure functions: no I/O, no clock. Every message has an explicit
 // `allowed_mentions` with exactly the mentioned users, and names from users
 // are made harmless, so a draft or group name cannot mention anyone or add
 // links.
-import { SILENT_YOUR_TURN_AT_NIGHT } from "../config";
+import {
+  NIGHT_SILENCE_RULE,
+  SILENT_AT_NIGHT,
+  type NightSilenceRule,
+} from "../config";
 import { isNightHour } from "../time-zone";
 
 // Discord limit for `content`.
@@ -93,31 +98,27 @@ export function buildDraftStartedMessage(
   );
 }
 
-export type YourTurn = {
-  discordId: string;
-  // IANA name from users.timezone.
-  timeZone: string;
-  packsWaiting: number;
+// The wave of D-051: every seat has made pick `pickNo` of `round` (A-043).
+export type PickDone = {
+  round: number;
+  pickNo: number;
+  totalRounds: number;
+  discordIds: string[];
 };
 
-// Silent (flags 4096) during the player's night (A-001).
-export function buildYourTurnMessage(
+export function buildPickDoneMessage(
   draft: MsgDraft,
-  turn: YourTurn,
-  now: number,
+  wave: PickDone,
 ): WebhookMessage {
-  const packs =
-    turn.packsWaiting === 1
-      ? "1 pacchetto in attesa"
-      : `${String(turn.packsWaiting)} pacchetti in attesa`;
-  const built = message(
-    `${mention(turn.discordId)} tocca a te nel draft${draftTitle(draft)}: ${packs}. ${draftLink(draft)}`,
-    [turn.discordId],
+  const users = uniqueIds(wave.discordIds);
+  return message(
+    line(
+      `Tutti hanno scelto il pick ${String(wave.pickNo)}! Via al pick ${String(wave.pickNo + 1)} (round ${String(wave.round)} di ${String(wave.totalRounds)}) nel draft${draftTitle(draft)}.`,
+      mentions(users),
+      draftLink(draft),
+    ),
+    users,
   );
-  if (SILENT_YOUR_TURN_AT_NIGHT && isNightHour(turn.timeZone, now)) {
-    built.flags = SUPPRESS_NOTIFICATIONS;
-  }
-  return built;
 }
 
 export function buildReminderMessage(
@@ -156,12 +157,31 @@ export function buildRoundStartedMessage(
   );
 }
 
-// No mentions (A-026).
+// No mentions (A-036).
 export function buildDraftDoneMessage(draft: MsgDraft): WebhookMessage {
   return message(
     `Il draft${draftTitle(draft)} è finito: costruite i mazzi! ${draftLink(draft)}`,
     [],
   );
+}
+
+// The message with SUPPRESS_NOTIFICATIONS when it is night (00:00–07:59
+// local) for any player of the draft, or for all of them, per `rule`
+// (A-001, A-042). A message for the whole table is silent for everyone or
+// for nobody. Returns a new message; content and mentions are unchanged.
+export function silentAtNight(
+  built: WebhookMessage,
+  timeZones: readonly string[],
+  now: number,
+  rule: NightSilenceRule = NIGHT_SILENCE_RULE,
+): WebhookMessage {
+  const atNight = (zone: string) => isNightHour(zone, now);
+  const night =
+    timeZones.length > 0 &&
+    (rule === "all" ? timeZones.every(atNight) : timeZones.some(atNight));
+  return SILENT_AT_NIGHT && night
+    ? { ...built, flags: SUPPRESS_NOTIFICATIONS }
+    : { ...built };
 }
 
 // Test message after linking the channel (M2-T4-AC3).

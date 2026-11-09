@@ -1,68 +1,52 @@
 // The channel notices of a draft (design: Motore del draft > Avvio step 5,
-// Pick: procedura del server steps 6 and 7; D-034, D-040, D-044). Pure: no
-// I/O, no clock.
+// Pick: procedura del server step 6; D-044, D-051). Notices go to the whole
+// table: no personal «tocca a te».
 import {
-  notifications,
-  replay,
-  type DraftEvent,
+  decisionNotice,
+  type DecisionRef,
   type EngineResult,
-  type ReplayInput,
+  type TableNotice,
 } from "@mtg-draft/engine";
+import { listDecisionRefs } from "../drafts/picks-store";
+import type { Draft } from "../drafts/store";
+import { draftConfig } from "../drafts/view";
 
-// One notice becomes one channel message. YOUR_TURN carries the number of
-// packs waiting on the seat right after the decision.
-export type DraftNotice =
-  | { readonly type: "DRAFT_STARTED" }
-  | {
-      readonly type: "YOUR_TURN";
-      readonly seatNo: number;
-      readonly packsWaiting: number;
-    }
-  | Exclude<DraftEvent, { type: "YOUR_TURN" }>;
+// One notice becomes one channel message.
+export type DraftNotice = { readonly type: "DRAFT_STARTED" } | TableNotice;
 
-export type CommittedDecision = { seatNo: number; seatPickNo: number };
+export type CommittedDecision = DecisionRef;
 
-// The notices of a committed decision, computed from where its rows landed
-// in the log (D-044, refines D-040): the state before them against the state
-// after them. With concurrent picks every decision gets the events of its
-// own place in the log, so none is lost or sent twice. `input.picks` is the
-// log read after the commit. Empty when the decision is not in the log.
+// The notices of a committed decision, from where its rows landed in the log
+// (D-044, D-051). With concurrent picks every decision gets the notice of its
+// own place in the log, so none is lost or sent twice. `log` is read after
+// the commit. Empty when the decision is not in the log. Pure.
 export function pickNotices(
-  input: ReplayInput,
+  draft: Draft,
+  log: readonly DecisionRef[],
   decision: CommittedDecision,
 ): EngineResult<DraftNotice[]> {
-  const start = input.picks.findIndex(
-    (row) =>
-      row.seatNo === decision.seatNo && row.seatPickNo === decision.seatPickNo,
+  const notice = decisionNotice(draftConfig(draft), log, decision);
+  if (!notice.ok) {
+    return notice;
+  }
+  return { ok: true, value: notice.value === null ? [] : [notice.value] };
+}
+
+// Step 6: the notices of the decision, from the seat and decision number of
+// the rows read after the commit (D-051). No replay and no cube_cards.
+// Throws on an engine error; the caller logs it.
+export async function committedPickNotices(
+  db: D1Database,
+  draft: Draft,
+  decision: CommittedDecision,
+): Promise<DraftNotice[]> {
+  const notices = pickNotices(
+    draft,
+    await listDecisionRefs(db, draft.id),
+    decision,
   );
-  if (start === -1) {
-    return { ok: true, value: [] };
+  if (!notices.ok) {
+    throw new Error(`engine error ${notices.error.code}`);
   }
-  let end = start;
-  while (
-    end < input.picks.length &&
-    input.picks[end]?.seatNo === decision.seatNo &&
-    input.picks[end]?.seatPickNo === decision.seatPickNo
-  ) {
-    end += 1;
-  }
-  const previous = replay({ ...input, picks: input.picks.slice(0, start) });
-  if (!previous.ok) {
-    return previous;
-  }
-  const next = replay({ ...input, picks: input.picks.slice(0, end) });
-  if (!next.ok) {
-    return next;
-  }
-  const notices = notifications(previous.value, next.value).map(
-    (event): DraftNotice =>
-      event.type === "YOUR_TURN"
-        ? {
-            type: "YOUR_TURN",
-            seatNo: event.seatNo,
-            packsWaiting: next.value.seats[event.seatNo]?.queue.length ?? 0,
-          }
-        : event,
-  );
-  return { ok: true, value: notices };
+  return notices.value;
 }

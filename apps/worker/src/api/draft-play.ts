@@ -12,9 +12,8 @@ import { engineErrorResponse } from "../drafts/engine-http";
 import { commitPick } from "../drafts/picks-store";
 import { loadPlay, seatPackBody } from "../drafts/play";
 import { guardStartedDraft, requireSeat } from "../drafts/guard";
-import type { Draft } from "../drafts/store";
 import { newMatchRows } from "../matches/schedule";
-import { pickNotices, type CommittedDecision } from "../notify/draft-events";
+import { committedPickNotices } from "../notify/draft-events";
 import type { DraftEventsFactory } from "../notify/draft-notifier";
 import { parseJsonBody } from "./json-body";
 
@@ -100,6 +99,8 @@ function postPicks(events: DraftEventsFactory) {
     ) {
       return c.json({ error: "stale_pick", code: "STALE_PICK" }, 409);
     }
+    // Step 6: the notice of the decision, from its place in the log read
+    // after the commit (D-044, D-051).
     const decision = { seatNo, seatPickNo: body.data.seatPickNo };
     runInBackground(c, "pick notices", () =>
       events(c.env)(draft, () =>
@@ -108,20 +109,6 @@ function postPicks(events: DraftEventsFactory) {
     );
     return c.json(await seatPackBody(c.env.DB, draft.id, state, seatNo));
   };
-}
-
-// Steps 6 and 7: the notices of the decision, from the log read after the
-// commit (D-044). Throws on a log that does not replay; the caller logs it.
-async function committedPickNotices(
-  db: D1Database,
-  draft: Draft,
-  decision: CommittedDecision,
-) {
-  const notices = pickNotices(await loadPlay(db, draft), decision);
-  if (!notices.ok) {
-    throw new Error(`engine error ${notices.error.code}`);
-  }
-  return notices.value;
 }
 
 // Routes under /api; the session check is done by the parent router.

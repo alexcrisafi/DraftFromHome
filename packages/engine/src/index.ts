@@ -34,8 +34,8 @@ export type {
 } from "./views";
 export { seatProgress } from "./progress";
 export type { PackCount, SeatProgress } from "./progress";
-export { notifications } from "./notifications";
-export type { DraftEvent } from "./notifications";
+export { decisionNotice, tableNotice } from "./table-notices";
+export type { DecisionRef, TableNotice } from "./table-notices";
 export { roundRobin } from "./round-robin";
 export type { Pairing } from "./round-robin";
 export { POINTS_DRAW, POINTS_WIN, standings } from "./standings";

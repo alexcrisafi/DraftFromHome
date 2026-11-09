@@ -47,7 +47,7 @@ L'ordine delle sedie è sempre casuale.
 
 - Il draft è a turni.
 - Il giocatore apre il pacchetto, sceglie una o due carte (secondo la configurazione) e passa il pacchetto.
-- Quando il giocatore passa, il giocatore successivo riceve una notifica.
+- Quando tutti hanno fatto un pick, il canale riceve un messaggio per tutti (D-051).
 - Se un giocatore non sceglie, l'app manda dei promemoria.
 
 Un round inizia solo quando tutti i giocatori hanno finito il round precedente.
@@ -65,7 +65,7 @@ Un round inizia solo quando tutti i giocatori hanno finito il round precedente.
 ## Notifiche (Discord)
 
 - Le notifiche vanno nel canale Discord del gruppo.
-- La notifica menziona il giocatore che deve scegliere.
+- I messaggi di inizio, pick e round menzionano tutti i giocatori; i promemoria solo chi è in ritardo (D-051).
 - Tutti nel canale vedono a che punto è il draft.
 
 ## Interfaccia

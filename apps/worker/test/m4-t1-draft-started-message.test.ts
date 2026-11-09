@@ -16,6 +16,8 @@ import {
   webhookIdOf,
 } from "./helpers/discord-channel";
 import { insertGroup, seedDraft, testCube } from "./helpers/draft-seed";
+import { setTimeZone } from "./helpers/reminder-seed";
+import { DAY_HOUR, zoneWithLocalHour } from "./helpers/time-zones";
 
 // Acceptance tests for M4-T1-AC5: the «draft iniziato» message (design:
 // Motore del draft > Avvio, step 5; Integrazione Discord > Messaggi nel
@@ -31,6 +33,9 @@ import { insertGroup, seedDraft, testCube } from "./helpers/draft-seed";
 //   in tests that is the Discord fake (EXTERNALS=fake).
 // - No message, and no request to Discord at all, when the group has no
 //   linked channel or its webhook_status is `invalid` (D-044, M5-T4).
+// - The message is silent (flags 4096) when it is night for a player of
+//   the draft (A-001, A-042, M10-T4-AC7): the test that checks flags 0 puts
+//   every player in a zone where it is day right now.
 // - A Discord error never changes the response: the start answers 200 and
 //   the draft is running.
 // - The webhook token is decrypted only in the Worker: it never appears in
@@ -111,6 +116,9 @@ async function draftStatus(draftId: string): Promise<string | undefined> {
 describe("M4-T1-AC5 draft started message", () => {
   it("M4-T1-AC5: the start sends one «draft iniziato» message to the group webhook mentioning every player", async () => {
     const lobby = await seedLobby("ok");
+    for (const player of lobby.players) {
+      await setTimeZone(player, zoneWithLocalHour(DAY_HOUR));
+    }
     const webhookId = await linkChannel(lobby.admin, lobby.groupId);
     const before = (await messagesFor(webhookId)).length;
     const recorder = discordRecorder();
