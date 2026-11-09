@@ -1,5 +1,5 @@
 import type { DraftConfig } from "@mtg-draft/engine";
-import { discordFake } from "@mtg-draft/fakes";
+import { FAKE_CHANNEL_ID, FAKE_GUILD_ID, discordFake } from "@mtg-draft/fakes";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppDeps } from "../src/app";
@@ -246,9 +246,12 @@ async function postPick(
   );
 }
 
-async function groupChannelView(
-  f: ReminderFixture,
-): Promise<{ linked: boolean; status: string | null }> {
+async function groupChannelView(f: ReminderFixture): Promise<{
+  linked: boolean;
+  status: string | null;
+  guildId: string | null;
+  channelId: string | null;
+}> {
   const res = await callApp(
     apiRequest(`/api/groups/${encodeURIComponent(f.group.groupId)}`, {
       cookie: at(f.group.players, 0).cookie,
@@ -256,7 +259,12 @@ async function groupChannelView(
   );
   expect(res.status).toBe(200);
   const body = (await res.json()) as {
-    channel: { linked: boolean; status: string | null };
+    channel: {
+      linked: boolean;
+      status: string | null;
+      guildId: string | null;
+      channelId: string | null;
+    };
   };
   return body.channel;
 }
@@ -394,9 +402,12 @@ describe("M5-T4 unknown webhook", () => {
       webhook_id: f.webhookId,
       webhook_status: "invalid",
     });
+    // The ids of the plan B link stay (M10-T5-AC5).
     expect(await groupChannelView(f)).toEqual({
       linked: true,
       status: "invalid",
+      guildId: FAKE_GUILD_ID,
+      channelId: FAKE_CHANNEL_ID,
     });
 
     // A later run, with reminders due again: still nothing to that webhook.

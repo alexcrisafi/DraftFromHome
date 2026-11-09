@@ -34,8 +34,18 @@ export type GroupView = {
   name: string;
   ownerUserId: string;
   members: Member[];
-  channel: { linked: boolean; status: "ok" | "invalid" | null };
+  channel: GroupChannel;
   drafts: DraftSummary[];
+};
+
+// The group's channel (M10-T5-AC5). The Discord ids are null when the
+// channel is not linked or Discord gave none; optional so that a missing
+// field is read as null too.
+export type GroupChannel = {
+  linked: boolean;
+  status: "ok" | "invalid" | null;
+  guildId?: string | null;
+  channelId?: string | null;
 };
 
 export type Invite = { token: string; url: string; expiresAt: number };

@@ -16,16 +16,31 @@ export type MemberView = {
   avatar: string | null;
 };
 
+// The group's channel as members see it (M10-T5-AC5): the Discord guild and
+// channel ids only when linked, null when Discord gave none.
+export type ChannelView = {
+  linked: boolean;
+  status: "ok" | "invalid" | null;
+  guildId: string | null;
+  channelId: string | null;
+};
+
 // What GET /api/groups/:id returns. Never the webhook id or token.
 export type GroupView = {
   id: string;
   name: string;
   ownerUserId: string;
   members: MemberView[];
-  channel: { linked: boolean; status: "ok" | "invalid" | null };
+  channel: ChannelView;
   // Every draft of the group, newest first (D-036).
   drafts: DraftSummary[];
 };
+
+// Only the group owner links or changes the channel, with OAuth or plan B
+// (D-055). The single place for the rule.
+export function canManageChannel(group: Group, userId: string): boolean {
+  return group.ownerUserId === userId;
+}
 
 // Creates the group with its owner as the first member.
 export async function createGroup(
@@ -135,12 +150,20 @@ export async function groupView(
     .where(eq(groupMembers.groupId, group.id))
     .orderBy(asc(groupMembers.joinedAt), asc(groupMembers.userId));
   const linked = group.webhookId !== null;
+  const channel: ChannelView = linked
+    ? {
+        linked,
+        status: group.webhookStatus,
+        guildId: group.discordGuildId,
+        channelId: group.discordChannelId,
+      }
+    : { linked, status: null, guildId: null, channelId: null };
   return {
     id: group.id,
     name: group.name,
     ownerUserId: group.ownerUserId,
     members,
-    channel: { linked, status: linked ? group.webhookStatus : null },
+    channel,
     drafts: await listGroupDrafts(db, group.id),
   };
 }

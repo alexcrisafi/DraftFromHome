@@ -139,14 +139,14 @@ Il server non salva il token di Discord. Lo usa solo per leggere l'identità al 
 
 ### Collegare il canale del gruppo
 
-Un membro del gruppo collega il canale una sola volta, con lo scope `webhook.incoming`:
+Il proprietario del gruppo collega il canale una sola volta (D-055), con lo scope `webhook.incoming`:
 
-1. Il server reindirizza il membro a Discord con `scope=webhook.incoming`.
+1. Il server reindirizza il proprietario a Discord con `scope=webhook.incoming`.
 2. Discord gli chiede di scegliere il server e il canale.
 3. La risposta del token contiene `webhook.id`, `webhook.token` e `channel_id`.
 4. Il server cifra `webhook.token` e salva i dati nel gruppo, insieme a `guild_id` e `channel_id`. Tutti i draft del gruppo usano questo webhook.
 
-Alternativa più semplice: un membro con il permesso crea il webhook nelle impostazioni del canale e incolla l'URL nell'app.
+Alternativa più semplice: il proprietario del gruppo, con il permesso su Discord, crea il webhook nelle impostazioni del canale e incolla l'URL nell'app.
 
 Permessi: l'endpoint Create Webhook di Discord richiede `MANAGE_WEBHOOKS` («Gestisci webhook»). La pagina OAuth2 non lo dice in modo esplicito per `webhook.incoming`: verificarlo nella milestone 0. Ogni autorizzazione crea un webhook nuovo.
 
@@ -312,9 +312,9 @@ Le API sono REST e JSON, nello stesso Worker dell'app. Il draft è asincrono, qu
 | `POST /auth/logout` | Utente | Chiude la sessione. |
 | `PUT /api/me` | Utente | Salva il fuso orario che il browser manda dopo il login. |
 | `POST /api/groups` | Utente | Crea un gruppo. Chi lo crea è il proprietario e il primo membro. |
-| `GET /api/groups/:id` | Membro | Membri, canale collegato, draft in corso e conclusi. |
-| `GET /auth/discord/webhook?group=:id` | Membro | Collega il canale del gruppo con `webhook.incoming`. |
-| `PUT /api/groups/:id/webhook` | Membro | Piano B: salva l'URL di un webhook Discord incollato dal membro (DEV-003). |
+| `GET /api/groups/:id` | Membro | Membri, canale collegato (stato, id di server e canale, mai il webhook), draft in corso e conclusi. |
+| `GET /auth/discord/webhook?group=:id` | Proprietario del gruppo (D-055) | Collega il canale del gruppo con `webhook.incoming`. |
+| `PUT /api/groups/:id/webhook` | Proprietario del gruppo (D-055) | Piano B: salva l'URL di un webhook Discord incollato dal proprietario (DEV-003). |
 | `POST /api/groups/:id/invites` | Membro | Crea un link d'invito al gruppo. |
 | `DELETE /api/groups/:id/invites/:token` | Proprietario del gruppo, autore dell'invito | Revoca l'invito (DEV-002). |
 | `POST /api/invites/:token/join` | Utente | Entra nel gruppo. |
@@ -350,7 +350,7 @@ Il server controlla ogni permesso. Il client mostra solo i dati che il server ma
 | Replay | Con il draft in `done` | Con il draft in `done` | Con il draft in `done` |
 | Configurare, sincronizzare il cubo, avviare | No | No | Sì, prima dell'avvio |
 | Inserire un risultato | No | Solo nelle proprie partite, una volta | Sempre, anche per cambiarlo |
-| Collegare il canale del gruppo | Sì, se Discord gli dà il permesso | Come membro | Come membro |
+| Collegare il canale del gruppo | Solo il proprietario del gruppo, se Discord gli dà il permesso; gli altri vedono stato e link (D-055) | Come membro | Come membro |
 
 Se l'admin gioca e il draft non è in `done`, `/pools` risponde `403`.
 

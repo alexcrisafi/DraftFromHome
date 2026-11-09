@@ -25,15 +25,17 @@ import {
 //
 // Contract (D-044):
 // - GET /auth/discord/webhook?group=:id: session (401), member (else 404),
-//   Discord config and WEBHOOK_ENCRYPTION_KEY (else 500 login_not_configured
-//   or webhook_not_configured). 302 to the authorize URL (fake:
+//   group owner (else 403, D-055, M10-T5), Discord config and
+//   WEBHOOK_ENCRYPTION_KEY (else 500 login_not_configured or
+//   webhook_not_configured). 302 to the authorize URL (fake:
 //   /__fakes/discord/oauth2/authorize) with response_type=code, client_id,
 //   scope=webhook.incoming, a state starting with "wh." and redirect_uri =
 //   APP_BASE_URL + /auth/discord/callback. Cookie
-//   __Host-oauth_webhook=<state>|<groupId> (HttpOnly, Secure, SameSite=Lax,
-//   Path=/, Max-Age=600).
+//   __Host-oauth_webhook=<state>|<groupId>|<userId> (DEV-012; HttpOnly,
+//   Secure, SameSite=Lax, Path=/, Max-Age=600).
 // - /auth/discord/callback with a "wh." state: clears that cookie, checks
-//   state (400), iss (400), session and membership, exchanges the code (the
+//   state (400), iss (400), session, membership, ownership and the user of
+//   the cookie (M10-T5), exchanges the code (the
 //   token answer has `webhook`), saves webhook_id, discord_guild_id,
 //   discord_channel_id, the encrypted webhook_token and webhook_status='ok',
 //   sends a test message through the webhook, 302 to /g/:id.
@@ -69,7 +71,12 @@ type GroupView = {
   name: string;
   ownerUserId: string;
   members: unknown[];
-  channel: { linked: boolean; status: "ok" | "invalid" | null };
+  channel: {
+    linked: boolean;
+    status: "ok" | "invalid" | null;
+    guildId: string | null;
+    channelId: string | null;
+  };
   drafts: unknown[];
 };
 
@@ -513,7 +520,8 @@ describe("M2-T4 GET /auth/discord/webhook", () => {
     expect(state.length).toBeGreaterThanOrEqual(19);
 
     const cookie = singleSetCookie(res, WEBHOOK_COOKIE);
-    expect(cookie.value).toBe(`${state}|${groupId}`);
+    // DEV-012: the cookie also binds the user who started the flow.
+    expect(cookie.value).toBe(`${state}|${groupId}|${user.userId}`);
     expect(cookie.attributes.has("httponly")).toBe(true);
     expect(cookie.attributes.has("secure")).toBe(true);
     expect(cookie.attributes.get("samesite")?.toLowerCase()).toBe("lax");
@@ -616,6 +624,8 @@ describe("M2-T4 webhook.incoming callback", () => {
     expect(((await view.json()) as GroupView).channel).toEqual({
       linked: true,
       status: "ok",
+      guildId: FAKE_GUILD_ID,
+      channelId: FAKE_CHANNEL_ID,
     });
   });
 
@@ -648,7 +658,7 @@ describe("M2-T4 webhook.incoming callback", () => {
       [
         "different cookie state",
         callback,
-        `wh.another-state-0123456789abcdef|${groupId}`,
+        `wh.another-state-0123456789abcdef|${groupId}|${user.userId}`,
       ],
       ["different query state", otherState, cookieValue],
       ["missing cookie", callback, undefined],
@@ -707,7 +717,7 @@ describe("M2-T4 webhook.incoming callback", () => {
     const forged = await callCallback(
       second.callback,
       user,
-      `${second.state}|${otherGroupId}`,
+      `${second.state}|${otherGroupId}|${user.userId}`,
     );
     await expectError(forged, 404, "not_found");
 
@@ -816,7 +826,12 @@ describe("M2-T4 channel link", () => {
     const view = (await res.json()) as GroupView;
     expect(view.id).toBe(groupId);
     expect(view.name).toBe("AC4 group");
-    expect(view.channel).toEqual({ linked: true, status: "ok" });
+    expect(view.channel).toEqual({
+      linked: true,
+      status: "ok",
+      guildId: FAKE_GUILD_ID,
+      channelId: FAKE_CHANNEL_ID,
+    });
     await expectLinked(groupId, webhookId);
     await expectOneTestMessage(webhookId);
 
@@ -1000,6 +1015,8 @@ describe("M2-T4 channel link", () => {
     expect(((await put.json()) as GroupView).channel).toEqual({
       linked: true,
       status: "ok",
+      guildId: FAKE_GUILD_ID,
+      channelId: FAKE_CHANNEL_ID,
     });
     const secondRow = await expectLinked(groupId, second);
 
@@ -1016,6 +1033,8 @@ describe("M2-T4 channel link", () => {
     expect(((await view.json()) as GroupView).channel).toEqual({
       linked: true,
       status: "ok",
+      guildId: FAKE_GUILD_ID,
+      channelId: FAKE_CHANNEL_ID,
     });
     // One group row: replaced, not added.
     const count = await env.DB.prepare(

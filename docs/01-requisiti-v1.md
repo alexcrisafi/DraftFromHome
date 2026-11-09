@@ -21,7 +21,7 @@ Una web app per fare draft asincroni di Magic: The Gathering tra amici. L'app si
 
 - L'app non ha un amministratore unico.
 - Un gruppo è un gruppo di amici con un solo canale Discord.
-- Qualsiasi utente può creare un gruppo e collegare il canale. Discord decide chi ha il permesso sul proprio server. Esempio: il proprietario del server Discord collega il canale una volta, poi tutti i draft del gruppo lo usano.
+- Qualsiasi utente può creare un gruppo. Chi lo crea ne è il proprietario e collega il canale; Discord decide su quali server e canali può farlo. Gli altri membri vedono il canale e lo aprono su Discord (D-055). Il canale si collega una volta, poi tutti i draft del gruppo lo usano.
 - Ogni membro del gruppo può creare un draft quando vuole, senza limiti.
 - Chi crea il draft ne è l'admin. Di solito è il proprietario del cubo.
 

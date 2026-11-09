@@ -47,7 +47,12 @@ type GroupView = {
   name: string;
   ownerUserId: string;
   members: MemberView[];
-  channel: { linked: boolean; status: "ok" | "invalid" | null };
+  channel: {
+    linked: boolean;
+    status: "ok" | "invalid" | null;
+    guildId: string | null;
+    channelId: string | null;
+  };
   drafts: unknown[];
 };
 
@@ -303,7 +308,7 @@ describe("M2-T3 groups, members and invites", () => {
       name: "Friday Cube",
       ownerUserId: owner.userId,
       members: [memberView(owner)],
-      channel: { linked: false, status: null },
+      channel: { linked: false, status: null, guildId: null, channelId: null },
       drafts: [],
     });
     expect(view.id).not.toBe("");
@@ -415,7 +420,12 @@ describe("M2-T3 groups, members and invites", () => {
       name: "Channel Cube",
       ownerUserId: owner.userId,
       members: [memberView(owner)],
-      channel: { linked: true, status: "invalid" },
+      channel: {
+        linked: true,
+        status: "invalid",
+        guildId: "111111111111111111",
+        channelId: "222222222222222222",
+      },
       drafts: [],
     });
   });

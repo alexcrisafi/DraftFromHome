@@ -1,9 +1,12 @@
 import type { Page } from "@playwright/test";
+import { FAKE_CHANNEL_ID, FAKE_GUILD_ID } from "../../../fakes/src/discord.ts";
 import { expect, loginAs, test, uniqueUserName } from "./fixtures";
 
 // The «Canale Discord» panel of the group page (M2-T4, D-044), with the
 // Discord fake: the OAuth link (webhook.incoming) and plan B, a pasted
-// webhook URL. No UI AC: these are the task's own end-to-end checks.
+// webhook URL. No UI AC: these are the task's own end-to-end checks. Only
+// the group owner links the channel (D-055): every test here is the owner;
+// the other members are in m10-t5-owner-channel.dev.spec.ts.
 
 const PHONE_WIDTH = 390;
 // Get Webhook of the fake accepts the token "fake-webhook-token.<id>".
@@ -13,7 +16,12 @@ const WRONG_TOKEN_URL = `https://discord.com/api/webhooks/${FAKE_WEBHOOK_ID}/not
 
 type GroupView = {
   id: string;
-  channel: { linked: boolean; status: "ok" | "invalid" | null };
+  channel: {
+    linked: boolean;
+    status: "ok" | "invalid" | null;
+    guildId: string | null;
+    channelId: string | null;
+  };
 };
 
 async function newGroup(page: Page, prefix: string): Promise<GroupView> {
@@ -47,7 +55,7 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 test.describe("channel panel", () => {
-  test("channel panel: a member links the channel with Discord", async ({
+  test("channel panel: the owner links the channel with Discord", async ({
     page,
   }) => {
     const group = await newGroup(page, "ch_oauth");
@@ -84,6 +92,8 @@ test.describe("channel panel", () => {
     expect((await groupViaApi(page, group.id)).channel).toEqual({
       linked: true,
       status: "ok",
+      guildId: FAKE_GUILD_ID,
+      channelId: FAKE_CHANNEL_ID,
     });
     await shot(page, "linked");
   });
@@ -125,6 +135,8 @@ test.describe("channel panel", () => {
     expect((await groupViaApi(page, group.id)).channel).toEqual({
       linked: true,
       status: "ok",
+      guildId: FAKE_GUILD_ID,
+      channelId: FAKE_CHANNEL_ID,
     });
   });
 
@@ -138,7 +150,10 @@ test.describe("channel panel", () => {
       const view = (await response.json()) as GroupView;
       await route.fulfill({
         response,
-        json: { ...view, channel: { linked: true, status: "invalid" } },
+        json: {
+          ...view,
+          channel: { ...view.channel, linked: true, status: "invalid" },
+        },
       });
     });
     await page.goto(`/g/${group.id}`);

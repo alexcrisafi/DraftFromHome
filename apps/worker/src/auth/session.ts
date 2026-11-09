@@ -150,10 +150,16 @@ export function clearOauthStateCookie(): string {
   return authCookie(OAUTH_STATE_COOKIE_NAME, "", 0);
 }
 
-export function oauthWebhookCookie(state: string, groupId: string): string {
+// `<state>|<groupId>|<userId>`: the link is bound to the user who started
+// it (DEV-012).
+export function oauthWebhookCookie(
+  state: string,
+  groupId: string,
+  userId: string,
+): string {
   return authCookie(
     OAUTH_WEBHOOK_COOKIE_NAME,
-    `${state}|${groupId}`,
+    `${state}|${groupId}|${userId}`,
     OAUTH_STATE_LIFETIME_SECONDS,
   );
 }

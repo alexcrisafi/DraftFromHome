@@ -243,6 +243,8 @@ Design: Requisiti > Gruppi e ruoli; API dell'app. Dipende da: T1. Parallelo con:
 
 Design: Integrazione Discord > Collegare il canale del gruppo, con il WARNING sul token. Dipende da: T3.
 
+Chi collega: solo il proprietario del gruppo (D-055, M10-T5).
+
 - M2-T4-AC1: il flusso `webhook.incoming` (fake) salva `webhook_id`, `discord_guild_id`, `discord_channel_id` e il token cifrato con AES-GCM. La chiave viene dai secret.
 - M2-T4-AC2: il token in chiaro non compare in D1, nelle risposte delle API né nei log catturati dal test.
 - M2-T4-AC3: dopo il collegamento, il canale riceve un messaggio di prova (visibile nel fake).
@@ -587,5 +589,21 @@ D = carte per pacchetto / formato: le decisioni di una sedia in un round. Il pic
 - M10-T4-AC9: ogni messaggio del pick o del round parte una volta sola. Con due pick paralleli che completano lo stesso pick parte un solo messaggio. Un doppio tocco (409) non ne manda altri. In un draft intero ci sono esattamente `pacchetti × (D−1)` messaggi del pick, `pacchetti − 1` del round e un «draft finito».
 - M10-T4-AC10: i promemoria menzionano solo i ritardatari: le sedie con un pacchetto in mano che aspettano da almeno 4 ore (A-027). Mai chi aspetta il vicino, mai di notte.
 - M10-T4-AC11: dopo un pick, le notifiche leggono da D1 solo il canale del gruppo; se il canale funziona, anche `seat_no` e `seat_pick_no` dei pick; i giocatori solo se parte un messaggio. Mai `cube_cards`.
+
+### M10-T5 Solo il proprietario collega il canale
+
+Design: D-055; Integrazione Discord > Collegare il canale del gruppo, con il WARNING sul token; API dell'app; Permessi e sicurezza; D-035, D-044, DEV-012. Dipende da: M2-T4 (codice, df6331d), M2-T5. Test: int, e2e.
+
+- M10-T5-AC1: `GET /auth/discord/webhook?group=:id` chiamato da un membro che non è il proprietario risponde 403 `forbidden`. Non reindirizza a Discord e non imposta il cookie del collegamento. Un non membro riceve ancora 404, senza sessione 401.
+- M10-T5-AC2: il proprietario avvia il flusso `webhook.incoming` e un membro lo completa con la propria sessione: la callback risponde 403 `forbidden`. Il code non viene scambiato e il gruppo non cambia.
+- M10-T5-AC3: il flusso è legato all'utente che l'ha avviato (DEV-012). Se lo completa un altro utente, anche se nel frattempo è diventato proprietario, la risposta è 400 `invalid_state`. Nessuno scambio del code e nessuna scrittura.
+- M10-T5-AC4: piano B. `PUT /api/groups/:id/webhook` chiamato da un membro non proprietario risponde 403 `forbidden`, anche con un URL valido. Nessuna chiamata a Discord e il gruppo non cambia. Un non membro riceve 404. Il proprietario ottiene lo stesso risultato di prima.
+- M10-T5-AC5: `GET /api/groups/:id` dà a ogni membro `channel` con `linked`, `status`, `guildId` e `channelId`. I due id sono `null` se il canale non è collegato o se Discord non li ha dati. Né la risposta né altre API contengono l'id o il token del webhook.
+- M10-T5-AC6: il proprietario vede il pannello «Canale Discord» come oggi: «Collega canale» o «Cambia canale», la nota sul permesso e il piano B.
+- M10-T5-AC7: con il canale collegato e gli id noti, ogni membro, proprietario compreso, vede il link «Apri il canale su Discord» verso `https://discord.com/channels/<guild_id>/<channel_id>`. Un membro non proprietario vede anche lo stato e la nota «Solo il proprietario del gruppo può cambiare il canale.», e non vede «Collega canale», «Cambia canale», il piano B né la nota sul permesso «Gestisci webhook».
+- M10-T5-AC8: se `guildId` o `channelId` mancano o non sono numerici, il link non c'è e resta lo stato.
+- M10-T5-AC9: senza canale, il membro non proprietario vede «Da collegare» e «Nessun canale collegato: chiedi al proprietario del gruppo di collegarlo.» Con il canale non valido vede «Da ricollegare» e un avviso che finisce con «Chiedi al proprietario di ricollegarlo.»
+- M10-T5-AC10: a 390×844 nessuno scroll orizzontale. Il link è alto almeno 44 px. La pagina del membro non contiene `/api/webhooks/` né il token.
+
 
 

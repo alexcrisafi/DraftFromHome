@@ -45,10 +45,10 @@ export function GroupPage({
       />
     );
   }
-  return <GroupLoader groupId={groupId} />;
+  return <GroupLoader groupId={groupId} userId={user.id} />;
 }
 
-function GroupLoader({ groupId }: { groupId: string }) {
+function GroupLoader({ groupId, userId }: { groupId: string; userId: string }) {
   const group = useLoad(`group:${groupId}`, () => getGroup(groupId));
   useExpireOnLoadError(group.status === "error" ? group.error : undefined);
 
@@ -77,10 +77,10 @@ function GroupLoader({ groupId }: { groupId: string }) {
       </p>
     );
   }
-  return <GroupDetails group={group.data} />;
+  return <GroupDetails group={group.data} userId={userId} />;
 }
 
-function GroupDetails({ group }: { group: GroupView }) {
+function GroupDetails({ group, userId }: { group: GroupView; userId: string }) {
   return (
     <>
       <section className="stack">
@@ -90,7 +90,11 @@ function GroupDetails({ group }: { group: GroupView }) {
         <h1>{group.name}</h1>
       </section>
       <MemberList members={group.members} ownerUserId={group.ownerUserId} />
-      <ChannelPanel groupId={group.id} channel={group.channel} />
+      <ChannelPanel
+        groupId={group.id}
+        channel={group.channel}
+        canManage={group.ownerUserId === userId}
+      />
       <InvitePanel groupId={group.id} />
       <DraftList groupId={group.id} drafts={group.drafts} />
       <Link href={`/g/${group.id}/stats`} className="text-link">

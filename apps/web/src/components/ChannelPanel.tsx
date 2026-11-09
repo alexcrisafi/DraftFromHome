@@ -1,8 +1,10 @@
-// «Canale Discord» of the group page (M2-T4; design: Collegare il canale del
-// gruppo; D-044). Any member links the channel: with OAuth2
-// (webhook.incoming, a full-page navigation) or, as plan B, by pasting the
-// URL of a webhook made in the channel settings. The webhook URL is a
-// secret: it is only sent to the Worker, never shown back.
+// «Canale Discord» of the group page (M2-T4, M10-T5; design: Collegare il
+// canale del gruppo, Chi vede cosa; D-044, D-055). Only the group owner links
+// or changes the channel: with OAuth2 (webhook.incoming, a full-page
+// navigation) or, as plan B, by pasting the URL of a webhook made in the
+// channel settings. The other members see the status and a link to the
+// channel on Discord. The webhook URL is a secret: it is only sent to the
+// Worker, never shown back.
 import { useId, useRef, useState, type FormEvent } from "react";
 import {
   ApiError,
@@ -13,6 +15,24 @@ import {
 import { useExpireOnUnauthorized } from "../session";
 
 type Channel = GroupView["channel"];
+
+const DISCORD_ID = /^\d+$/;
+
+// https://discord.com/channels/<guild_id>/<channel_id> when the channel is
+// linked and both ids are Discord ids; null otherwise (M10-T5-AC8).
+export function discordChannelUrl(channel: Channel): string | null {
+  // A missing id reads as null, and "" is not a Discord id.
+  const guildId = channel.guildId ?? "";
+  const channelId = channel.channelId ?? "";
+  if (
+    !channel.linked ||
+    !DISCORD_ID.test(guildId) ||
+    !DISCORD_ID.test(channelId)
+  ) {
+    return null;
+  }
+  return `https://discord.com/channels/${guildId}/${channelId}`;
+}
 
 type ChannelState = "none" | "ok" | "invalid";
 
@@ -68,12 +88,16 @@ function webhookErrorText(error: unknown): string {
 export function ChannelPanel({
   groupId,
   channel: initialChannel,
+  canManage,
 }: {
   groupId: string;
   channel: Channel;
+  // True for the group owner only (D-055).
+  canManage: boolean;
 }) {
   const [channel, setChannel] = useState(initialChannel);
   const state = channelState(channel);
+  const channelUrl = discordChannelUrl(channel);
 
   return (
     <section className="stack">
@@ -87,33 +111,93 @@ export function ChannelPanel({
         <span className={DOT_CLASS[state]} aria-hidden="true" />
         {STATUS_LABEL[state]}
       </p>
-      {state === "none" && (
-        <p className="muted">Nessun canale collegato: niente notifiche.</p>
+      {canManage ? (
+        <OwnerStatusText state={state} />
+      ) : (
+        <MemberStatusText state={state} />
       )}
-      {state === "ok" && (
+      {channelUrl !== null && (
+        <a
+          className="button"
+          href={channelUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Apri il canale su Discord
+        </a>
+      )}
+      {canManage ? (
+        <>
+          <a
+            className={state === "ok" ? "button" : "button button-primary"}
+            href={webhookLinkUrl(groupId)}
+          >
+            {state === "ok" ? "Cambia canale" : "Collega canale"}
+          </a>
+          <p className="muted">
+            Discord ti chiede server e canale. Serve il permesso «Gestisci
+            webhook» su quel canale.
+          </p>
+          <WebhookUrlForm groupId={groupId} onLinked={setChannel} />
+        </>
+      ) : (
+        state === "ok" && (
+          <p className="muted">
+            Solo il proprietario del gruppo può cambiare il canale.
+          </p>
+        )
+      )}
+    </section>
+  );
+}
+
+function OwnerStatusText({ state }: { state: ChannelState }) {
+  switch (state) {
+    case "none":
+      return (
+        <p className="muted">Nessun canale collegato: niente notifiche.</p>
+      );
+    case "ok":
+      return (
         <p className="muted">
           Canale collegato. Le notifiche dei draft arrivano lì.
         </p>
-      )}
-      {state === "invalid" && (
+      );
+    case "invalid":
+      return (
         <p className="warning" role="alert">
           Canale da ricollegare: Discord non accetta più il webhook e le
           notifiche non arrivano.
         </p>
-      )}
-      <a
-        className={state === "ok" ? "button" : "button button-primary"}
-        href={webhookLinkUrl(groupId)}
-      >
-        {state === "ok" ? "Cambia canale" : "Collega canale"}
-      </a>
-      <p className="muted">
-        Discord ti chiede server e canale. Serve il permesso «Gestisci webhook»
-        su quel canale.
-      </p>
-      <WebhookUrlForm groupId={groupId} onLinked={setChannel} />
-    </section>
-  );
+      );
+  }
+}
+
+// A member who is not the owner cannot fix the channel: they ask the owner
+// (M10-T5-AC9).
+function MemberStatusText({ state }: { state: ChannelState }) {
+  switch (state) {
+    case "none":
+      return (
+        <p className="muted">
+          Nessun canale collegato: chiedi al proprietario del gruppo di
+          collegarlo.
+        </p>
+      );
+    case "ok":
+      return (
+        <p className="muted">
+          Canale collegato. Le notifiche dei draft arrivano lì.
+        </p>
+      );
+    case "invalid":
+      return (
+        <p className="warning" role="alert">
+          Canale da ricollegare: Discord non lo accetta più e le notifiche non
+          arrivano. Chiedi al proprietario di ricollegarlo.
+        </p>
+      );
+  }
 }
 
 // Plan B: paste the URL of a webhook (D-044). Collapsed by default.

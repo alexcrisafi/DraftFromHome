@@ -1,7 +1,8 @@
 // Linking the group's channel with OAuth2 scope webhook.incoming (M2-T4;
 // design: Collegare il canale del gruppo; D-044). The flow reuses
 // /auth/discord/callback: its state starts with "wh." and lives in a
-// separate cookie, `__Host-oauth_webhook=<state>|<groupId>`. The webhook
+// separate cookie, `__Host-oauth_webhook=<state>|<groupId>|<userId>`
+// (DEV-012). Only the group owner links the channel (D-055). The webhook
 // token is encrypted before it reaches D1 and is never logged or returned.
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
@@ -15,7 +16,7 @@ import { linkGroupChannel } from "../discord/link";
 import { isValidWebhookCredentials } from "../discord/webhook-client";
 import type { Sleep } from "../discord/webhook-client";
 import type { ExternalFetch } from "../externals";
-import { findMemberGroup } from "../groups/store";
+import { canManageChannel, findMemberGroup } from "../groups/store";
 import {
   appendSetCookie,
   callbackQuerySchema,
@@ -59,15 +60,21 @@ export function isWebhookState(state: string | undefined): boolean {
   return state?.startsWith(WEBHOOK_STATE_PREFIX) === true;
 }
 
-// `<state>|<groupId>` from the cookie, or undefined when malformed.
-function readPendingLink(
-  value: string | undefined,
-): { state: string; groupId: string } | undefined {
-  const sep = value?.indexOf("|") ?? -1;
-  if (value === undefined || sep <= 0 || sep === value.length - 1) {
+function forbidden(c: Context): Response {
+  return c.json({ error: "forbidden" }, 403);
+}
+
+type PendingLink = { state: string; groupId: string; userId: string };
+
+// `<state>|<groupId>|<userId>` from the cookie (DEV-012), or undefined when
+// malformed. A two-part cookie from before DEV-012 is malformed.
+function readPendingLink(value: string | undefined): PendingLink | undefined {
+  const parts = value?.split("|") ?? [];
+  if (parts.length !== 3 || parts.some((part) => part === "")) {
     return undefined;
   }
-  return { state: value.slice(0, sep), groupId: value.slice(sep + 1) };
+  const [state = "", groupId = "", userId = ""] = parts;
+  return { state, groupId, userId };
 }
 
 // GET /auth/discord/webhook?group=:id
@@ -84,6 +91,10 @@ export async function startWebhookLink(c: AuthContext): Promise<Response> {
   if (group === undefined) {
     return notFound(c);
   }
+  // Before the configuration: no redirect and no cookie (M10-T5-AC1).
+  if (!canManageChannel(group, user.id)) {
+    return forbidden(c);
+  }
   const oauth = readDiscordOAuthConfig(c.env);
   if (oauth === undefined) {
     return loginNotConfigured(c);
@@ -99,7 +110,7 @@ export async function startWebhookLink(c: AuthContext): Promise<Response> {
     state,
     redirect_uri: oauth.redirectUri,
   });
-  appendSetCookie(c, oauthWebhookCookie(state, group.id));
+  appendSetCookie(c, oauthWebhookCookie(state, group.id, user.id));
   return c.redirect(`${oauth.authorizeUrl}?${query.toString()}`, 302);
 }
 
@@ -141,6 +152,14 @@ export async function webhookCallback(
   const group = await findMemberGroup(c.env.DB, pending.groupId, user.id);
   if (group === undefined) {
     return notFound(c);
+  }
+  // All the checks come before the code exchange and write nothing.
+  if (!canManageChannel(group, user.id)) {
+    return forbidden(c);
+  }
+  // The link is bound to the user who started it (DEV-012).
+  if (pending.userId !== user.id) {
+    return c.json({ error: "invalid_state" }, 400);
   }
 
   const answer = webhookTokenResponseSchema.safeParse(

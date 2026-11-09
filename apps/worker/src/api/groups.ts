@@ -15,6 +15,7 @@ import {
 } from "../discord/webhook-client";
 import type { ExternalFetch } from "../externals";
 import {
+  canManageChannel,
   createGroup,
   createInvite,
   findActiveInvite,
@@ -73,8 +74,8 @@ async function getGroup(c: UserContext): Promise<Response> {
 }
 
 // PUT /groups/:id/webhook: plan B of the channel link, with a webhook URL
-// pasted by a member (M2-T4, D-044). The URL is checked with Get Webhook
-// before anything is saved; it is never logged or returned.
+// pasted by the group owner (M2-T4, D-044, D-055). The URL is checked with
+// Get Webhook before anything is saved; it is never logged or returned.
 async function putWebhook(
   c: UserContext,
   externalFetch: ExternalFetch,
@@ -87,6 +88,10 @@ async function putWebhook(
   );
   if (group === undefined) {
     return notFound(c);
+  }
+  // Before the key, the body or any Discord call (M10-T5-AC4).
+  if (!canManageChannel(group, c.var.user.id)) {
+    return c.json({ error: "forbidden" }, 403);
   }
   const rawKey = readWebhookKey(c.env);
   if (rawKey === undefined) {

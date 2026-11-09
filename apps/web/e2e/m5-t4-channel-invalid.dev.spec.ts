@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { FAKE_CHANNEL_ID, FAKE_GUILD_ID } from "../../../fakes/src/discord.ts";
 import { expect, seedLobbyDraft, startDraftViaApi, test } from "./fixtures";
 
 // Acceptance test for M5-T4-AC3 (design: Integrazione Discord > Rate limit,
@@ -15,7 +16,12 @@ const PHONE_WIDTH = 390;
 // Get Webhook and Execute Webhook of the fake accept "fake-webhook-token.<id>".
 const FAKE_TOKEN_PREFIX = "fake-webhook-token.";
 
-type ChannelView = { linked: boolean; status: "ok" | "invalid" | null };
+type ChannelView = {
+  linked: boolean;
+  status: "ok" | "invalid" | null;
+  guildId: string | null;
+  channelId: string | null;
+};
 
 // A snowflake-like id that no other test uses.
 function newWebhookId(): string {
@@ -73,7 +79,12 @@ test("M5-T4-AC3: after a Discord 404 the group page shows «Canale da ricollegar
       message: "the channel is marked invalid after the 404",
       timeout: 10_000,
     })
-    .toEqual({ linked: true, status: "invalid" });
+    .toEqual({
+      linked: true,
+      status: "invalid",
+      guildId: FAKE_GUILD_ID,
+      channelId: FAKE_CHANNEL_ID,
+    });
 
   await page.reload();
   await expect(page.getByText(/^Canale da ricollegare/)).toBeVisible();
