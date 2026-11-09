@@ -24,21 +24,21 @@ import {
 // packs in the queue, «In attesa di un pacchetto» without, «Il draft è
 // finito» at the end. With packs in the queue the player opens the pick
 // screen through the link, selects the first n cards (n = picks_per_pass):
-// for each one it taps the card in the overview, taps «Seleziona» and is
-// back on the overview (D-053); then it confirms, and goes on until the
-// screen says «In attesa del prossimo pacchetto» or «Il draft è finito»;
+// one tap on each card in the overview, which stays (D-061); then it
+// confirms, and goes on until the screen says «In attesa del prossimo
+// pacchetto» or «Il draft è finito»;
 // then back to the table. The loop ends when every table shows the end.
 //
 // UI contract used (see m4-t3-table and m4-t4-pick):
 // - table: seats `[aria-label="Tavolo"] button[data-seat]`, the info bar
 //   `<dl aria-label="Informazioni">` with «Carte prese», the link «Scegli
 //   le carte», the texts «In attesa di un pacchetto» and «Il draft è finito»;
-// - pick: the overview grid `main button[data-selected]` (the default), the
-//   single view `[data-testid="card-frame"] img`, «Selezionate k di n», the
-//   toggle «Seleziona» / «Selezionata» (aria-pressed), «Conferma» (POST
-//   /picks {seatPickNo, cardIdxs}), the headings «In attesa
-//   del prossimo pacchetto» and «Il draft è finito», a link back to the
-//   table («Torna al tavolo» / «Vai al tavolo»).
+// - pick: the overview grid `main button[data-selected]` (the default; a
+//   tap selects an unselected card), the single view
+//   `[data-testid="card-frame"] img` (never opened here), «Selezionate k di
+//   n», «Conferma» (POST /picks {seatPickNo, cardIdxs}), the headings «In
+//   attesa del prossimo pacchetto» and «Il draft è finito», a link back to
+//   the table («Torna al tavolo» / «Vai al tavolo»).
 
 // A whole draft through the UI takes minutes, not seconds.
 const FULL_DRAFT_TIMEOUT_MS = 10 * 60_000;
@@ -134,8 +134,6 @@ const gridItems = (page: Page) =>
 const pickWaiting = (page: Page) =>
   page.getByRole("heading", { name: WAITING_PICK_TEXT });
 const pickDone = (page: Page) => page.getByRole("heading", { name: DONE_TEXT });
-const selectToggle = (page: Page) =>
-  page.getByRole("button", { name: /^Seleziona(ta)?$/ });
 const confirmButton = (page: Page) =>
   page.getByRole("button", { name: "Conferma", exact: true });
 
@@ -222,10 +220,7 @@ async function playVisit(
     await expect(confirmButton(page)).toBeDisabled();
     for (let i = 0; i < n; i += 1) {
       await gridItems(page).nth(i).click();
-      await expect(frameImage(page)).toBeVisible();
-      await expect(selectToggle(page)).toHaveAttribute("aria-pressed", "false");
-      await selectToggle(page).click();
-      // Back on the overview, the card selected (D-053).
+      // Still the overview, the card selected (D-061).
       await expect(frameOf(page)).toHaveCount(0);
       await expect(gridItems(page).nth(i)).toHaveAttribute(
         "data-selected",

@@ -341,7 +341,7 @@ Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parall
 - M4-T3-AC1: il tavolo è ovale, con una sedia per giocatore e il nome sotto ogni sedia.
 - M4-T3-AC2: la sedia è accesa se il giocatore ha pacchetti in coda, spenta altrimenti.
 - M4-T3-AC3: sotto ogni sedia accesa si vede sempre da quanto tempo il giocatore deve scegliere, per esempio «3 h» (A-012, formato di D-060: M10-T10-AC1).
-- M4-T3-AC4: la barra mostra pacchetto e pick in corso, direzione, carte prese, carte rimaste e pacchetti in coda.
+- ~~M4-T3-AC4: la barra mostra pacchetto e pick in corso, direzione, carte prese, carte rimaste e pacchetti in coda.~~ Superato da D-063, vedi M10-T13.
 - M4-T3-AC5: la pagina si aggiorna ogni 30 secondi e quando torna in primo piano.
 - M4-T3-AC6: a 390×844 la pagina non ha scroll orizzontale.
 - M4-T3-AC7: durante il draft un giocatore vede sul tavolo «Le mie carte (N)», con N = «carte prese», anche mentre aspetta un pacchetto; apre la stessa vista. Chi non gioca non lo vede. A draft finito resta «Le tue carte».
@@ -689,7 +689,7 @@ Si fa in quattro parti: M10-T9a (motore ed elo, AC1–AC8), M10-T9b (timer e aut
 Parte a: motore ed elo
 
 - M10-T9-AC1: `parseCubeJson` legge anche `details.elo`: un numero finito tra 0 e 10000, che diventa `elo` nella carta compatta. Se manca o non è valido, `elo` vale `null` e il cubo non fallisce. Le altre regole di M3-T1 restano (D-032). `compactCardSchema` accetta carte con e senza `elo`.
-- M10-T9-AC2: la migrazione 0005 aggiunge `cube_cards.elo` (`REAL`, `NULL` ammesso) senza toccare i dati. L'import salva `elo` dalla prima chiamata e le chiamate successive non lo cambiano. Le carte importate prima hanno `elo` `NULL`.
+- M10-T9-AC2: la migrazione 0006 aggiunge `cube_cards.elo` (`REAL`, `NULL` ammesso) senza toccare i dati. L'import salva `elo` dalla prima chiamata e le chiamate successive non lo cambiano. Le carte importate prima hanno `elo` `NULL`.
 - M10-T9-AC3: `autopickChoice(state, seatNo, cards, seed)` è pura. Dà sempre esattamente `picks_per_pass` carte diverse, tutte del pacchetto in testa della sedia. Lo stesso ingresso dà la stessa scelta, anche con le carte in un altro ordine. Con quella scelta `applyPick` riesce sempre. Test di proprietà su draft casuali.
 - M10-T9-AC4: senza carte già prese, sceglie le carte con l'elo più alto.
 - M10-T9-AC5: bonus colori (A-057). I colori principali sono i 2 colori più presenti tra le carte già prese; a parità vale l'ordine W, U, B, R, G. Una carta con colori, tutti tra i principali, vale `elo + AUTOPICK_COLOR_BONUS`. Le carte incolori e quelle fuori colore non hanno bonus. Una carta in colore con elo e batte una fuori colore con e + bonus − 1 e perde con e + bonus + 1.
@@ -735,7 +735,7 @@ Design: D-060 (cambia A-012), A-055; Requisiti > Vista del tavolo; tempi d'attes
 - M10-T10-AC1: sotto ogni sedia accesa si vede sempre solo il tempo d'attesa, senza «da»: «ora» sotto il minuto, poi «N min», «N h», «N g», arrotondati per difetto (59 s → «ora», 60 s → «1 min», 60 min → «1 h», 24 h → «1 g»). Si calcola con l'ora del server. Una sedia spenta non mostra il tempo.
 - M10-T10-AC2: toccando una sedia accesa, il dettaglio dice «Tocca a Marco da 3 h (pacchetto arrivato alle 14:32).». L'ora è nel fuso dell'utente. Se il pacchetto è arrivato in un altro giorno: «… (pacchetto arrivato il 7 nov alle 14:32).» (A-055).
 - M10-T10-AC3: sotto il minuto il dettaglio dice «Tocca a Marco: pacchetto appena arrivato.».
-- M10-T10-AC4: sulla propria sedia il dettaglio dice «Tocca a te da 3 h (…)» o «Tocca a te: pacchetto appena arrivato.». Su una sedia spenta resta «Nessun pacchetto da scegliere.».
+- M10-T10-AC4: su una sedia spenta resta «Nessun pacchetto da scegliere.». (La propria sedia non ha più dettaglio: D-063, M10-T13-AC7.)
 - M10-T10-AC5: il nome accessibile della sedia è «Marco, di turno da 3 h», «Marco, di turno: pacchetto appena arrivato» oppure «Marco, ha scelto»; sulla propria sedia c'è anche «(tu)». Nella pagina non compaiono più «Deve scegliere», «deve scegliere» né «da poco».
 
 ### M10-T11 Tocco veloce nella griglia del pick
@@ -760,6 +760,37 @@ Design: D-062, A-054 (cambia M10-T3-AC5 e la creazione del gruppo in home di M2-
 - M10-T12-AC4: «Crea», o Invio nel campo, crea il gruppo con il nome senza spazi ai bordi e apre `/g/<id>` con il menu chiuso. La pagina mostra il nome del gruppo e il focus torna su ☰.
 - M10-T12-AC5: con il nome vuoto o di soli spazi non parte nessuna richiesta e nel menu compare «Scrivi un nome per il gruppo.». Il campo accetta al massimo 60 caratteri. Con un errore del server o di rete il menu resta aperto, il nome resta e compare «Non è stato possibile creare il gruppo. Riprova.». Durante l'invio «Crea» è disattivato: due tocchi fanno un solo `POST`.
 - M10-T12-AC6: a 390×844, con il modulo aperto e molti gruppi, nel menu non c'è scroll orizzontale; campo e «Crea» sono alti almeno 44 px e si vedono sullo schermo. Esc e «Chiudi» chiudono il menu come prima.
+
+### M10-T13 Tavolo più essenziale
+
+Design: D-063, A-063 (cambiano M4-T3-AC4, A-011, A-017, M10-T10-AC4, AC5); Requisiti > Vista del tavolo, Barra informazioni; D-054. Dipende da: M4-T3, M10-T10, D-053. Test: e2e.
+
+- M10-T13-AC1: sotto il tavolo, per chi gioca, c'è una sola riga sempre visibile: «Pacchetto 2 di 3 · Pick 5 di 15», con i valori di `GET /table`. Con pick 2 conta le scelte (A-011). Alla barriera e a draft finito vale «Pick M di M» (A-017). La riga si aggiorna con il tavolo. Chi non gioca non ha la riga.
+- M10-T13-AC2: la pagina non mostra più «Carte in mano», «Direzione», «verso <nome>» né «Carte prese». «Pacchetti in coda» compare solo nel dettaglio di un'altra sedia. Senza pacchetti da scegliere non ci sono «In attesa di un pacchetto» né «Scegli le carte», e la propria sedia è spenta. «Le mie carte (N)» resta (M4-T3-AC7).
+- M10-T13-AC3: accanto a ogni sedia con pacchetti in coda, verso il centro, c'è una pila con un dorso per pacchetto, al massimo 3 dorsi sovrapposti; oltre i 3 compare «+N», con N = pacchetti − 3 (1 → 1 dorso; 3 → 3 dorsi; 5 → 3 dorsi e «+2»). Con la coda vuota non si disegna niente. Il pacchetto in mano conta.
+- M10-T13-AC4: la pila è più vicina al centro del tavolo della sua sedia, e la sedia più vicina alla pila è la sua. A 390×844, con 8 giocatori, le pile non si sovrappongono tra loro, alle sedie né alle scritte al centro. Nessuno scroll orizzontale. «+N» ha contrasto almeno 4,5:1 con lo sfondo (D-054).
+- M10-T13-AC5: il nome accessibile della sedia dice anche i pacchetti: «Marco, di turno da 3 h, 2 pacchetti in coda» oppure «Marco, di turno: pacchetto appena arrivato, 1 pacchetto in coda». Con la coda vuota resta «Marco, ha scelto». La pila è nascosta agli screen reader. Il dettaglio di una sedia dice ancora «Pacchetti in coda: N».
+- M10-T13-AC6: sopra l'avatar della propria sedia non c'è più l'etichetta «tu». Sotto, il nome dice «Crispy (tu)», e «(tu)» resta visibile anche quando un nome lungo è tagliato con i puntini. Il nome accessibile comincia con «Crispy (tu), …». Chi non gioca non vede «(tu)».
+- M10-T13-AC7: la propria sedia non si tocca: non è un pulsante, Tab non la raggiunge, non ha `aria-expanded` e un tocco non apre nessun dettaglio. Le altre sedie aprono e chiudono il dettaglio come prima. Chi non gioca può toccare tutte le sedie.
+- M10-T13-AC8: il riquadro chiaro del nome è largo quanto il testo più il margine interno, mai più largo della sedia. Con un nome corto non resta un pezzo di riquadro vuoto sul tavolo.
+- M10-T13-AC9: nel dettaglio di una sedia «alle 14:32» non va mai a capo tra «alle» e l'ora (spazio non separabile).
+
+### M10-T14 Nome del draft
+
+Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messaggi nel canale; DEV-016. Dipende da: M3-T2, M10-T1, M10-T3, M10-T8. Test: unit, int, e2e.
+
+- M10-T14-AC1: la migrazione 0005 aggiunge `drafts.name` (`TEXT`, `NULL` ammesso). I draft esistenti hanno `name` `NULL` e si vedono come prima, con il nome del cubo.
+- M10-T14-AC2: `POST /api/groups/:id/drafts` crea il draft con `name: null`, senza corpo, come oggi. `GET` e `PATCH /api/drafts/:id` danno `name`.
+- M10-T14-AC3: `PATCH /api/drafts/:id` accetta `name`: toglie gli spazi ai bordi e riduce gli spazi interni a uno; massimo 60 caratteri. `""`, soli spazi o `null` tolgono il nome. Più di 60 caratteri o un tipo sbagliato danno 400 `invalid_request` e niente cambia. Lo schema resta stretto.
+- M10-T14-AC4: solo l'admin cambia il nome, in setup e in lobby, anche durante l'import. Un membro riceve 403, un non membro 404. Dopo l'avvio la risposta è 409 `draft_started`. In ogni caso di errore niente cambia. Un `PATCH` con il solo nome in lobby non manda messaggi.
+- M10-T14-AC5: `GET /api/me/drafts` e i `drafts` di `GET /api/groups/:id` danno anche `name`. Le righe lette non cambiano (M10-T1-AC5).
+- M10-T14-AC6: i messaggi nel canale usano il nome del draft: iscrizioni aperte, inizio, pick, round, fine, promemoria. Senza nome usano il nome del cubo; senza tutti e due, nessun nome. `@everyone`, `<@123>` e `[x](https://…)` nel nome non aggiungono menzioni né link. Un `PATCH` con `name` e `status: "lobby"` insieme manda il messaggio con il nome nuovo.
+- M10-T14-AC7: `draftTitle(name, cubeName)` (shared, pura) dà il nome, se non è vuoto dopo il trim, altrimenti il nome del cubo, altrimenti `null`.
+- M10-T14-AC8: in setup e in lobby l'admin vede in cima, sopra «Cubo», il campo «Nome del draft»: facoltativo, `maxlength=60`, il nome del cubo come suggerimento e il pulsante «Salva». «Salva», o Invio nel campo, manda un `PATCH`. Il titolo cambia subito e resta dopo un ricaricamento. Con il campo vuoto il titolo torna al nome del cubo, o a «Nuovo draft». Un errore mostra «Nome non salvato. Riprova.» e il testo resta. Durante l'invio «Salva» è disattivato. L'aggiornamento ogni 30 s non cancella il testo che si sta scrivendo.
+- M10-T14-AC9: chi non è admin non vede il campo, e dopo l'avvio non lo vede nessuno. Il titolo è il nome del draft per tutti i membri, anche sul tavolo e a draft finito.
+- M10-T14-AC10: «Nuovo draft» (pagina del gruppo e menu) crea il draft con un tocco, come oggi (M10-T3-AC3), e apre la pagina con il campo in cima.
+- M10-T14-AC11: in home («I tuoi draft»), nel menu («Draft in corso») e nella lista della pagina del gruppo si vede il nome del draft; senza nome, il nome del cubo. I nomi lunghi vanno a capo. A 390×844 nessuno scroll orizzontale; campo e «Salva» sono alti almeno 44 px.
+
 
 
 

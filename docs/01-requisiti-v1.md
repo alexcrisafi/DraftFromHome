@@ -76,15 +76,11 @@ Un round inizia solo quando tutti i giocatori hanno finito il round precedente.
 - Sedia accesa: il giocatore deve ancora scegliere.
 - Sedia spenta: il giocatore ha già scelto.
 - Su ogni sedia: da quanto tempo il giocatore deve scegliere.
+- Accanto a ogni sedia, i pacchetti che ha in coda, disegnati (D-063).
 
 ### Barra informazioni
 
-- Pacchetto in corso (es. pacchetto 2 di 3).
-- Pick in corso (es. pick 5 di 15).
-- Direzione di passaggio.
-- Carte prese finora.
-- Carte rimaste nel pacchetto in mano.
-- Pacchetti in coda.
+- Una sola riga: pacchetto e pick in corso (es. «Pacchetto 2 di 3 · Pick 5 di 15»). Direzione, carte prese e pacchetti in coda si vedono già sul tavolo e in «Le mie carte» (D-063).
 
 ### Schermata del pick
 

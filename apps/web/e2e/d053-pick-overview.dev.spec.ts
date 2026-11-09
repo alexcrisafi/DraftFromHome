@@ -25,9 +25,12 @@ import {
 //   [data-testid="card-frame"]; it is not in the DOM in the overview;
 // - the screen always opens on the overview with nothing selected, also for
 //   the next pack and after a 409 (AC10);
-// - in the single view «Seleziona» / «Selezionata» (aria-pressed) select or
-//   unselect the card and go straight back to the overview (AC11);
-//   «Torna alla vista d'insieme» goes back without a change;
+// - a tap on an unselected grid card selects it and the overview stays; a
+//   tap on a selected one opens it alone (D-061). In the single view
+//   «Seleziona» (unselected card) and «Deseleziona» (selected card), no
+//   aria-pressed, select or unselect the card and go straight back to the
+//   overview (AC11); «Torna alla vista d'insieme» goes back without a
+//   change;
 // - the selected grid button has a solid outline of at least 3px in the
 //   colour of --color-primary, an outline-offset of 2 to 6px, and a white
 //   box-shadow ring (rgb(255, 255, 255), spread at least the offset) that
@@ -100,7 +103,7 @@ function button(page: Page, name: string | RegExp): Locator {
   return page.getByRole("button", { name, exact: typeof name === "string" });
 }
 
-const selectToggle = (page: Page) => button(page, /^Seleziona(ta)?$/);
+const selectToggle = (page: Page) => button(page, /^(Seleziona|Deseleziona)$/);
 const confirmButton = (page: Page) => button(page, "Conferma");
 const backToOverview = (page: Page) =>
   button(page, /^Torna alla vista d.insieme$/);
@@ -170,14 +173,20 @@ async function expectOverview(
   }
 }
 
-// From the overview: opens card `index` and taps «Seleziona».
+// From the overview: one tap on an unselected card selects it; the overview
+// stays (D-061).
 async function selectFromGrid(page: Page, index: number): Promise<void> {
+  await expect(gridItem(page, index)).toHaveAttribute("data-selected", "false");
   await gridItem(page, index).click();
-  await expect(frameImage(page)).toBeVisible();
-  await expect(selectToggle(page)).toHaveAttribute("aria-pressed", "false");
-  await selectToggle(page).click();
   await expect(frameOf(page)).toHaveCount(0);
   await expect(gridItem(page, index)).toHaveAttribute("data-selected", "true");
+}
+
+// From the overview: a tap on the selected card `index` opens it alone.
+async function openSelected(page: Page, index: number): Promise<void> {
+  await expect(gridItem(page, index)).toHaveAttribute("data-selected", "true");
+  await gridItem(page, index).click();
+  await expect(frameImage(page)).toBeVisible();
 }
 
 // ---- Geometry and style -----------------------------------------------------
@@ -506,10 +515,13 @@ test.describe("D-053 the pick screen opens on the overview", () => {
     await expect(confirmButton(view)).toBeDisabled();
     await view.screenshot({ path: "test-results/d053-m4-t4-ac10-open.png" });
 
-    // Selected, and confirmed from the single view of another card.
+    // Selected, and confirmed from the single view of another card: the
+    // selected card opened, then the next one with the arrow.
     await selectFromGrid(view, 0);
-    await gridItem(view, 1).click();
-    await expect(frameImage(view)).toBeVisible();
+    await openSelected(view, 0);
+    await button(view, "Carta successiva").click();
+    await expect(view.getByText(/^2 \/ 5$/)).toBeVisible();
+    await expect(selectToggle(view)).toHaveAccessibleName("Seleziona");
     await expect(confirmButton(view)).toBeEnabled();
     const sent = picksRequest(view, run.draftId);
     await confirmButton(view).click();
@@ -557,10 +569,14 @@ test.describe("D-053 the pick screen opens on the overview", () => {
     await confirmButton(tabB).click();
     expect((await answeredB).status()).toBe(200);
 
-    // Tab A: a card selected, the single view of another one open, confirm.
+    // Tab A: a card selected, the single view of another one open (the
+    // selected card opened, then two arrows), confirm.
     await selectFromGrid(tabA, 0);
-    await gridItem(tabA, 2).click();
-    await expect(frameImage(tabA)).toBeVisible();
+    await openSelected(tabA, 0);
+    await button(tabA, "Carta successiva").click();
+    await button(tabA, "Carta successiva").click();
+    await expect(tabA.getByText(/^3 \/ 5$/)).toBeVisible();
+    await expect(confirmButton(tabA)).toBeEnabled();
     const stale = picksResponse(tabA, run.draftId);
     await confirmButton(tabA).click();
     expect((await stale).status()).toBe(409);
@@ -581,7 +597,7 @@ test.describe("D-053 the pick screen opens on the overview", () => {
 // ---- M4-T4-AC11 -------------------------------------------------------------
 
 test.describe("D-053 back to the overview after a selection", () => {
-  test("M4-T4-AC11: «Seleziona» goes straight back to the overview, and so does «Selezionata», which removes the selection", async ({
+  test("M4-T4-AC11: «Seleziona» goes straight back to the overview, and so does «Deseleziona», which removes the selection", async ({
     page,
     openContext,
   }) => {
@@ -601,11 +617,16 @@ test.describe("D-053 back to the overview after a selection", () => {
     await openPick(view, run.draftId);
     await expectOverview(view, names, []);
 
-    // «Seleziona» on the second card: at once the overview, card 2 selected.
+    // The first card selected and opened; the arrow to the second card.
     const second = await gridName(view, 1);
-    await gridItem(view, 1).click();
+    await selectFromGrid(view, 0);
+    await openSelected(view, 0);
+    await button(view, "Carta successiva").click();
     await expect(frameImage(view)).toHaveAttribute("alt", second);
+
+    // «Seleziona» on the second card: at once the overview, card 2 selected.
     await expect(selectToggle(view)).toHaveAccessibleName("Seleziona");
+    await expect(selectToggle(view)).not.toHaveAttribute("aria-pressed");
     await selectToggle(view).click();
     await expectOverview(view, names, [1]);
     await expect(selectedText(view, 1, 1)).toBeVisible();
@@ -614,11 +635,12 @@ test.describe("D-053 back to the overview after a selection", () => {
       path: "test-results/d053-m4-t4-ac11-selected.png",
     });
 
-    // «Selezionata» on the same card: back to the overview, nothing selected.
-    await gridItem(view, 1).click();
+    // «Deseleziona» on the same card: back to the overview, nothing selected.
+    await openSelected(view, 1);
     await expect(frameImage(view)).toHaveAttribute("alt", second);
-    await expect(selectToggle(view)).toHaveAccessibleName("Selezionata");
-    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "true");
+    await expect(selectToggle(view)).toHaveAccessibleName("Deseleziona");
+    await expect(selectToggle(view)).not.toHaveAttribute("aria-pressed");
+    await expect(button(view, "Selezionata")).toHaveCount(0);
     await selectToggle(view).click();
     await expectOverview(view, names, []);
     await expect(selectedText(view, 0, 1)).toBeVisible();
@@ -779,22 +801,36 @@ test.describe("D-053 «Conferma» always at the bottom", () => {
     await expectNoHorizontalScroll(view);
     await view.screenshot({ path: "test-results/d053-m4-t4-ac13-bottom.png" });
 
-    // The single view of card 16, without scrolling.
-    await gridItem(view, 15).click();
-    await expect(frameImage(view)).toBeVisible();
+    // The single view of card 16, without scrolling: a tap selects it, a
+    // second tap opens it (D-061).
+    await selectFromGrid(view, 15);
+    await openSelected(view, 15);
     await expect(view.getByText(/^16 \/ 16$/)).toBeVisible();
-    await expectOnScreen(selectToggle(view), "«Seleziona» in the single view");
+    await expect(selectToggle(view)).toHaveAccessibleName("Deseleziona");
+    await expectOnScreen(
+      selectToggle(view),
+      "«Deseleziona» in the single view",
+    );
     await expectOnScreen(
       backToOverview(view),
       "«Torna alla vista d'insieme» in the single view",
     );
+    await expect(confirmButton(view)).toBeEnabled();
     await expectConfirmAtBottom(view, "in the single view");
     await expectNoHorizontalScroll(view);
     await view.screenshot({ path: "test-results/d053-m4-t4-ac13-single.png" });
 
+    // Card 15, unselected: «Seleziona» on screen too.
+    await button(view, "Carta precedente").click();
+    await expect(view.getByText(/^15 \/ 16$/)).toBeVisible();
+    await expect(selectToggle(view)).toHaveAccessibleName("Seleziona");
+    await expectOnScreen(selectToggle(view), "«Seleziona» in the single view");
+    await expectConfirmAtBottom(view, "in the single view of card 15");
+
     // Selected from there: «Conferma» enabled and still at the bottom.
     await selectToggle(view).click();
-    await expect(gridItem(view, 15)).toHaveAttribute("data-selected", "true");
+    await expect(frameOf(view)).toHaveCount(0);
+    await expect(gridItem(view, 14)).toHaveAttribute("data-selected", "true");
     await expect(confirmButton(view)).toBeEnabled();
     await expectConfirmAtBottom(view, "after the selection");
   });

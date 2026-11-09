@@ -50,9 +50,10 @@ import {
 //   are there; nothing is sent. While the dialog is open the arrow keys do
 //   not move the card behind it;
 // - the pick screen opens on the overview (D-053): one <button
-//   data-selected="true|false"> per card; tapping one opens it alone in
-//   [data-testid="card-frame"], where «Seleziona» selects it and goes back
-//   to the overview.
+//   data-selected="true|false"> per card; a tap on an unselected card
+//   selects it and the overview stays, a tap on a selected card opens it
+//   alone in [data-testid="card-frame"] (D-061). There the button is
+//   «Deseleziona» on a selected card and «Seleziona» on an unselected one.
 
 const IMAGE_HOST = "cards.scryfall.io";
 const PHONE_WIDTH = 390;
@@ -280,7 +281,7 @@ function selectedText(page: Page, k: number, n: number): Locator {
   return page.getByText(new RegExp(`Selezionate ${k} di ${n}(?!\\d)`)).first();
 }
 
-const selectToggle = (page: Page) => button(page, /^Seleziona(ta)?$/);
+const selectToggle = (page: Page) => button(page, /^(Seleziona|Deseleziona)$/);
 const nextCard = (page: Page) => button(page, "Carta successiva");
 const previousCard = (page: Page) => button(page, "Carta precedente");
 const confirmButton = (page: Page) => button(page, "Conferma");
@@ -290,12 +291,14 @@ async function openPick(page: Page, draftId: string): Promise<void> {
   await expect(gridItems(page).first()).toBeVisible();
 }
 
-// From the overview: opens card `index`, taps «Seleziona», back to the grid.
+// From the overview: one tap on an unselected card selects it; the overview
+// stays (D-061).
 async function selectFromGrid(page: Page, index: number): Promise<void> {
+  await expect(gridItems(page).nth(index)).toHaveAttribute(
+    "data-selected",
+    "false",
+  );
   await gridItems(page).nth(index).click();
-  await expect(frameImage(page)).toBeVisible();
-  await expect(selectToggle(page)).toHaveAttribute("aria-pressed", "false");
-  await selectToggle(page).click();
   await expect(frameOf(page)).toHaveCount(0);
   await expect(gridItems(page).nth(index)).toHaveAttribute(
     "data-selected",
@@ -724,7 +727,7 @@ test.describe("D-049 picked cards on the pick screen", () => {
       path: "test-results/d049-m4-t4-ac9-after-overview.png",
     });
 
-    // The single view of card 3.
+    // The single view of card 3: a tap on the selected card opens it.
     await gridItems(view).nth(2).click();
     await expect(counter(view, 3, total)).toBeVisible();
 
@@ -732,7 +735,7 @@ test.describe("D-049 picked cards on the pick screen", () => {
       await expect(frameImage(view)).toHaveCount(1);
       await expect(counter(view, 3, total)).toBeVisible();
       await expect(frameImage(view)).toHaveAttribute("alt", third);
-      await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "true");
+      await expect(selectToggle(view)).toHaveAccessibleName("Deseleziona");
       await expect(selectedText(view, 2, 2)).toBeVisible();
       await expect(confirmButton(view)).toBeEnabled();
     };
@@ -765,7 +768,7 @@ test.describe("D-049 picked cards on the pick screen", () => {
     await previousCard(view).click();
     await expect(counter(view, 2, total)).toBeVisible();
     await expect(frameImage(view)).toHaveAttribute("alt", second);
-    await expect(selectToggle(view)).toHaveAttribute("aria-pressed", "true");
+    await expect(selectToggle(view)).toHaveAccessibleName("Deseleziona");
     await nextCard(view).click();
     await expect(counter(view, 3, total)).toBeVisible();
     await view.screenshot({
