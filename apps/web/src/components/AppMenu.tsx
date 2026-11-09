@@ -1,28 +1,44 @@
-// The ☰ menu of every page (D-052, M10-T2): a modal drawer on the right with
-// Home, the user's groups, their statistics, the time zone (A-040) and «Esci».
+// The ☰ menu of every page (D-052, M10-T2, D-056): a modal drawer on the
+// right with Home, the drafts in progress, the user's groups with their
+// actions, «Crea gruppo», the time zone (A-040) and «Esci».
 // The drawer is a native <dialog> opened with showModal(), mounted only while
-// open, like the picked cards dialog (D-049): every open loads the groups.
+// open, like the picked cards dialog (D-049): every open loads the groups
+// and the drafts.
 import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { Link, useLocation } from "wouter";
-import { listGroups, putTimeZone, type User } from "../api";
+import {
+  createInvite,
+  isApiError,
+  listGroups,
+  listMyDrafts,
+  putTimeZone,
+  type GroupListItem,
+  type User,
+} from "../api";
+import { requestCreateGroupFocus } from "../create-group-focus";
+import { myDraftHref, myDraftStateText } from "../my-drafts";
 import {
   browserTimeZone,
   useExpireOnLoadError,
   useExpireOnUnauthorized,
   useSession,
 } from "../session";
+import { shareOrCopy } from "../share-link";
+import { useCreateDraft } from "../use-create-draft";
 import { useLoad } from "../use-load";
 
 // The ☰ button plus its drawer. Focus goes back to the button when the
-// drawer closes.
+// drawer closes, unless the way out moves it elsewhere («Crea gruppo»).
 export function AppMenu({ user }: { user: User }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const dialogId = useId();
 
-  function onClose(): void {
+  function onClose(restoreFocus: boolean): void {
     setOpen(false);
-    button.current?.focus();
+    if (restoreFocus) {
+      button.current?.focus();
+    }
   }
 
   return (
@@ -73,15 +89,20 @@ export function MenuDrawer({
 }: {
   id: string;
   user: User;
-  onClose: () => void;
+  onClose: (restoreFocus: boolean) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  // Read by the `close` event, which every way out fires.
+  const restoreFocus = useRef(true);
   const titleId = useId();
-  const [location] = useLocation();
+  const draftsTitleId = useId();
+  const [location, navigate] = useLocation();
   const { logout } = useSession();
   const [busy, setBusy] = useState(false);
   const groups = useLoad("menu-groups", listGroups);
   useExpireOnLoadError(groups.status === "error" ? groups.error : undefined);
+  const drafts = useLoad("menu-drafts", listMyDrafts);
+  useExpireOnLoadError(drafts.status === "error" ? drafts.error : undefined);
 
   useEffect(() => {
     const element = dialog.current;
@@ -91,8 +112,14 @@ export function MenuDrawer({
   }, []);
 
   // Every way out goes through close(): it fires `close`, then onClose.
-  function close(): void {
+  function close(restore = true): void {
+    restoreFocus.current = restore;
     dialog.current?.close();
+  }
+
+  function onDraftCreated(draftId: string): void {
+    close();
+    navigate(`/d/${draftId}`);
   }
 
   function onLogout(): void {
@@ -100,12 +127,12 @@ export function MenuDrawer({
     logout().catch(() => setBusy(false));
   }
 
-  function linkProps(href: string, className = "menu-link") {
+  function linkProps(href: string, className = "menu-link"): MenuLinkProps {
     return {
       href,
       className,
-      "aria-current": location === href ? ("page" as const) : undefined,
-      onClick: close,
+      "aria-current": location === href ? "page" : undefined,
+      onClick: () => close(),
     };
   }
 
@@ -116,7 +143,7 @@ export function MenuDrawer({
       className="menu-drawer"
       aria-labelledby={titleId}
       // Esc closes the native dialog and fires `close`.
-      onClose={onClose}
+      onClose={() => onClose(restoreFocus.current)}
       onClick={(event) => {
         // A tap outside the panel lands on the dialog itself (its backdrop).
         if (event.target === event.currentTarget) {
@@ -131,13 +158,44 @@ export function MenuDrawer({
             type="button"
             className="button button-small"
             autoFocus
-            onClick={close}
+            onClick={() => close()}
           >
             Chiudi
           </button>
         </div>
         <nav aria-label="Menu principale" className="menu-nav">
           <Link {...linkProps("/")}>Home</Link>
+          {drafts.status === "ok" && drafts.data.length > 0 && (
+            <section className="menu-section" aria-labelledby={draftsTitleId}>
+              <h3 id={draftsTitleId} className="menu-section-title">
+                Draft in corso
+              </h3>
+              {drafts.data.map((draft) => (
+                <Link
+                  key={draft.id}
+                  {...linkProps(myDraftHref(draft), "menu-link menu-draft")}
+                >
+                  <span className="menu-draft-text">
+                    <span>{draft.cubeName ?? "Draft"}</span>
+                    <span className="muted menu-draft-line">
+                      {draft.groupName}
+                    </span>
+                    <span className="menu-draft-line">
+                      {myDraftStateText(draft)}
+                    </span>
+                  </span>
+                  <span className="menu-chevron" aria-hidden="true">
+                    ›
+                  </span>
+                </Link>
+              ))}
+            </section>
+          )}
+          {drafts.status === "error" && !isApiError(drafts.error, 401) && (
+            <p role="alert" className="error menu-note">
+              Non è stato possibile caricare i tuoi draft.
+            </p>
+          )}
           {groups.status === "loading" ? (
             <p className="muted menu-note">Caricamento…</p>
           ) : groups.status === "error" ? (
@@ -145,20 +203,29 @@ export function MenuDrawer({
               Non è stato possibile caricare i gruppi.
             </p>
           ) : (
-            groups.data.map((group) => {
-              const path = `/g/${encodeURIComponent(group.id)}`;
-              return (
-                <div key={group.id} className="menu-group">
-                  <Link {...linkProps(path)}>{group.name}</Link>
-                  <Link
-                    {...linkProps(`${path}/stats`, "menu-link menu-link-stats")}
-                  >
-                    {`Statistiche di ${group.name}`}
-                  </Link>
-                </div>
-              );
-            })
+            groups.data.map((group) => (
+              <MenuGroup
+                key={group.id}
+                group={group}
+                linkProps={linkProps}
+                onDraftCreated={onDraftCreated}
+              />
+            ))
           )}
+          <Link
+            href="/"
+            className="menu-link menu-create-group"
+            onClick={() => {
+              // The focus goes to the name field of «Nuovo gruppo».
+              close(false);
+              requestCreateGroupFocus();
+            }}
+          >
+            <span className="menu-plus" aria-hidden="true">
+              +
+            </span>
+            Crea gruppo
+          </Link>
         </nav>
         <TimeZoneSection user={user} />
         <div className="menu-footer">
@@ -174,6 +241,155 @@ export function MenuDrawer({
       </div>
     </dialog>
   );
+}
+
+type MenuLinkProps = {
+  href: string;
+  className: string;
+  "aria-current": "page" | undefined;
+  onClick: () => void;
+};
+
+type InviteState =
+  | { kind: "idle" }
+  | { kind: "busy" }
+  | { kind: "copied" }
+  | { kind: "manual"; url: string }
+  | { kind: "failed" };
+
+// One group: its page, «Nuovo draft», «Invita amici» and its statistics
+// (D-056). Messages stay in the block, the menu stays open on errors.
+function MenuGroup({
+  group,
+  linkProps,
+  onDraftCreated,
+}: {
+  group: GroupListItem;
+  linkProps: (href: string, className?: string) => MenuLinkProps;
+  onDraftCreated: (draftId: string) => void;
+}) {
+  const nameId = useId();
+  const path = `/g/${encodeURIComponent(group.id)}`;
+  const newDraft = useCreateDraft(group.id, (draft) =>
+    onDraftCreated(draft.id),
+  );
+  const [invite, setInvite] = useState<InviteState>({ kind: "idle" });
+  const urlInput = useRef<HTMLInputElement>(null);
+  const expireOn401 = useExpireOnUnauthorized();
+
+  useEffect(() => {
+    if (invite.kind === "manual") {
+      urlInput.current?.select();
+    }
+  }, [invite]);
+
+  // A-041: the link first, then the share sheet or the copy.
+  function onInvite(): void {
+    setInvite({ kind: "busy" });
+    createInvite(group.id)
+      .then(async (created) => {
+        const result = await shareOrCopy({
+          title: "DraftFromHome",
+          text: `Entra nel gruppo ${group.name}`,
+          url: created.url,
+        });
+        setInvite(
+          result === "copied"
+            ? { kind: "copied" }
+            : result === "copy-failed"
+              ? { kind: "manual", url: created.url }
+              : { kind: "idle" },
+        );
+      })
+      .catch((reason: unknown) => {
+        setInvite(expireOn401(reason) ? { kind: "idle" } : { kind: "failed" });
+      });
+  }
+
+  return (
+    <div role="group" aria-labelledby={nameId} className="menu-group">
+      <Link id={nameId} {...linkProps(path)}>
+        {group.name}
+      </Link>
+      <div className="menu-group-actions">
+        <button
+          type="button"
+          className="button button-small"
+          onClick={newDraft.create}
+          disabled={newDraft.busy}
+        >
+          Nuovo draft
+        </button>
+        <button
+          type="button"
+          className="button button-small"
+          onClick={onInvite}
+          disabled={invite.kind === "busy"}
+        >
+          Invita amici
+        </button>
+        <Link
+          {...linkProps(`${path}/stats`, "menu-link menu-link-stats")}
+          aria-label={`Statistiche di ${group.name}`}
+        >
+          Statistiche
+        </Link>
+      </div>
+      {invite.kind === "copied" && (
+        <p
+          ref={scrollIntoViewOnMount}
+          role="status"
+          className="status menu-note menu-group-message"
+        >
+          Link copiato
+        </p>
+      )}
+      {invite.kind === "manual" && (
+        <>
+          <input
+            ref={urlInput}
+            className="invite-url menu-invite-url"
+            aria-label="Link d'invito"
+            value={invite.url}
+            readOnly
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <p
+            ref={scrollIntoViewOnMount}
+            role="status"
+            className="menu-note menu-group-message"
+          >
+            Copia il link a mano: è già selezionato.
+          </p>
+        </>
+      )}
+      {invite.kind === "failed" && (
+        <p
+          ref={scrollIntoViewOnMount}
+          role="alert"
+          className="error menu-note menu-group-message"
+        >
+          Non è stato possibile creare il link. Riprova.
+        </p>
+      )}
+      {newDraft.failed && (
+        <p
+          ref={scrollIntoViewOnMount}
+          role="alert"
+          className="error menu-note menu-group-message"
+        >
+          Non è stato possibile creare il draft. Riprova.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// A message of a group block can appear below the bottom of the drawer: it
+// scrolls into view when it mounts. Module-level, so React calls it only on
+// mount and unmount, not on every render.
+function scrollIntoViewOnMount(element: HTMLElement | null): void {
+  element?.scrollIntoView({ block: "nearest" });
 }
 
 // The saved zone and, when this phone is elsewhere, a button to save the

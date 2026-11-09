@@ -1431,3 +1431,94 @@ html:has(dialog[open]) {
   display: flex;
   flex-direction: column;
 }
+
+/* ---- M10-T3: drafts in progress and group actions in the menu ---- */
+/* D-056: «Draft in corso» at the top, then one block per group with its
+   actions. Long names wrap: no horizontal scroll in the drawer. */
+
+.menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.menu-section-title {
+  padding: 0 var(--space-3);
+  font-size: var(--font-sm);
+  color: var(--color-muted);
+}
+
+.menu-draft {
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.menu-draft-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* Tappable cues: the trailing chevron of a draft row, the leading «+» of
+   «Crea gruppo». Both aria-hidden. */
+.menu-chevron {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--font-lg);
+  line-height: 1;
+}
+
+.menu-create-group {
+  gap: var(--space-2);
+  color: var(--color-primary-hover);
+}
+
+.menu-plus {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-md);
+  line-height: 1;
+}
+
+.menu-draft-line {
+  font-weight: 400;
+  font-size: var(--font-sm);
+  overflow-wrap: anywhere;
+}
+
+.menu-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-2);
+}
+
+.menu-group-actions .button {
+  min-height: var(--touch-min);
+}
+
+/* Same left edge as the buttons and the group name: no side padding. */
+.menu-group-actions .menu-link-stats {
+  padding: var(--space-2) 0;
+}
+
+/* Some room before the divider of the next block. The scroll margin keeps
+   a message fully on screen when it scrolls into view (sub-pixel layout). */
+.menu-group-message {
+  padding-bottom: var(--space-2);
+  scroll-margin-block: var(--space-2);
+}
+
+.menu-invite-url {
+  min-width: 0;
+}

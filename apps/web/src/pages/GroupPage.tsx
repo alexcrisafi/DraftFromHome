@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  createDraft,
   createInvite,
   getGroup,
   isApiError,
@@ -19,6 +18,8 @@ import { LoginGate } from "../components/LoginGate";
 import { DRAFT_STATUS_TEXT } from "../draft-status";
 import { displayName } from "../names";
 import { useExpireOnLoadError, useExpireOnUnauthorized } from "../session";
+import { copyText } from "../share-link";
+import { useCreateDraft } from "../use-create-draft";
 import { useLoad } from "../use-load";
 
 const expiryFormat = new Intl.DateTimeFormat("it-IT", {
@@ -161,13 +162,7 @@ function InvitePanel({ groupId }: { groupId: string }) {
   // writeText runs in the click handler, before any await: iOS refuses to
   // copy after an await (D-038).
   function onCopy(url: string): void {
-    let copied: Promise<void>;
-    try {
-      copied = navigator.clipboard.writeText(url);
-    } catch (reason) {
-      copied = Promise.reject(reason);
-    }
-    copied.then(
+    copyText(url).then(
       () => setCopy("copied"),
       () => {
         urlInput.current?.select();
@@ -237,23 +232,9 @@ function DraftList({
   drafts: DraftSummary[];
 }) {
   const [, navigate] = useLocation();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const expireOn401 = useExpireOnUnauthorized();
-
-  function onCreate(): void {
-    setBusy(true);
-    setError(false);
-    createDraft(groupId).then(
-      (draft) => navigate(`/d/${draft.id}`),
-      (reason: unknown) => {
-        setBusy(false);
-        if (!expireOn401(reason)) {
-          setError(true);
-        }
-      },
-    );
-  }
+  const { create, busy, failed } = useCreateDraft(groupId, (draft) =>
+    navigate(`/d/${draft.id}`),
+  );
 
   return (
     <section className="stack">
@@ -277,12 +258,12 @@ function DraftList({
       <button
         className="button button-primary"
         type="button"
-        onClick={onCreate}
+        onClick={create}
         disabled={busy}
       >
         Nuovo draft
       </button>
-      {error && (
+      {failed && (
         <p role="alert" className="error">
           Non è stato possibile creare il draft. Riprova.
         </p>

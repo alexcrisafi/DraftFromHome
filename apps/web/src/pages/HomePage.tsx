@@ -19,7 +19,11 @@ import {
   type User,
 } from "../api";
 import { LoginPanel } from "../components/LoginPanel";
-import { displayName } from "../names";
+import {
+  consumeCreateGroupFocus,
+  useCreateGroupFocusRequest,
+} from "../create-group-focus";
+import { myDraftHref, myDraftStateText } from "../my-drafts";
 import { useExpireOnLoadError, useExpireOnUnauthorized } from "../session";
 import { useLoad } from "../use-load";
 import { usePolling } from "../use-polling";
@@ -38,19 +42,38 @@ export function HomePage({ user }: { user: User | null }) {
       </section>
     );
   }
+  return <SignedInHome user={user} />;
+}
+
+function SignedInHome({ user }: { user: User }) {
+  // The first load of each list above the form has ended (data or error):
+  // after it the form does not move any more, so a focus request from the
+  // ☰ menu can scroll the name field into view (M10-T3).
+  const [draftsSettled, setDraftsSettled] = useState(false);
+  const [groupsSettled, setGroupsSettled] = useState(false);
+  const onDraftsSettled = useCallback(() => setDraftsSettled(true), []);
+  const onGroupsSettled = useCallback(() => setGroupsSettled(true), []);
+
   return (
     <>
       <h1 className="home-visually-hidden">Home</h1>
-      <MyDrafts />
-      <GroupList user={user} />
-      <CreateGroupForm />
+      <MyDrafts onSettled={onDraftsSettled} />
+      <GroupList user={user} onSettled={onGroupsSettled} />
+      <CreateGroupForm ready={draftsSettled && groupsSettled} />
     </>
   );
 }
 
-function GroupList({ user }: { user: User }) {
+function GroupList({ user, onSettled }: { user: User; onSettled: () => void }) {
   const groups = useLoad(`groups:${user.id}`, listGroups);
   useExpireOnLoadError(groups.status === "error" ? groups.error : undefined);
+  const settled = groups.status !== "loading";
+
+  useEffect(() => {
+    if (settled) {
+      onSettled();
+    }
+  }, [settled, onSettled]);
 
   return (
     <section className="stack">
@@ -79,7 +102,7 @@ function GroupList({ user }: { user: User }) {
 }
 
 // The user's drafts above the groups, only when there are some (A-038).
-function MyDrafts() {
+function MyDrafts({ onSettled }: { onSettled: () => void }) {
   const [drafts, setDrafts] = useState<MyDraft[] | null>(null);
   const [failed, setFailed] = useState(false);
   const expireOn401 = useExpireOnUnauthorized();
@@ -93,16 +116,20 @@ function MyDrafts() {
         if (ticket.current === mine) {
           setDrafts(next);
           setFailed(false);
+          onSettled();
         }
       },
       // A failed refresh keeps the last data; the next tick tries again.
       (reason: unknown) => {
-        if (ticket.current === mine && !expireOn401(reason)) {
-          setFailed(true);
+        if (ticket.current === mine) {
+          onSettled();
+          if (!expireOn401(reason)) {
+            setFailed(true);
+          }
         }
       },
     );
-  }, [expireOn401]);
+  }, [expireOn401, onSettled]);
 
   useEffect(reload, [reload]);
   const active = drafts?.some((draft) => draft.state.kind !== "deck") ?? false;
@@ -132,37 +159,18 @@ function MyDrafts() {
   );
 }
 
-// «Tocca a te: N pacchetti», «In attesa di …», «Iscritto: …», «Draft finito».
-function stateText(draft: MyDraft): string {
-  const { state } = draft;
-  switch (state.kind) {
-    case "pick":
-      return `Tocca a te: ${String(state.packs)} ${
-        state.packs === 1 ? "pacchetto" : "pacchetti"
-      }`;
-    case "waiting":
-      return state.from === null
-        ? "In attesa degli altri"
-        : `In attesa di ${displayName(state.from)}`;
-    case "lobby":
-      return "Iscritto: in attesa dell'avvio";
-    case "deck":
-      return "Draft finito";
-  }
-}
-
 function DraftAction({ draft }: { draft: MyDraft }) {
-  const base = `/d/${draft.id}`;
+  const href = myDraftHref(draft);
   switch (draft.state.kind) {
     case "pick":
       return (
-        <Link href={`${base}/pick`} className="button button-primary">
+        <Link href={href} className="button button-primary">
           Scegli
         </Link>
       );
     case "waiting":
       return (
-        <Link href={base} className="button">
+        <Link href={href} className="button">
           Vai al tavolo
         </Link>
       );
@@ -170,7 +178,7 @@ function DraftAction({ draft }: { draft: MyDraft }) {
       return null;
     case "deck":
       return (
-        <Link href={`${base}/deck`} className="button">
+        <Link href={href} className="button">
           Costruisci il mazzo
         </Link>
       );
@@ -183,7 +191,7 @@ function DraftItem({ draft }: { draft: MyDraft }) {
       <div className="home-draft-text">
         <span className="list-title">{draft.cubeName ?? "Draft"}</span>
         <span className="muted home-draft-group">{draft.groupName}</span>
-        <span className="home-draft-state">{stateText(draft)}</span>
+        <span className="home-draft-state">{myDraftStateText(draft)}</span>
       </div>
       <DraftAction draft={draft} />
     </li>
@@ -209,12 +217,25 @@ function GroupItem({
   );
 }
 
-function CreateGroupForm() {
+function CreateGroupForm({ ready }: { ready: boolean }) {
   const [, navigate] = useLocation();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const expireOn401 = useExpireOnUnauthorized();
+  const input = useRef<HTMLInputElement>(null);
+  const focusRequest = useCreateGroupFocusRequest();
+
+  // «Crea gruppo» of the ☰ menu (M10-T3), once per tap: on the home already
+  // open right away, on a fresh home once the lists above have loaded, so
+  // the field is not pushed off screen after the scroll.
+  useEffect(() => {
+    const element = input.current;
+    if (ready && element !== null && consumeCreateGroupFocus()) {
+      element.focus({ preventScroll: true });
+      element.scrollIntoView({ block: "center" });
+    }
+  }, [focusRequest, ready]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -243,6 +264,7 @@ function CreateGroupForm() {
         <label className="field">
           <span className="field-label">Nome del gruppo</span>
           <input
+            ref={input}
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={MAX_GROUP_NAME_LENGTH}

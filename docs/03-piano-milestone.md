@@ -555,7 +555,18 @@ Design: D-052, API dell'app (DEV-011), Permessi. Dipende da: M2-T5, M4-T2, M6-T3
 
 Design: D-052. Dipende da: M10-T1. Test: e2e.
 
-- M10-T2-AC1: in ogni pagina il pulsante ☰ «Menu» apre un menu a destra accessibile (dialog, Esc e «Chiudi» lo chiudono, il focus torna su ☰), con Home, una riga per gruppo, le statistiche per gruppo, il fuso orario ed «Esci». Ogni elemento toccabile è alto almeno 44 px.
+- M10-T2-AC1: in ogni pagina il pulsante ☰ «Menu» apre un menu a destra accessibile (dialog, Esc e «Chiudi» lo chiudono, il focus torna su ☰), con Home, una riga per gruppo, le statistiche per gruppo, il fuso orario ed «Esci» (D-056 aggiunge «Draft in corso» e le azioni dei gruppi: M10-T3). Ogni elemento toccabile è alto almeno 44 px.
 - M10-T2-AC2: il menu mostra il fuso salvato e «Usa il fuso di questo telefono» lo aggiorna (A-040).
 - M10-T2-AC3: «Esci» nel menu chiude la sessione.
+
+### M10-T3 Menu con draft in corso e azioni dei gruppi
+
+Design: D-056. Dipende da: M10-T1, M10-T2. Test: e2e.
+
+- M10-T3-AC1: il menu mostra in alto «Draft in corso» con i draft di `GET /api/me/drafts`, ognuno con nome e stato come in home. Un tocco porta al pick se tocca all'utente, altrimenti al tavolo (lobby e in attesa) o al mazzo (finito). Senza draft la sezione non c'è.
+- M10-T3-AC2: per ogni gruppo il menu ha il nome (verso la pagina del gruppo), «Nuovo draft», «Invita amici» e «Statistiche».
+- M10-T3-AC3: «Nuovo draft» nel menu crea un draft nel gruppo e apre la sua pagina, con il menu chiuso.
+- M10-T3-AC4: «Invita amici» nel menu crea un link d'invito del gruppo e lo passa alla condivisione del telefono (`navigator.share`). Dove la condivisione non c'è, copia il link e lo dice («Link copiato»). Un errore resta visibile nel menu.
+- M10-T3-AC5: «Crea gruppo» nel menu porta al modulo «Nuovo gruppo» della home, con il campo del nome a fuoco.
+- M10-T3-AC6: a 390×844 nessuno scroll orizzontale nel menu; ogni elemento toccabile è alto almeno 44 px; il menu si chiude con Esc e «Chiudi» come prima (M10-T2-AC1).
 
