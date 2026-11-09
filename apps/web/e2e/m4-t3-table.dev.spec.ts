@@ -24,9 +24,9 @@ import {
 //   a <button data-seat="<seatNo>" data-lit="true|false">, with the avatar
 //   initials and, below them, the display name of the player (A-021: global
 //   name, else username). The DOM text holds the full name; CSS may cut it.
-// - A lit seat always shows its wait as a text that starts with «da »
-//   («da 3 h», «da 5 min», «da poco»), computed with the server time
-//   (`now` of GET /table, D-041). An unlit seat shows no wait.
+// - A lit seat always shows its wait, without «da» (D-060, M10-T10-AC1):
+//   «ora», «5 min», «3 h», «2 g», computed with the server time (`now` of
+//   GET /table, D-041). An unlit seat shows no wait.
 // - The own seat carries a «tu» marker and sits at the bottom; the other
 //   seats follow in seat order, clockwise (D-041).
 // - Tapping a seat toggles a detail: aria-expanded "false" ↔ "true" (A-012).
@@ -65,7 +65,7 @@ function seatOf(page: Page, seatNo: number): Locator {
 }
 
 function waitTextOf(seat: Locator): Locator {
-  return seat.getByText(/^da \S/);
+  return seat.getByText(/^(ora|\d+ (min|h|g))$/);
 }
 
 function infoBarOf(page: Page): Locator {
@@ -395,7 +395,7 @@ test.describe("M4-T3 wait times", () => {
     await expect(tapped).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("M4-T3-AC3: the wait is computed with the server time («da 3 h», «da 5 min»)", async ({
+  test("M4-T3-AC3: the wait is computed with the server time («3 h», «5 min»)", async ({
     page,
     openContext,
   }) => {
@@ -433,10 +433,10 @@ test.describe("M4-T3 wait times", () => {
 
     await openTable(view, run.draftId);
     await expect(
-      seatOf(view, threeHours).getByText("da 3 h", { exact: true }),
+      seatOf(view, threeHours).getByText("3 h", { exact: true }),
     ).toBeVisible();
     await expect(
-      seatOf(view, fiveMinutes).getByText("da 5 min", { exact: true }),
+      seatOf(view, fiveMinutes).getByText("5 min", { exact: true }),
     ).toBeVisible();
     await expect(waitTextOf(seatOf(view, justNow))).toBeVisible();
     await view.screenshot({

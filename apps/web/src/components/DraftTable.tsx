@@ -1,8 +1,10 @@
 // The oval table of a started draft (M4-T3; requirements: Vista del tavolo;
 // A-012, A-021, D-040, D-041). One seat per player around the oval: the
 // own seat at the bottom, the others clockwise in seat order. A seat is lit
-// while its player has packs in the queue and then always shows the wait,
-// computed with the server time. A tap on a seat opens its detail. Players
+// while its player has packs in the queue and then always shows the wait
+// («ora», «3 h», D-060), computed with the server time. A tap on a seat
+// opens its detail: whose turn it is, since when and when the pack arrived
+// in the user's time zone (A-055). Players
 // also get the info bar and the way to the pick screen. At the end players
 // get their pool and deck, the admin the lists of everyone (M6-T4, D-042),
 // every member the matches, the standings (M7-T4) and the replay (M8-T3).
@@ -20,8 +22,10 @@ import {
 import { displayName } from "../names";
 import { useExpireOnUnauthorized } from "../session";
 import {
+  arrivalPhrase,
   directionSymbol,
   formatWait,
+  isJustArrived,
   nextSeat,
   seatPositions,
 } from "../table-layout";
@@ -49,27 +53,35 @@ function seatName(names: SeatNames, seatNo: number): string {
   return names.get(seatNo) ?? `Sedia ${seatNo + 1}`;
 }
 
-function waitOf(seat: TableSeat, now: number): string | null {
-  return seat.lit && seat.headArrivedAt !== null
-    ? formatWait(Math.max(0, now - seat.headArrivedAt))
-    : null;
+type SeatWait = {
+  // When the head pack arrived, server time.
+  arrivedAt: number;
+  // The text under the seat: «ora», «5 min», «3 h», «2 g» (D-060).
+  text: string;
+  justArrived: boolean;
+};
+
+function waitOf(seat: TableSeat, now: number): SeatWait | null {
+  if (!seat.lit || seat.headArrivedAt === null) {
+    return null;
+  }
+  // Computed with the server time (D-041).
+  const ageMs = Math.max(0, now - seat.headArrivedAt);
+  return {
+    arrivedAt: seat.headArrivedAt,
+    text: formatWait(ageMs),
+    justArrived: isJustArrived(ageMs),
+  };
 }
 
-// The exact arrival time of a pack, in the user's time zone.
-function arrivalText(at: number, timeZone: string): string {
-  const options: Intl.DateTimeFormatOptions = {
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  };
-  try {
-    return new Intl.DateTimeFormat("it-IT", { ...options, timeZone }).format(
-      at,
-    );
-  } catch {
-    // An unknown time zone: the browser's one.
-    return new Intl.DateTimeFormat("it-IT", options).format(at);
+// The state in the accessible name of a seat (D-060).
+function seatState(wait: SeatWait | null): string {
+  if (wait === null) {
+    return "ha scelto";
   }
+  return wait.justArrived
+    ? "di turno: pacchetto appena arrivato"
+    : `di turno da ${wait.text}`;
 }
 
 export function DraftTable({
@@ -172,7 +184,7 @@ export function DraftTable({
           const wait = waitOf(seat, table.now);
           const isMe = seat.seatNo === mySeatNo;
           const expanded = openSeat === seat.seatNo;
-          const state = wait === null ? "ha scelto" : `deve scegliere ${wait}`;
+          const state = seatState(wait);
           return (
             <button
               key={seat.seatNo}
@@ -194,7 +206,7 @@ export function DraftTable({
                 {isMe && <span className="seat-me">tu</span>}
               </span>
               <span className="seat-name">{name}</span>
-              <span className="seat-wait">{wait}</span>
+              <span className="seat-wait">{wait?.text}</span>
             </button>
           );
         })}
@@ -292,23 +304,38 @@ function SeatDetail({
   timeZone: string;
 }) {
   const wait = waitOf(seat, now);
+  // The own seat reads «Tocca a te …» (A-055).
+  const who = isMe ? "te" : name;
   return (
     <div id={SEAT_DETAIL_ID} className="seat-detail stack-tight">
       <p className="list-title">
         {name}
         {isMe && " (tu)"}
       </p>
-      {wait !== null && seat.headArrivedAt !== null ? (
-        <p>
-          Deve scegliere {wait}: pacchetto arrivato{" "}
-          {arrivalText(seat.headArrivedAt, timeZone)}.
-        </p>
-      ) : (
+      {wait === null ? (
         <p className="muted">Nessun pacchetto da scegliere.</p>
+      ) : (
+        // One line per fact of the turn; M10-T9 adds the time left (D-059).
+        <p>{turnText(who, wait, now, timeZone)}</p>
       )}
       <p className="muted">
         Pacchetti in coda: {seat.queueLength} · Carte prese: {seat.cardsTaken}
       </p>
     </div>
   );
+}
+
+// «Tocca a Marco da 3 h (pacchetto arrivato alle 14:32).» or, under a
+// minute, «Tocca a Marco: pacchetto appena arrivato.» (D-060, A-055).
+function turnText(
+  who: string,
+  wait: SeatWait,
+  now: number,
+  timeZone: string,
+): string {
+  if (wait.justArrived) {
+    return `Tocca a ${who}: pacchetto appena arrivato.`;
+  }
+  const arrival = arrivalPhrase(wait.arrivedAt, now, timeZone);
+  return `Tocca a ${who} da ${wait.text} (pacchetto arrivato ${arrival}).`;
 }

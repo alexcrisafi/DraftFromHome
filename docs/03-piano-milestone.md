@@ -255,7 +255,7 @@ Chi collega: solo il proprietario del gruppo (D-055, M10-T5).
 
 Design: Requisiti > Accesso. Dipende da: T1–T4. Test: e2e.
 
-- M2-T5-AC1: su telefono, un utente entra (dev-login), crea un gruppo e copia il link d'invito.
+- M2-T5-AC1: su telefono, un utente entra (dev-login), crea un gruppo (dal menu, D-062) e copia il link d'invito.
 - M2-T5-AC2: un secondo utente apre il link, entra e si unisce al gruppo.
 - M2-T5-AC3: dopo il login il browser manda il fuso orario a `PUT /api/me`.
 - M2-T5-AC4: la pagina del gruppo mostra i membri e lo stato del canale: collegato o da collegare.
@@ -340,7 +340,7 @@ Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parall
 
 - M4-T3-AC1: il tavolo è ovale, con una sedia per giocatore e il nome sotto ogni sedia.
 - M4-T3-AC2: la sedia è accesa se il giocatore ha pacchetti in coda, spenta altrimenti.
-- M4-T3-AC3: sotto ogni sedia accesa si vede sempre da quanto tempo il giocatore deve scegliere (A-012).
+- M4-T3-AC3: sotto ogni sedia accesa si vede sempre da quanto tempo il giocatore deve scegliere, per esempio «3 h» (A-012, formato di D-060: M10-T10-AC1).
 - M4-T3-AC4: la barra mostra pacchetto e pick in corso, direzione, carte prese, carte rimaste e pacchetti in coda.
 - M4-T3-AC5: la pagina si aggiorna ogni 30 secondi e quando torna in primo piano.
 - M4-T3-AC6: a 390×844 la pagina non ha scroll orizzontale.
@@ -351,17 +351,17 @@ Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parall
 
 Design: Requisiti > Schermata del pick; Import del cubo > Immagini. Dipende da: T2. Parallelo con: T3. Test: e2e e revisione UI.
 
-- M4-T4-AC1: toccando una carta della vista d'insieme la si vede da sola, a tutto schermo. Da lì le carte si scorrono una alla volta, con swipe e con frecce.
+- M4-T4-AC1: toccando una carta già selezionata della vista d'insieme la si vede da sola, a tutto schermo (D-061). Da lì le carte si scorrono una alla volta, con swipe e con frecce.
 - M4-T4-AC2: nella vista a carta singola il pulsante «Torna alla vista d'insieme» riporta alla griglia senza cambiare la selezione.
-- M4-T4-AC3: con pick 2 si selezionano esattamente 2 carte prima di confermare; ogni carta si seleziona con «Seleziona» dalla vista a carta singola. Il pulsante di conferma è disattivato con un numero sbagliato.
-- M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo, nella vista d'insieme e senza selezione, o lo stato «in attesa».
+- M4-T4-AC3: con pick 2 si selezionano esattamente 2 carte prima di confermare, con un tocco nella griglia o con «Seleziona»; una terza prende il posto della prima (A-053). Il pulsante di conferma è disattivato con un numero sbagliato.
+- M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo, nella vista d'insieme e senza selezione, o lo stato «in attesa». Con M10-T9 (D-059) il pacchetto successivo si apre con «Apri il prossimo pacchetto» (M10-T9-AC25).
 - M4-T4-AC5: una risposta 409 ricarica il pacchetto senza mostrare errori all'utente.
 - M4-T4-AC6: le immagini vengono solo da `cards.scryfall.io`, senza tagli né sovrapposizioni (D-024).
 - M4-T4-AC7: nella schermata del pick un pulsante «Le mie carte (N)» mostra quante carte sono state scelte finora e le apre, ordinate per colore e costo come il pool (A-023, D-049).
 - M4-T4-AC8: le carte scelte si vedono in griglia di immagini, con le stesse regole di M4-T4-AC6 (carta di testo se manca l'immagine); un interruttore passa a una lista compatta con nome e costo e ritorno. A 390×844 nessuno scroll orizzontale.
 - M4-T4-AC9: chiudendo le carte scelte («Chiudi» o Esc) si torna alla stessa vista (d'insieme o carta singola), con la stessa carta e la stessa selezione. Nessun pick inviato.
 - M4-T4-AC10: la schermata del pick si apre sempre sulla vista d'insieme: tutte le carte del pacchetto in griglia, nessuna selezione. Vale anche per il pacchetto successivo e dopo una risposta 409 (D-053).
-- M4-T4-AC11: dopo «Seleziona» si torna subito alla vista d'insieme; lo stesso dopo «Selezionata», che toglie la selezione (D-053).
+- M4-T4-AC11: dopo «Seleziona» si torna subito alla vista d'insieme; lo stesso dopo «Deseleziona», che toglie la selezione (D-053, D-061).
 - M4-T4-AC12: nella vista d'insieme la carta selezionata ha un contorno dello stesso viola di oggi (`--color-primary`), con qualche pixel di spazio bianco tra carta e contorno. Le carte non selezionate non hanno contorno. Con pick 2 i contorni di due carte vicine non si toccano (D-053).
 - M4-T4-AC13: «Conferma» resta visibile in basso in entrambe le viste. A 390×844, con un pacchetto da 16 carte, è nello schermo e non coperto in cima alla griglia, in fondo alla griglia e nella vista a carta singola. Nella vista a carta singola anche «Seleziona» e «Torna alla vista d'insieme» non sono coperti. Nessuno scroll orizzontale (D-053).
 
@@ -569,7 +569,7 @@ Design: D-056. Dipende da: M10-T1, M10-T2. Test: e2e.
 - M10-T3-AC2: per ogni gruppo il menu ha il nome (verso la pagina del gruppo), «Nuovo draft», «Invita amici» e «Statistiche».
 - M10-T3-AC3: «Nuovo draft» nel menu crea un draft nel gruppo e apre la sua pagina, con il menu chiuso.
 - M10-T3-AC4: «Invita amici» nel menu crea un link d'invito del gruppo e lo passa alla condivisione del telefono (`navigator.share`). Dove la condivisione non c'è, copia il link e lo dice («Link copiato»). Un errore resta visibile nel menu.
-- M10-T3-AC5: «Crea gruppo» nel menu porta al modulo «Nuovo gruppo» della home, con il campo del nome a fuoco.
+- M10-T3-AC5: «Crea gruppo» nel menu apre, dentro il menu, il modulo «Nome del gruppo» (D-062, dettagli in M10-T12).
 - M10-T3-AC6: a 390×844 nessuno scroll orizzontale nel menu; ogni elemento toccabile è alto almeno 44 px; il menu si chiude con Esc e «Chiudi» come prima (M10-T2-AC1).
 
 ### M10-T4 Notifiche a giri
@@ -677,6 +677,90 @@ Design: D-058; Integrazione Discord > Messaggi nel canale, Promemoria e fascia n
 - M10-T8-AC6: l'invio gira in background e non cambia la risposta (come M5-T2-AC4). Con il webhook che risponde 500, o con un errore di rete, il `PATCH` risponde 200 con lo stesso corpo e il draft è in lobby. L'errore finisce nei log, senza token. Con un 404 il canale diventa `invalid` (M5-T4) e non partono altre chiamate.
 - M10-T8-AC7: senza canale collegato, o con il canale `invalid`, l'apertura risponde 200 come prima. Nessuna richiesta a Discord e nessun errore nei log.
 - M10-T8-AC8: il messaggio legge da D1 prima solo il canale del gruppo (`groups`, una riga). Se il canale funziona, legge i membri del gruppo (`group_members` con `users`) con `LIMIT 50`. Senza canale funzionante legge solo `groups`. Mai `draft_players`, `picks` o `cube_cards`, e nessuna scrittura tranne il 404 di M5-T4.
+
+### M10-T9 Timer di 15 minuti e autopick
+
+Design: D-059 (cambia D-011 e i requisiti «Nessun timer sulla scelta»); Motore del draft > Pick: procedura del server; Modello dati; API dell'app; Permessi e sicurezza; Integrazione Discord > Messaggi nel canale, Promemoria e fascia notturna; Import del cubo > CubeCobra. A-001, A-027, A-042, A-057…A-062, D-024, D-025, D-027, D-032, D-033, D-037, D-040, D-043, D-044, D-051, D-060, DEV-015. Dipende da: M3-T1, M3-T3, M4-T2, M4-T4, M5-T3, M5-T4, M10-T4, M10-T8. Test: unit, int, e2e.
+
+Si fa in quattro parti: M10-T9a (motore ed elo, AC1–AC8), M10-T9b (timer e autopick nel server, AC9–AC17), M10-T9c (cron e promemoria, AC18–AC21), M10-T9d (barra e pagina del pick, AC22–AC28). Gli AC restano `M10-T9-ACn`; il task è `done` dopo la parte d.
+
+«Aprire il pacchetto» vuol dire che il server manda alla sedia le carte del pacchetto in testa con `GET /pack`. Il pacchetto si identifica con `seatPickNo` (decisioni della sedia + 1).
+
+Parte a: motore ed elo
+
+- M10-T9-AC1: `parseCubeJson` legge anche `details.elo`: un numero finito tra 0 e 10000, che diventa `elo` nella carta compatta. Se manca o non è valido, `elo` vale `null` e il cubo non fallisce. Le altre regole di M3-T1 restano (D-032). `compactCardSchema` accetta carte con e senza `elo`.
+- M10-T9-AC2: la migrazione 0005 aggiunge `cube_cards.elo` (`REAL`, `NULL` ammesso) senza toccare i dati. L'import salva `elo` dalla prima chiamata e le chiamate successive non lo cambiano. Le carte importate prima hanno `elo` `NULL`.
+- M10-T9-AC3: `autopickChoice(state, seatNo, cards, seed)` è pura. Dà sempre esattamente `picks_per_pass` carte diverse, tutte del pacchetto in testa della sedia. Lo stesso ingresso dà la stessa scelta, anche con le carte in un altro ordine. Con quella scelta `applyPick` riesce sempre. Test di proprietà su draft casuali.
+- M10-T9-AC4: senza carte già prese, sceglie le carte con l'elo più alto.
+- M10-T9-AC5: bonus colori (A-057). I colori principali sono i 2 colori più presenti tra le carte già prese; a parità vale l'ordine W, U, B, R, G. Una carta con colori, tutti tra i principali, vale `elo + AUTOPICK_COLOR_BONUS`. Le carte incolori e quelle fuori colore non hanno bonus. Una carta in colore con elo e batte una fuori colore con e + bonus − 1 e perde con e + bonus + 1.
+- M10-T9-AC6: una carta senza elo vale `AUTOPICK_DEFAULT_ELO` (1200). A parità di punteggio vengono prima le creature (tipo della faccia anteriore), poi le altre magie, poi le terre, poi un ordine fisso dal seed del draft con un flusso nuovo `autopick:<sedia>:<seatPickNo>` (D-027).
+- M10-T9-AC7: gli errori sono valori (D-028): `INVALID_INPUT` (sedia non valida o dati mancanti di una carta del pacchetto), `DRAFT_DONE`, `NO_PACK`. Le carte prese senza dati non contano per i colori. I test con valori fissi di M1-T1 e M1-T2 restano verdi.
+- M10-T9-AC8: un draft casuale giocato solo con `autopickChoice` finisce `done`, e ogni sedia ha `packs_per_player × pack_size` carte.
+
+Parte b: timer e autopick nel server
+
+- M10-T9-AC9: `GET /pack` registra l'apertura del pacchetto in testa: `draft_players.open_pick_no` = `seatPickNo`, `opened_at` = ora del server. Conta solo la prima apertura: una seconda lettura, anche da un altro dispositivo o in parallelo, non sposta `opened_at`. Senza pacchetto in mano non si apre niente. Un pacchetto già scelto non si riapre mai, neanche con una lettura arrivata in ritardo.
+- M10-T9-AC10: con il pacchetto, `GET /pack` dà anche `openedAt`, `deadline` = `openedAt + PICK_TIMER_MS` (15 minuti) e `now`, l'ora del server. `{pack: null}` resta com'è.
+- M10-T9-AC11: `POST /picks` e `POST /autopick` non aprono il pacchetto successivo: la risposta non contiene le sue carte e dice quanti pacchetti aspettano nella coda della sedia. Ogni pacchetto ha i suoi 15 minuti, che partono solo con `GET /pack`. Un pick prima della scadenza funziona come oggi (M4-T2). Il timer non si ferma di notte.
+- M10-T9-AC12: `POST /api/drafts/:id/autopick` con `{seatPickNo}`, schema stretto, solo per il giocatore. Il server controlla la scadenza con il suo orologio. Prima della scadenza: 409 `timer_not_expired` con `deadline` e `now`; pacchetto mai aperto: 409 `pack_not_opened`; `seatPickNo` vecchio: 409 `stale_pick`; in questi casi non si scrive niente. Dopo la scadenza: fa l'autopick e risponde 200 come `POST /picks`. Gli altri controlli e codici sono quelli di M4-T2.
+- M10-T9-AC13: `GET /pack` con il pacchetto aperto e scaduto fa l'autopick prima di rispondere, poi risponde come dopo un pick. Le carte di un pacchetto scaduto non tornano mai al client.
+- M10-T9-AC14: l'autopick usa lo stesso commit dei pick: righe in `picks` uguali a quelle di un pick manuale, nello stesso batch; `done` con il conteggio in SQL e partite all'ultima decisione (D-040, D-043); `created_at` è l'ora dell'autopick. Le carte sono quelle di `autopickChoice`. Lo stesso batch rimette `opened_at` a `NULL`; lo fa anche il pick manuale.
+- M10-T9-AC15: l'autopick avviene esattamente una volta. Autopick e pick manuale in ritardo sulla stessa decisione, in parallelo: vince uno, l'altro riceve 409 `stale_pick`. Due autopick in parallelo (due dispositivi, oppure cron ed endpoint): una sola decisione e un solo messaggio. Un pick manuale dopo lo zero ma prima dell'autopick è accettato (A-058).
+- M10-T9-AC16: l'autopick manda nel canale «Tempo scaduto per **Marco** nel draft **X**: l'app ha scelto al suo posto.» con il link (A-059): nome reso innocuo, `allowed_mentions` `{parse: [], users: []}`, nessun nome di carta. Seguono le notifiche a giri di M10-T4 come per un pick manuale. Di notte è silenzioso come gli altri (A-042). Un errore del webhook non annulla l'autopick.
+- M10-T9-AC17: nessuna informazione sulle carte esce: nessuna risposta per gli altri giocatori, nessun messaggio e nessuna riga di log contengono nomi o indici delle carte dell'autopick.
+
+Parte c: cron e promemoria
+
+- M10-T9-AC18: `wrangler.jsonc` ha due cron: `0 * * * *` e `*/5 * * * *`. Il gestore `scheduled` sceglie il lavoro da `controller.cron`: con `0 * * * *` solo i promemoria, come oggi; con `*/5 * * * *` solo gli autopick. Gli AC di M5-T3 restano verdi.
+- M10-T9-AC19: il cron degli autopick fa l'autopick di ogni pacchetto aperto e scaduto, per ogni draft `running`, anche senza canale Discord. Al massimo `MAX_AUTOPICKS_PER_RUN` (4) per giro, i più vecchi prima; gli altri al giro dopo. Un errore su un draft non ferma gli altri. Un timer rimasto di un pacchetto già scelto si cancella senza pick.
+- M10-T9-AC20: senza timer scaduti il cron legge solo l'indice parziale dei timer aperti: nessun `SCAN` di `draft_players`, `picks` né `cube_cards`, e `rows_read` ≤ 10. Un autopick legge solo il draft, i suoi giocatori, gli indici del cubo, il registro dei pick e i dati delle carte del pacchetto e del pool.
+- M10-T9-AC21: il testo del promemoria è «Hey <@id>, devi aprire il pacchetto nel draft **X**!» con il link; con più ritardatari «Hey <@a> <@b>, dovete aprire il pacchetto nel draft **X**!», un solo messaggio per draft (A-060). I tempi non cambiano (A-027, A-001). Una sedia con il pacchetto aperto e il timer in corso non riceve promemoria.
+
+Parte d: barra e pagina del pick
+
+- M10-T9-AC22: in alto nella pagina del pick c'è una barra arancio ambra, piena all'apertura e vuota alla scadenza, che si accorcia da destra verso sinistra, con il testo «Hai ancora X minuti» (X arrotondato per eccesso; «Hai ancora 1 minuto», A-062). `role="progressbar"`, `aria-label="Tempo per scegliere"`, `aria-valuemin="0"`, `aria-valuemax="15"`, `aria-valuenow` = minuti rimasti, `aria-valuetext` uguale al testo.
+- M10-T9-AC23: il tempo viene da `deadline` e `now` del server, non dall'orologio del telefono. Con il telefono avanti o indietro di un'ora, barra e numero non cambiano.
+- M10-T9-AC24: a zero la pagina mostra «Tempo scaduto: l'app sceglie per te…». Con una selezione completa non confermata manda quella con `POST /picks` (A-061); altrimenti chiama `POST /autopick` una volta sola. Con 200 mostra «L'app ha scelto per te.» o il pick confermato; con 409 `timer_not_expired` si riallinea con `deadline` e `now` e riprova al nuovo zero; con 409 `stale_pick` ricarica senza errori (M4-T4-AC5).
+- M10-T9-AC25: dopo «Conferma» (o dopo un autopick), se nella coda c'è un altro pacchetto, la pagina dice «Hai un altro pacchetto (N in coda).» con il pulsante «Apri il prossimo pacchetto» e non mostra le carte; il timer parte al tocco (D-059). Entrare nella pagina del pick dal tavolo o dalla home apre il pacchetto in testa. Cambia M4-T4-AC4.
+- M10-T9-AC26: con `prefers-reduced-motion: reduce` la barra non ha animazioni né transizioni. Il riempimento ambra ha contrasto almeno 3:1 con il fondo della barra; il testo almeno 4,5:1 con il suo sfondo.
+- M10-T9-AC27: a 390×844 non c'è scroll orizzontale. «Conferma» resta visibile e scoperto in tutte e due le viste (M4-T4-AC13), anche con la barra. Lo stato «in attesa» non ha la barra.
+- M10-T9-AC28: `GET /table` dà, per ogni sedia con il pacchetto aperto, la scadenza (mai le carte). Il dettaglio della sedia aggiunge «X min rimasti per scegliere» (D-060).
+- M10-T9-AC29 (manuale): sul suo telefono Alex controlla che la barra «bruci» in modo visibile e che il colore ambra vada bene.
+
+
+### M10-T10 Testo dell'attesa sulle sedie
+
+Design: D-060 (cambia A-012), A-055; Requisiti > Vista del tavolo; tempi d'attesa (D-041). Dipende da: M4-T3, D-053. Test: e2e.
+
+- M10-T10-AC1: sotto ogni sedia accesa si vede sempre solo il tempo d'attesa, senza «da»: «ora» sotto il minuto, poi «N min», «N h», «N g», arrotondati per difetto (59 s → «ora», 60 s → «1 min», 60 min → «1 h», 24 h → «1 g»). Si calcola con l'ora del server. Una sedia spenta non mostra il tempo.
+- M10-T10-AC2: toccando una sedia accesa, il dettaglio dice «Tocca a Marco da 3 h (pacchetto arrivato alle 14:32).». L'ora è nel fuso dell'utente. Se il pacchetto è arrivato in un altro giorno: «… (pacchetto arrivato il 7 nov alle 14:32).» (A-055).
+- M10-T10-AC3: sotto il minuto il dettaglio dice «Tocca a Marco: pacchetto appena arrivato.».
+- M10-T10-AC4: sulla propria sedia il dettaglio dice «Tocca a te da 3 h (…)» o «Tocca a te: pacchetto appena arrivato.». Su una sedia spenta resta «Nessun pacchetto da scegliere.».
+- M10-T10-AC5: il nome accessibile della sedia è «Marco, di turno da 3 h», «Marco, di turno: pacchetto appena arrivato» oppure «Marco, ha scelto»; sulla propria sedia c'è anche «(tu)». Nella pagina non compaiono più «Deve scegliere», «deve scegliere» né «da poco».
+
+### M10-T11 Tocco veloce nella griglia del pick
+
+Design: D-061, A-053, A-056 (cambia D-053); Requisiti > Schermata del pick. Dipende da: M4-T4, D-053. Test: e2e.
+
+- M10-T11-AC1: nella vista d'insieme, un tocco su una carta non selezionata la seleziona e la vista d'insieme resta. Compare il contorno viola di M4-T4-AC12 e «Selezionate k di n» si aggiorna. Nessuna richiesta al server. Un doppio tocco veloce non ingrandisce la pagina (`touch-action: manipulation`).
+- M10-T11-AC2: un tocco su una carta già selezionata la apre a schermo intero, con il contatore «i / N». La selezione non cambia.
+- M10-T11-AC3: con Pick 1, toccando un'altra carta la selezione si sposta: resta selezionata una sola carta.
+- M10-T11-AC4: con Pick 2, toccando una carta non selezionata la si aggiunge se le selezionate sono meno di 2. Se sono già 2, la nuova prende il posto della prima scelta. Mai più di 2.
+- M10-T11-AC5: a schermo intero, su una carta selezionata, «Deseleziona» toglie la selezione e torna alla vista d'insieme. Su una carta non selezionata, «Seleziona» segue le regole di AC3 e AC4 (A-056) e torna alla vista d'insieme. «Selezionata» non c'è più.
+- M10-T11-AC6: con Pick 1 un pick si fa con due tocchi, una carta e poi «Conferma», che invia `POST /picks` con quella carta. «Conferma» resta come in M4-T4-AC13.
+- M10-T11-AC7: da tastiera ogni carta della griglia si raggiunge con Tab, e Invio o Spazio fanno lo stesso del tocco. Il nome accessibile resta «Nome» o «Nome, selezionata». Una carta selezionata ha la descrizione accessibile «Tocca di nuovo per vederla a schermo intero». Dopo «Seleziona», «Deseleziona» o «Torna alla vista d'insieme», il focus torna sulla carta nella griglia.
+
+### M10-T12 Crea gruppo solo dal menu
+
+Design: D-062, A-054 (cambia M10-T3-AC5 e la creazione del gruppo in home di M2-T5), D-035. Dipende da: M10-T3, M2-T5. Test: e2e.
+
+- M10-T12-AC1: nella home (`main`) non ci sono il titolo «Nuovo gruppo», il campo «Nome del gruppo» né il pulsante «Crea gruppo».
+- M10-T12-AC2: senza gruppi, la home dice «Non sei ancora in un gruppo: crealo dal menu ☰ o apri un link d'invito.».
+- M10-T12-AC3: nel menu, «Crea gruppo» è un pulsante con `aria-expanded`. Un tocco apre, dentro il menu, il campo «Nome del gruppo» già a fuoco e il pulsante «Crea»; il menu resta aperto. Un altro tocco chiude il modulo. Ogni volta che il menu si apre, il modulo è chiuso.
+- M10-T12-AC4: «Crea», o Invio nel campo, crea il gruppo con il nome senza spazi ai bordi e apre `/g/<id>` con il menu chiuso. La pagina mostra il nome del gruppo e il focus torna su ☰.
+- M10-T12-AC5: con il nome vuoto o di soli spazi non parte nessuna richiesta e nel menu compare «Scrivi un nome per il gruppo.». Il campo accetta al massimo 60 caratteri. Con un errore del server o di rete il menu resta aperto, il nome resta e compare «Non è stato possibile creare il gruppo. Riprova.». Durante l'invio «Crea» è disattivato: due tocchi fanno un solo `POST`.
+- M10-T12-AC6: a 390×844, con il modulo aperto e molti gruppi, nel menu non c'è scroll orizzontale; campo e «Crea» sono alti almeno 44 px e si vedono sullo schermo. Esc e «Chiudi» chiudono il menu come prima.
+
 
 
 
