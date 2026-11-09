@@ -39,7 +39,8 @@ import {
 //   `[data-testid="card-frame"] img` (never opened here), «Selezionate k di
 //   n», «Conferma» (POST /picks {seatPickNo, cardIdxs}), the headings «In
 //   attesa del prossimo pacchetto» and «Il draft è finito», a link back to
-//   the table («Torna al tavolo» / «Vai al tavolo»).
+//   the table: the back link «← Tavolo», accessible name «Torna al tavolo»
+//   (D-073, A-069).
 
 // A whole draft through the UI takes minutes, not seconds.
 const FULL_DRAFT_TIMEOUT_MS = 10 * 60_000;
@@ -124,7 +125,7 @@ const pickLink = (page: Page) =>
   page.getByRole("link", { name: "Scegli le carte", exact: true });
 const tableDoneText = (page: Page) => page.getByText(DONE_TEXT);
 const backToTableLink = (page: Page) =>
-  page.getByRole("link", { name: /^(Torna|Vai) al tavolo$/ });
+  page.getByRole("link", { name: "Torna al tavolo", exact: true });
 
 const frameOf = (page: Page) => page.getByTestId("card-frame");
 const frameImage = (page: Page) => frameOf(page).locator("img");

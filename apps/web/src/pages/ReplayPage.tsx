@@ -6,7 +6,7 @@
 // seat, on seat 0 for a member who did not play. The replay is static: no
 // polling.
 import { useState } from "react";
-import { Link } from "wouter";
+import { TableBackLink } from "../components/BackLink";
 import {
   ApiError,
   getReplay,
@@ -100,6 +100,7 @@ function ReplayError({ error, draftId }: { error: unknown; draftId: string }) {
   }
   return (
     <section className="stack">
+      <TableBackLink draftId={draftId} />
       <h1>{PAGE_TITLE}</h1>
       {error instanceof ApiError ? (
         <p>Il replay arriva quando il draft è finito.</p>
@@ -108,9 +109,6 @@ function ReplayError({ error, draftId }: { error: unknown; draftId: string }) {
           Non è stato possibile caricare il replay. Riprova più tardi.
         </p>
       )}
-      <Link href={`/d/${draftId}`} className="text-link">
-        Vai al tavolo
-      </Link>
     </section>
   );
 }
@@ -146,9 +144,7 @@ function ReplayScreen({
   return (
     <div className="replay">
       <section className="stack">
-        <Link href={`/d/${draftId}`} className="text-link">
-          ← Tavolo
-        </Link>
+        <TableBackLink draftId={draftId} />
         <h1>{PAGE_TITLE}</h1>
         <div className="field">
           <label htmlFor={SEAT_SELECT_ID} className="field-label">

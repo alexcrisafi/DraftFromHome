@@ -21,7 +21,8 @@ import {
 // - finished table /d/<id>: every member sees the link «Replay»
 //   (/d/<id>/replay), next to «Partite e classifica»;
 // - page /d/<id>/replay:
-//   - header: a link «← Tavolo» back to /d/<id>, and a <select> labelled
+//   - header: the back link «← Tavolo» (accessible name «Torna al
+//     tavolo», D-073, A-069) to /d/<id>, and a <select> labelled
 //     «Sedia» with one option per seated player, in seat order, whose text
 //     is the player's name (display name, else username). Default: the
 //     viewer's own seat; seat 0 for a member who did not play (A-034).
@@ -314,7 +315,10 @@ test.describe("M8-T3 replay", () => {
     await openReplay(page, run.draftId);
 
     // Header: back link and seat picker on the own seat.
-    const back = page.getByRole("link", { name: "← Tavolo", exact: true });
+    const back = page.getByRole("link", {
+      name: "Torna al tavolo",
+      exact: true,
+    });
     await expect(back).toBeVisible();
     await expect(back).toHaveAttribute("href", `/d/${run.draftId}`);
     const select = seatSelect(page);

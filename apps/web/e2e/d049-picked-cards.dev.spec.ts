@@ -46,7 +46,8 @@ import {
 //   488×680 proportions, nothing over them, no filter or fade; without a
 //   usable image the card shows as text (name, cost, type);
 // - 0 cards: the text «Nessuna carta scelta finora.»;
-// - «Chiudi» and Esc close the dialog. Back on the pick screen the same view
+// - the X «Chiudi le mie carte» (D-073) and Esc close the dialog. Back on
+//   the pick screen the same view
 //   (overview or single card, D-053), the same card and the same selection
 //   are there; nothing is sent. While the dialog is open the arrow keys do
 //   not move the card behind it;
@@ -218,7 +219,7 @@ function viewGroup(dialog: Locator): Locator {
 
 const imagesToggle = (dialog: Locator) => button(viewGroup(dialog), "Immagini");
 const listToggle = (dialog: Locator) => button(viewGroup(dialog), "Lista");
-const closeButton = (dialog: Locator) => button(dialog, "Chiudi");
+const closeButton = (dialog: Locator) => button(dialog, "Chiudi le mie carte");
 
 function dialogImages(dialog: Locator): Locator {
   return dialog.locator("img");
@@ -651,7 +652,7 @@ test.describe("D-049 picked cards on the pick screen", () => {
 
   // ---- M4-T4-AC9 ------------------------------------------------------------
 
-  test("M4-T4-AC9: closing the picked cards («Chiudi» or Esc) goes back to the same view, card and selection, and sends no pick", async ({
+  test("M4-T4-AC9: closing the picked cards (the X «Chiudi le mie carte» or Esc) goes back to the same view, card and selection, and sends no pick", async ({
     page,
     openContext,
   }) => {
@@ -705,7 +706,7 @@ test.describe("D-049 picked cards on the pick screen", () => {
       await expect(confirmButton(view)).toBeEnabled();
     };
 
-    // Overview, «Chiudi».
+    // Overview, the X «Chiudi le mie carte».
     await myCardsButton(view, 2).click();
     await expect(dialog).toBeVisible();
     await view.keyboard.press("ArrowRight");
@@ -741,7 +742,7 @@ test.describe("D-049 picked cards on the pick screen", () => {
     };
     await expectSameCard();
 
-    // Single view, «Chiudi». The arrow keys while open do not move the card
+    // Single view, the X «Chiudi le mie carte». The arrow keys while open do not move the card
     // behind.
     await myCardsButton(view, 2).click();
     await expect(dialog).toBeVisible();

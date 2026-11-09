@@ -4,7 +4,7 @@
 // The page loads the draft again every 30 seconds and when it returns to
 // the foreground. A started or finished draft shows the table (M4-T3).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "wouter";
+import { GroupBackLink, HomeBackLink } from "../components/BackLink";
 import {
   getDraft,
   getPlayers,
@@ -62,18 +62,19 @@ function DraftLoader({ draftId, user }: { draftId: string; user: User }) {
     if (isApiError(draft.error, 404)) {
       return (
         <section className="stack">
+          <HomeBackLink />
           <h1>Draft non trovato</h1>
-          <p>Il draft non esiste o non fai parte del suo gruppo.</p>
-          <Link href="/" className="text-link">
-            Torna ai tuoi gruppi
-          </Link>
+          <p>Il draft non esiste o non fai parte del suo playgroup.</p>
         </section>
       );
     }
     return (
-      <p role="alert" className="error">
-        Non è stato possibile caricare il draft. Riprova più tardi.
-      </p>
+      <section className="stack">
+        <HomeBackLink />
+        <p role="alert" className="error">
+          Non è stato possibile caricare il draft. Riprova più tardi.
+        </p>
+      </section>
     );
   }
   return <DraftScreen initial={draft.data} user={user} />;
@@ -147,9 +148,7 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
   return (
     <>
       <section className="stack">
-        <Link href={`/g/${draft.groupId}`} className="text-link">
-          ← Gruppo
-        </Link>
+        <GroupBackLink groupId={draft.groupId} groupName={draft.groupName} />
         <h1>{draft.cube.name ?? "Nuovo draft"}</h1>
         <p>
           <span className="badge">{DRAFT_STATUS_TEXT[draft.status]}</span>
@@ -247,7 +246,7 @@ function OpenLobby({
       <h2>Iscrizioni</h2>
       <p className="muted">
         Quando cubo e configurazione sono pronti, apri le iscrizioni ai membri
-        del gruppo.
+        del playgroup.
       </p>
       <button
         className="button button-primary"

@@ -6,7 +6,7 @@
 // stats-view.ts (A-029). The statistics change only when a draft ends: no
 // polling.
 import { Fragment, type ReactNode } from "react";
-import { Link } from "wouter";
+import { GroupBackLink, HomeBackLink } from "../components/BackLink";
 import {
   getGroupStats,
   isApiError,
@@ -47,7 +47,7 @@ export function StatsPage({
       <LoginGate
         path={`/g/${groupId}/stats`}
         title={PAGE_TITLE}
-        text="Entra con Discord per vedere le statistiche del gruppo."
+        text="Entra con Discord per vedere le statistiche del playgroup."
       />
     );
   }
@@ -66,34 +66,30 @@ function StatsLoader({ groupId }: { groupId: string }) {
     return <p className="muted">Caricamento…</p>;
   }
   if (data.status === "error") {
-    return <StatsError error={data.error} groupId={groupId} />;
+    return <StatsError error={data.error} />;
   }
   return <StatsScreen groupId={groupId} stats={data.data} />;
 }
 
 // A missing group and a group of which the user is not a member are the
 // same 404 (design: Permessi e sicurezza), as on the group page.
-function StatsError({ error, groupId }: { error: unknown; groupId: string }) {
+function StatsError({ error }: { error: unknown }) {
   if (isApiError(error, 404)) {
     return (
       <section className="stack">
-        <h1>Gruppo non trovato</h1>
-        <p>Il gruppo non esiste o non ne fai parte.</p>
-        <Link href="/" className="text-link">
-          Torna ai tuoi gruppi
-        </Link>
+        <HomeBackLink />
+        <h1>Playgroup non trovato</h1>
+        <p>Il playgroup non esiste o non ne fai parte.</p>
       </section>
     );
   }
   return (
     <section className="stack">
+      <HomeBackLink />
       <h1>{PAGE_TITLE}</h1>
       <p role="alert" className="error">
         Non è stato possibile caricare le statistiche. Riprova più tardi.
       </p>
-      <Link href={`/g/${groupId}`} className="text-link">
-        Torna al gruppo
-      </Link>
     </section>
   );
 }
@@ -107,12 +103,10 @@ function StatsScreen({
 }) {
   const header = (
     <section className="stack">
-      <Link href={`/g/${groupId}`} className="text-link">
-        ← Gruppo
-      </Link>
+      <GroupBackLink groupId={groupId} groupName={stats.groupName} />
       <h1>{PAGE_TITLE}</h1>
       {stats.players.length > 0 && (
-        <p className="muted">Totali dei draft conclusi del gruppo.</p>
+        <p className="muted">Totali dei draft conclusi del playgroup.</p>
       )}
     </section>
   );

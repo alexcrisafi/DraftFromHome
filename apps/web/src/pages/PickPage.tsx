@@ -18,7 +18,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { Link, useLocation } from "wouter";
+import { useLocation } from "wouter";
 import {
   ApiError,
   getDraft,
@@ -28,7 +28,9 @@ import {
   type PackResponse,
   type User,
 } from "../api";
+import { HomeBackLink, TableBackLink } from "../components/BackLink";
 import { CardImage } from "../components/CardImage";
+import { CloseButton } from "../components/CloseButton";
 import { LoginGate } from "../components/LoginGate";
 import { MyCardsButton, PickedCardsDialog } from "../components/PickedCards";
 import { nextSelection } from "../pick-selection";
@@ -181,53 +183,43 @@ function PickScreen({ draftId }: { draftId: string }) {
     case "error":
       return (
         <section className="stack">
+          <TableBackLink draftId={draftId} />
           <p role="alert" className="error">
             Non è stato possibile caricare il pacchetto. Riprova più tardi.
           </p>
-          <Link href={tableHref} className="text-link">
-            Torna al tavolo
-          </Link>
         </section>
       );
     case "not_found":
       return (
         <section className="stack">
+          <HomeBackLink />
           <h1>Draft non trovato</h1>
-          <p>Il draft non esiste o non fai parte del suo gruppo.</p>
-          <Link href="/" className="text-link">
-            Torna ai tuoi gruppi
-          </Link>
+          <p>Il draft non esiste o non fai parte del suo playgroup.</p>
         </section>
       );
     case "not_player":
       return (
         <section className="stack">
+          <TableBackLink draftId={draftId} />
           <h1>Non giochi in questo draft</h1>
           <p>Puoi seguire il draft dal tavolo.</p>
-          <Link href={tableHref} className="text-link">
-            Vai al tavolo
-          </Link>
         </section>
       );
     case "done":
       return (
         <section className="stack">
+          <TableBackLink draftId={draftId} />
           <h1>Il draft è finito</h1>
-          <Link href={tableHref} className="text-link">
-            Vai al tavolo
-          </Link>
         </section>
       );
     case "waiting":
       return (
         <section className="stack">
+          <TableBackLink draftId={draftId} />
           <h1>In attesa del prossimo pacchetto</h1>
           <p className="muted">
             Il pacchetto arriva quando chi ti precede ha scelto.
           </p>
-          <Link href={tableHref} className="text-link">
-            Torna al tavolo
-          </Link>
         </section>
       );
     case "pack":
@@ -279,6 +271,13 @@ function PackView({
 
   const at = Math.min(index, total - 1);
   const card = cards[at];
+  const shownIdx = card?.cardIdx;
+
+  // Back to the overview, with the focus on `cardIdx` in the grid.
+  const backToGrid = useCallback((cardIdx: number): void => {
+    revealCard.current = cardIdx;
+    setOverview(true);
+  }, []);
 
   const previous = useCallback(() => {
     setIndex((value) => Math.max(0, value - 1));
@@ -287,13 +286,19 @@ function PackView({
     setIndex((value) => Math.min(total - 1, value + 1));
   }, [total]);
 
-  // Arrow keys in the single view, not under the picked cards dialog.
+  // Arrow keys and Esc in the single view, not under a dialog (the picked
+  // cards, the menu): Esc closes the dialog first.
   useEffect(() => {
-    if (overview || pickedOpen) {
+    if (overview || pickedOpen || shownIdx === undefined) {
       return;
     }
+    const shown = shownIdx;
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "ArrowLeft") {
+      if (event.key === "Escape") {
+        if (document.querySelector("dialog[open]") === null) {
+          backToGrid(shown);
+        }
+      } else if (event.key === "ArrowLeft") {
         previous();
       } else if (event.key === "ArrowRight") {
         next();
@@ -301,7 +306,7 @@ function PackView({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [overview, pickedOpen, previous, next]);
+  }, [overview, pickedOpen, shownIdx, backToGrid, previous, next]);
 
   // Back on the overview from the single view: the card that was on screen
   // stays in sight and takes the focus (M10-T11-AC7).
@@ -325,12 +330,6 @@ function PackView({
     setIndex(position);
     setOverview(false);
     window.scrollTo(0, 0);
-  }
-
-  // Back to the overview, with the focus on `cardIdx` in the grid.
-  function backToGrid(cardIdx: number): void {
-    revealCard.current = cardIdx;
-    setOverview(true);
   }
 
   // Selects a card (A-053, A-056); nothing goes to the server until
@@ -418,19 +417,23 @@ function PackView({
     <div className="pick">
       <section className="pick-head">
         <div className="pick-head-row">
-          <h1 className="pick-title">{`Pacchetto ${pack.round} · Pick ${pack.pickNo}`}</h1>
-          <Link href={`/d/${draftId}`} className="text-link pick-back">
-            Torna al tavolo
-          </Link>
-        </div>
-        <div className="pick-head-row">
-          <p className="muted">{`Selezionate ${selected.length} di ${needed}`}</p>
+          <TableBackLink draftId={draftId} />
           <MyCardsButton
             count={(seatPickNo - 1) * needed}
             onOpen={() => setPickedOpen(true)}
             compact
           />
         </div>
+        <div className="pick-head-row">
+          <h1 className="pick-title">{`Pacchetto ${pack.round} · Pick ${pack.pickNo}`}</h1>
+          {!overview && (
+            <CloseButton
+              label="Chiudi la carta"
+              onClick={() => backToGrid(card.cardIdx)}
+            />
+          )}
+        </div>
+        <p className="muted">{`Selezionate ${selected.length} di ${needed}`}</p>
       </section>
       {pickedOpen && (
         <PickedCardsDialog
@@ -532,13 +535,6 @@ function PackView({
               }}
             >
               {isSelected ? "Deseleziona" : "Seleziona"}
-            </button>
-            <button
-              type="button"
-              className="button pick-to-overview"
-              onClick={() => backToGrid(card.cardIdx)}
-            >
-              Torna alla vista d&apos;insieme
             </button>
           </div>
         </>

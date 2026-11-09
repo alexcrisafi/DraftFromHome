@@ -9,6 +9,7 @@ import type { UserEnv } from "../auth/require-user";
 import { runInBackground } from "../background";
 import {
   findDraftForMember,
+  findGroupName,
   foundCardIdxs,
   joinDraft,
   leaveDraft,
@@ -198,7 +199,8 @@ async function postStart(
   runInBackground(c, "draft started notice", () =>
     events(c.env)(running, () => Promise.resolve([{ type: "DRAFT_STARTED" }])),
   );
-  return c.json(toDraftView(running, cardIdxs.length, joined));
+  const groupName = await findGroupName(c.env.DB, running.groupId);
+  return c.json(toDraftView(running, cardIdxs.length, joined, groupName));
 }
 
 // Routes under /api; the session check is done by the parent router.

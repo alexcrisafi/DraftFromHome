@@ -1,6 +1,6 @@
 // «Canale Discord» of the group page (M2-T4, M10-T5; design: Collegare il
-// canale del gruppo, Chi vede cosa; D-044, D-055). Only the group owner links
-// or changes the channel: with OAuth2 (webhook.incoming, a full-page
+// canale del gruppo, Chi vede cosa; D-044, D-055). Only the group owner
+// links or changes the channel: with OAuth2 (webhook.incoming, a full-page
 // navigation) or, as plan B, by pasting the URL of a webhook made in the
 // channel settings. The other members see the status and a link to the
 // channel on Discord. The webhook URL is a secret: it is only sent to the
@@ -79,7 +79,7 @@ function webhookErrorText(error: unknown): string {
       return DISCORD_DOWN_TEXT;
     }
     if (error.status === 404) {
-      return "Il gruppo non esiste o non ne fai parte.";
+      return "Il playgroup non esiste o non ne fai parte.";
     }
   }
   return "Non è stato possibile salvare il webhook. Riprova.";
@@ -143,7 +143,7 @@ export function ChannelPanel({
       ) : (
         state === "ok" && (
           <p className="muted">
-            Solo il proprietario del gruppo può cambiare il canale.
+            Solo il proprietario del playgroup può cambiare il canale.
           </p>
         )
       )}
@@ -180,7 +180,7 @@ function MemberStatusText({ state }: { state: ChannelState }) {
     case "none":
       return (
         <p className="muted">
-          Nessun canale collegato: chiedi al proprietario del gruppo di
+          Nessun canale collegato: chiedi al proprietario del playgroup di
           collegarlo.
         </p>
       );

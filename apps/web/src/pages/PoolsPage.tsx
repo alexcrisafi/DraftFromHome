@@ -2,7 +2,7 @@
 // A-024, D-042). For the draft admin: every player's cards in pick order,
 // and «Scarica liste», a text file built by the browser.
 import { poolText } from "@mtg-draft/shared";
-import { Link } from "wouter";
+import { TableBackLink } from "../components/BackLink";
 import { getPools, isApiError, type PlayerPool, type User } from "../api";
 import { EndScreenError } from "../components/EndScreenError";
 import { LoginGate } from "../components/LoginGate";
@@ -87,9 +87,7 @@ function PoolsScreen({
   return (
     <>
       <section className="stack">
-        <Link href={`/d/${draftId}`} className="text-link">
-          ← Tavolo
-        </Link>
+        <TableBackLink draftId={draftId} />
         <h1>Liste di tutti</h1>
         <p className="muted">Le carte di ogni giocatore, in ordine di pick.</p>
         <button

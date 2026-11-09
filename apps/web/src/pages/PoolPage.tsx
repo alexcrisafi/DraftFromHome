@@ -3,7 +3,7 @@
 // cost; «Copia lista» copies them as text in the order of the screen.
 import { poolText } from "@mtg-draft/shared";
 import { useRef, useState } from "react";
-import { Link } from "wouter";
+import { TableBackLink } from "../components/BackLink";
 import { getPool, isApiError, type PoolCard, type User } from "../api";
 import { CardSummary } from "../components/CardSummary";
 import { EndScreenError } from "../components/EndScreenError";
@@ -92,9 +92,7 @@ function PoolScreen({
   return (
     <>
       <section className="stack">
-        <Link href={`/d/${draftId}`} className="text-link">
-          ← Tavolo
-        </Link>
+        <TableBackLink draftId={draftId} />
         <h1>Le tue carte</h1>
         <p className="muted">
           {cards.length === 1 ? "1 carta" : `${cards.length} carte`}

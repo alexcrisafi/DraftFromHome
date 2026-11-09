@@ -70,6 +70,8 @@ export type StartedDraftConfig = PackConfig & { players: number };
 export type DraftView = {
   id: string;
   groupId: string;
+  // For the back link «← <playgroup>» (DEV-017).
+  groupName: string;
   adminUserId: string;
   adminPlays: boolean;
   status: DraftStatus;
@@ -679,6 +681,8 @@ export type MainCardStats = {
 };
 
 export type GroupStats = {
+  // For the back link «← <playgroup>» (DEV-017).
+  groupName: string;
   players: PlayerStats[];
   pickOrder: PickOrderEntry[];
   firstPicks: FirstPickEntry[];

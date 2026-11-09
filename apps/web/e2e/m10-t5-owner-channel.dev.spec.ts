@@ -17,10 +17,10 @@ import { expect, loginAs, test, uniqueUserName } from "./fixtures";
 //   "channel-status"), the link «Apri il canale su Discord» to
 //   https://discord.com/channels/<guild_id>/<channel_id> (only when both ids
 //   match /^\d+$/; target=_blank, rel="noopener noreferrer") and the note
-//   «Solo il proprietario del gruppo può cambiare il canale.». No «Collega
+//   «Solo il proprietario del playgroup può cambiare il canale.». No «Collega
 //   canale», «Cambia canale», plan B or «Gestisci webhook» note.
 //   Without a channel: «Da collegare» and «Nessun canale collegato: chiedi al
-//   proprietario del gruppo di collegarlo.». Invalid channel: «Da
+//   proprietario del playgroup di collegarlo.». Invalid channel: «Da
 //   ricollegare» and an alert that ends with «Chiedi al proprietario di
 //   ricollegarlo.».
 //
@@ -34,9 +34,10 @@ const TOUCH_MIN = 44;
 const FAKE_TOKEN_PREFIX = "fake-webhook-token.";
 
 const OPEN_CHANNEL = "Apri il canale su Discord";
-const MEMBER_NOTE = "Solo il proprietario del gruppo può cambiare il canale.";
+const MEMBER_NOTE =
+  "Solo il proprietario del playgroup può cambiare il canale.";
 const MEMBER_NO_CHANNEL =
-  "Nessun canale collegato: chiedi al proprietario del gruppo di collegarlo.";
+  "Nessun canale collegato: chiedi al proprietario del playgroup di collegarlo.";
 const MEMBER_INVALID_END = /Chiedi al proprietario di ricollegarlo\.$/;
 const PLAN_B_SUMMARY = "Oppure incolla l'URL di un webhook";
 const PERMISSION_NOTE = /Gestisci webhook/;

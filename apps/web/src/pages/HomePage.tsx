@@ -50,16 +50,16 @@ function GroupList({ user }: { user: User }) {
 
   return (
     <section className="stack">
-      <h2>I tuoi gruppi</h2>
+      <h2>I tuoi playgroup</h2>
       {groups.status === "loading" && <p className="muted">Caricamento…</p>}
       {groups.status === "error" && !isApiError(groups.error, 401) && (
         <p role="alert" className="error">
-          Non è stato possibile caricare i gruppi. Riprova più tardi.
+          Non è stato possibile caricare i playgroup. Riprova più tardi.
         </p>
       )}
       {groups.status === "ok" && groups.data.length === 0 && (
         <p className="muted">
-          Non sei ancora in un gruppo: crealo dal menu{" "}
+          Non sei ancora in un playgroup: crealo dal menu{" "}
           <span aria-hidden="true">☰</span> o apri un link d&apos;invito.
         </p>
       )}

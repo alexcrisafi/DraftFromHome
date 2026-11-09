@@ -33,8 +33,8 @@ import {
 // - full screen: on a selected card a button «Deseleziona», on an unselected
 //   one «Seleziona» (same rules as the grid, A-056); both go back to the
 //   overview. No «Selezionata» button, no aria-pressed on either.
-//   «Torna alla vista d'insieme» goes back without a change. After
-//   «Seleziona», «Deseleziona» or «Torna alla vista d'insieme» the focus is
+//   The X «Chiudi la carta» (D-073) goes back without a change. After
+//   «Seleziona», «Deseleziona» or «Chiudi la carta» the focus is
 //   on that card in the grid;
 // - «Conferma» in [data-testid="confirm-bar"] sends POST /picks
 //   {seatPickNo, cardIdxs} (M4-T4-AC13 unchanged).
@@ -107,8 +107,8 @@ const unselectButton = (page: Page) => button(page, "Deseleziona");
 const oldSelectedButton = (page: Page) => button(page, "Selezionata");
 const nextButton = (page: Page) => button(page, "Carta successiva");
 const previousButton = (page: Page) => button(page, "Carta precedente");
-const backToOverview = (page: Page) =>
-  button(page, /^Torna alla vista d.insieme$/);
+// The X «Chiudi la carta» of the single view (D-073, M10-T15-AC16).
+const backToOverview = (page: Page) => button(page, "Chiudi la carta");
 
 function confirmButton(page: Page): Locator {
   return page
@@ -621,10 +621,13 @@ test.describe("M10-T11 keyboard and accessibility", () => {
     await view.keyboard.press("Space");
     await expectSingle(view, names, 1);
 
-    // «Torna alla vista d'insieme»: the focus on card 2 in the grid.
+    // The X «Chiudi la carta»: the focus on card 2 in the grid.
     await backToOverview(view).click();
     await expectOverview(view, names, [1]);
-    await expect(gridItem(view, 1), "focus after «Torna»").toBeFocused();
+    await expect(
+      gridItem(view, 1),
+      "focus after «Chiudi la carta»",
+    ).toBeFocused();
 
     // Enter on the selected card also opens it; «Deseleziona» brings the
     // focus back to card 2.

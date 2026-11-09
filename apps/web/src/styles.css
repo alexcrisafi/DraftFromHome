@@ -8,6 +8,7 @@
   --color-text: #1d1d1f;
   --color-muted: #5f5f66;
   --color-border: #d9d7d0;
+  --color-frame-bg: #e6e4de;
   --color-primary: #5865f2;
   --color-primary-text: #ffffff;
   --color-primary-hover: #4752c4;
@@ -86,6 +87,25 @@ a {
   min-height: 100vh;
   max-width: var(--max-width);
   margin: 0 auto;
+  background: var(--color-bg);
+}
+
+/* D-074: wider than a phone the app is a framed column on a darker page.
+   `overflow: clip` keeps the frame corners without breaking the sticky
+   confirm bar (clip makes no scroll container). */
+@media (min-width: 481px) {
+  body {
+    background: var(--color-frame-bg);
+  }
+
+  .app {
+    min-height: calc(100vh - 2 * var(--space-5));
+    margin: var(--space-5) auto;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    overflow: clip;
+  }
 }
 
 .main {
@@ -317,6 +337,19 @@ select {
   min-height: var(--touch-min);
   display: inline-flex;
   align-items: center;
+}
+
+/* The back link of a page under another (D-073): «← <arrival page>», the
+   same everywhere. */
+.back-link {
+  align-self: flex-start;
+  min-height: var(--touch-min);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-md);
+  font-weight: 600;
+  text-decoration: none;
 }
 
 /* Channel and status */
@@ -654,7 +687,9 @@ div.seat {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  /* Compact: the card gets the height (M4-T4-AC1). */
+  margin-top: calc(-1 * var(--space-4));
 }
 
 .pick-head-row {
@@ -662,11 +697,6 @@ div.seat {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-}
-
-.pick-back {
-  flex-shrink: 0;
-  font-size: var(--font-sm);
 }
 
 .pick-title {
@@ -782,7 +812,7 @@ div.seat {
 /* --- end M4-T4 pick --- */
 
 /* D-049: the cards picked so far, a full-screen modal dialog over the
-   page. The header with «Chiudi» and the view toggle stays on top while
+   page. The header with the X and the view toggle stays on top while
    the cards scroll; the page behind does not scroll. */
 
 html:has(dialog[open]) {
@@ -1250,7 +1280,7 @@ html:has(dialog[open]) {
 :root {
   --color-table: #383e42;
   --color-table-symbol: #f7931e;
-  /* Height of the single view outside the card: header, pick head, card
+  /* Height of the single view outside the card: header, back link, pick head, card
      controls and confirm bar. The card shrinks by this much on short
      screens so «Seleziona» and «Conferma» stay on screen. */
   --pick-single-reserve: 380px;
@@ -1283,19 +1313,14 @@ html:has(dialog[open]) {
   scroll-margin-bottom: 96px;
 }
 
-.pick-to-overview {
-  font-size: var(--font-sm);
-  white-space: nowrap;
-}
-
 /* «Conferma» stays at the bottom of the screen in both views. */
 .confirm-bar {
   position: sticky;
   bottom: 0;
   z-index: 1;
   margin: auto calc(-1 * var(--space-4)) 0;
-  padding: var(--space-3) var(--space-4)
-    calc(var(--space-3) + env(safe-area-inset-bottom));
+  padding: var(--space-2) var(--space-4)
+    calc(var(--space-2) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
   background: var(--color-bg);
 }
@@ -1413,29 +1438,18 @@ html:has(dialog[open]) {
   gap: var(--space-1);
 }
 
-.menu-group {
-  display: flex;
-  flex-direction: column;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-
 .menu-link {
   min-height: var(--touch-min);
   display: flex;
   align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   color: var(--color-text);
   font-weight: 600;
   text-decoration: none;
   overflow-wrap: anywhere;
-}
-
-.menu-link-stats {
-  color: var(--color-primary-hover);
-  font-weight: 400;
-  font-size: var(--font-sm);
 }
 
 .menu-link[aria-current="page"] {
@@ -1448,27 +1462,15 @@ html:has(dialog[open]) {
   overflow-wrap: anywhere;
 }
 
-.menu-zone {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
-.menu-zone-button {
-  overflow-wrap: anywhere;
-}
-
 .menu-footer {
   margin-top: auto;
   display: flex;
   flex-direction: column;
 }
 
-/* ---- M10-T3: drafts in progress and group actions in the menu ---- */
-/* D-056: «Draft in corso» at the top, then one block per group with its
-   actions. Long names wrap: no horizontal scroll in the drawer. */
+/* ---- M10-T15: a navigation-only menu ---- */
+/* D-066: «Draft in corso», the «Playgroup» section, «Impostazioni». Long
+   names wrap: no horizontal scroll in the drawer. */
 
 .menu-section {
   display: flex;
@@ -1497,18 +1499,13 @@ html:has(dialog[open]) {
   min-width: 0;
 }
 
-/* Tappable cues: the trailing chevron of a draft row, the leading «+» of
-   «Crea gruppo». Both aria-hidden. */
+/* Tappable cues: the trailing chevron of every row, the leading «+» of
+   «Crea playgroup». Both aria-hidden. */
 .menu-chevron {
   flex: none;
   color: var(--color-muted);
   font-size: var(--font-lg);
   line-height: 1;
-}
-
-.menu-create-group {
-  gap: var(--space-2);
-  color: var(--color-primary-hover);
 }
 
 .menu-plus {
@@ -1526,73 +1523,6 @@ html:has(dialog[open]) {
 .menu-draft-line {
   font-weight: 400;
   font-size: var(--font-sm);
-  overflow-wrap: anywhere;
-}
-
-.menu-group-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3) var(--space-2);
-}
-
-.menu-group-actions .button {
-  min-height: var(--touch-min);
-}
-
-/* Same left edge as the buttons and the group name: no side padding. */
-.menu-group-actions .menu-link-stats {
-  padding: var(--space-2) 0;
-}
-
-/* Some room before the divider of the next block. The scroll margin keeps
-   a message fully on screen when it scrolls into view (sub-pixel layout). */
-.menu-group-message {
-  padding-bottom: var(--space-2);
-  scroll-margin-block: var(--space-2);
-}
-
-.menu-invite-url {
-  min-width: 0;
-}
-
-/* ---- M10-T12: create a group from the menu ---- */
-/* D-062: «Crea gruppo» is a disclosure button styled like the menu links;
-   its form opens right below it, inside the drawer. */
-
-.menu-create {
-  display: flex;
-  flex-direction: column;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-
-/* A <button> that looks like the other menu rows. */
-button.menu-link {
-  width: 100%;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-
-.menu-create-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-1) var(--space-3) var(--space-2);
-  scroll-margin-block: var(--space-2);
-}
-
-.menu-create-form input {
-  min-width: 0;
-}
-
-.menu-create-form .error {
   overflow-wrap: anywhere;
 }
 
@@ -1614,4 +1544,54 @@ button.menu-link {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* ---- M10-T15: navigation-only menu, close button, long names ---- */
+
+.menu-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.close-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.menu-head .close-button,
+.picked-head-row .close-button,
+.pick-head-row .close-button {
+  margin-left: auto;
+}
+
+.wrap-text {
+  overflow-wrap: anywhere;
+}
+
+.wrap-input {
+  min-width: 0;
+}
+
+.share-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.main h1 {
+  overflow-wrap: anywhere;
 }

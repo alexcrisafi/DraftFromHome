@@ -431,6 +431,8 @@ describe("M3-T2 draft creation and configuration", () => {
     expect(view).toEqual({
       id: expect.any(String),
       groupId: group.id,
+      // DEV-017: the playgroup name for the back link.
+      groupName: "AC1 Cube",
       adminUserId: admin.userId,
       adminPlays: DEFAULT_DRAFT_SETTINGS.adminPlays,
       status: "setup",

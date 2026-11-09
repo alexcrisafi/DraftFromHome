@@ -18,7 +18,7 @@ export function Header({ user }: { user: User }) {
         <Avatar name={name} />
         <span className="header-name">{name}</span>
       </span>
-      <AppMenu user={user} />
+      <AppMenu />
     </header>
   );
 }

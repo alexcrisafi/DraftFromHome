@@ -12,17 +12,18 @@ import {
 // D-020, D-031, D-035, D-038, DEV-004, DEV-006).
 //
 // UI contract (texts in Italian):
-// - Home: the display name of the user; the user's groups as links. A group
-//   is created from the ☰ menu (D-062, M10-T12): the button «Menu» opens the
-//   dialog «Menu», its button «Crea gruppo» opens the field «Nome del
-//   gruppo» and the button «Crea» creates the group and opens /g/<id>.
+// - Home: the display name of the user; the user's groups as links. A
+//   playgroup is created from the ☰ menu (D-065, M10-T15): the button
+//   «Menu» opens the dialog «Menu», its link «Crea playgroup» opens the page
+//   /gruppi/nuovo with the field «Nome del playgroup», and the button «Crea»
+//   creates the playgroup and opens /g/<id>.
 // - Group page /g/<id>: the group name as a heading; the members as list
 //   items, the owner with «proprietario»; data-testid="channel-status" with
 //   data-linked="true|false" and «Collegato» / «Da collegare»; a
 //   «Crea link d'invito» button, then data-testid="invite-url" (an input or
 //   a text element) and a «Copia link» button that shows «Link copiato».
 // - Invite page /invite/<token>: without a session a «Entra con Discord»
-//   link; with a session a «Unisciti al gruppo» button. A bad invite shows
+//   link; with a session a «Unisciti al playgroup» button. A bad invite shows
 //   «Invito non valido o scaduto».
 //
 // The e2e database is reset before the dev server starts (D-038). Users get
@@ -126,7 +127,7 @@ async function readInviteUrl(page: Page): Promise<string> {
 // ---- AC1 ------------------------------------------------------------------
 
 test.describe("M2-T5 create a group", () => {
-  test("M2-T5-AC1: on a phone a user logs in, creates a group and copies the invite link", async ({
+  test("M2-T5-AC1: on a phone a user logs in, creates a playgroup from the menu and its page, and copies the invite link", async ({
     page,
     context,
   }) => {
@@ -142,12 +143,16 @@ test.describe("M2-T5 create a group", () => {
     const menu = page.getByRole("dialog", { name: "Menu", exact: true });
     await expect(menu).toBeVisible();
     await menu
-      .getByRole("button", { name: "Crea gruppo", exact: true })
+      .getByRole("link", { name: "Crea playgroup", exact: true })
       .click();
-    await menu
-      .getByRole("textbox", { name: "Nome del gruppo", exact: true })
+    await expect(page).toHaveURL(/\/gruppi\/nuovo$/);
+    await expect(menu).toBeHidden();
+    await expectFitsPhoneWidth(page);
+    const main = page.getByRole("main");
+    await main
+      .getByRole("textbox", { name: "Nome del playgroup", exact: true })
       .fill(groupName);
-    await menu.getByRole("button", { name: "Crea", exact: true }).click();
+    await main.getByRole("button", { name: "Crea", exact: true }).click();
 
     await expect(page).toHaveURL(UUID_PATH);
     const groupPath = pathnameOf(page);
@@ -209,13 +214,13 @@ test.describe("M2-T5 join from an invite link", () => {
     const loginLink = guest.getByRole("link", { name: "Entra con Discord" });
     await expect(loginLink).toBeVisible();
     await expect(
-      guest.getByRole("button", { name: "Unisciti al gruppo" }),
+      guest.getByRole("button", { name: "Unisciti al playgroup" }),
     ).toHaveCount(0);
 
     // The fake Discord logs in as fake-user, then the app resumes the invite.
     await loginLink.click();
     const joinButton = guest.getByRole("button", {
-      name: "Unisciti al gruppo",
+      name: "Unisciti al playgroup",
     });
     await expect(joinButton).toBeVisible();
     expect(pathnameOf(guest)).toBe(invitePath);
@@ -245,7 +250,7 @@ test.describe("M2-T5 join from an invite link", () => {
     await expect(
       guest.getByRole("link", { name: "Entra con Discord" }),
     ).toHaveCount(0);
-    await guest.getByRole("button", { name: "Unisciti al gruppo" }).click();
+    await guest.getByRole("button", { name: "Unisciti al playgroup" }).click();
 
     await expect(guest).toHaveURL(new RegExp(`/g/${group.id}$`));
     await expectMembers(guest, [owner, member]);
@@ -274,7 +279,9 @@ test.describe("M2-T5 join from an invite link", () => {
     for (const token of [unknownToken, revoked.token]) {
       const invitePath = `/invite/${token}`;
       await guest.goto(invitePath);
-      await guest.getByRole("button", { name: "Unisciti al gruppo" }).click();
+      await guest
+        .getByRole("button", { name: "Unisciti al playgroup" })
+        .click();
       await expect(
         guest.getByText("Invito non valido o scaduto"),
       ).toBeVisible();

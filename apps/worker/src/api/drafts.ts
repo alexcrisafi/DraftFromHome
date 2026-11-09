@@ -17,6 +17,7 @@ import {
   countDraftPlayers,
   countFoundCards,
   findDraftForMember,
+  findGroupName,
   insertDraft,
   updateDraftBeforeStart,
   type Draft,
@@ -76,11 +77,12 @@ async function draftResponse(
   draft: Draft,
   status: 200 | 201 = 200,
 ): Promise<Response> {
-  const [found, joined] = await Promise.all([
+  const [found, joined, groupName] = await Promise.all([
     countFoundCards(c.env.DB, draft.id),
     joinedBeforeStart(c, draft),
+    findGroupName(c.env.DB, draft.groupId),
   ]);
-  return c.json(toDraftView(draft, found, joined), status);
+  return c.json(toDraftView(draft, found, joined, groupName), status);
 }
 
 // POST /groups/:id/drafts. No body: the draft starts with the defaults.
@@ -168,9 +170,10 @@ async function patchDraft(
     return c.json({ error: "invalid_request", code: valid.error.code }, 400);
   }
 
-  const [found, joined] = await Promise.all([
+  const [found, joined, groupName] = await Promise.all([
     countFoundCards(c.env.DB, draft.id),
     countDraftPlayers(c.env.DB, draft.id),
+    findGroupName(c.env.DB, draft.groupId),
   ]);
   if (status === "lobby") {
     if (draft.cubeSyncedAt === null) {
@@ -193,7 +196,7 @@ async function patchDraft(
     patch.status = status;
   }
   if (Object.keys(patch).length === 0) {
-    return c.json(toDraftView(draft, found, joined));
+    return c.json(toDraftView(draft, found, joined, groupName));
   }
   const opening = status === "lobby" && draft.status === "setup";
   // Compare-and-swap on `setup`: of two parallel openings only one moves the
@@ -218,7 +221,7 @@ async function patchDraft(
       ),
     );
   }
-  return c.json(toDraftView(updated, found, joined));
+  return c.json(toDraftView(updated, found, joined, groupName));
 }
 
 // Routes under /api; the session check is done by the parent router.

@@ -39,8 +39,8 @@ import {
 //   pan-y or none);
 // - in the single view «Deseleziona» on a selected card, «Seleziona» on an
 //   unselected one (same rules as the grid, A-056), no aria-pressed; both go
-//   straight back to the overview (D-053). A button «Torna alla vista
-//   d'insieme» goes back without changing the selection. The old buttons
+//   straight back to the overview (D-053). The X «Chiudi la carta» (D-073)
+//   goes back without changing the selection. The old buttons
 //   «Vista d'insieme», «Una carta alla volta» and «Selezionata» are gone;
 // - «Conferma», in both views, is enabled only with exactly n cards
 //   selected. It sends POST /picks {seatPickNo, cardIdxs}. After it the
@@ -129,8 +129,8 @@ function button(page: Page, name: string | RegExp): Locator {
 
 const nextButton = (page: Page) => button(page, "Carta successiva");
 const previousButton = (page: Page) => button(page, "Carta precedente");
-const backToOverview = (page: Page) =>
-  button(page, /^Torna alla vista d.insieme$/);
+// The X «Chiudi la carta» of the single view (D-073, M10-T15-AC16).
+const backToOverview = (page: Page) => button(page, "Chiudi la carta");
 // The toggles of the old screen (before D-053): gone.
 const oldOverviewButton = (page: Page) => button(page, /^Vista d.insieme$/);
 const oldSingleButton = (page: Page) => button(page, "Una carta alla volta");
@@ -460,7 +460,7 @@ test.describe("M4-T4 single card view", () => {
 // ---- AC2 ------------------------------------------------------------------
 
 test.describe("M4-T4 back to the overview", () => {
-  test("M4-T4-AC2: in the single view «Torna alla vista d'insieme» goes back to the grid without changing the selection", async ({
+  test("M4-T4-AC2: in the single view the X «Chiudi la carta» goes back to the grid without changing the selection", async ({
     page,
     openContext,
   }) => {

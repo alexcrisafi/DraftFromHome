@@ -156,7 +156,9 @@ test.describe("M10-T1 home with the user's drafts", () => {
     await home.goto("/");
 
     const draftsHeading = home.getByRole("heading", { name: "I tuoi draft" });
-    const groupsHeading = home.getByRole("heading", { name: "I tuoi gruppi" });
+    const groupsHeading = home.getByRole("heading", {
+      name: "I tuoi playgroup",
+    });
     await expect(draftsHeading).toBeVisible();
     await expect(groupsHeading).toBeVisible();
     expect(await comesBefore(draftsHeading, groupsHeading)).toBe(true);

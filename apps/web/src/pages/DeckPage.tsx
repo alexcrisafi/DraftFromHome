@@ -11,7 +11,7 @@ import {
   type Basics,
 } from "@mtg-draft/shared";
 import { useState } from "react";
-import { Link } from "wouter";
+import { TableBackLink } from "../components/BackLink";
 import {
   ApiError,
   getDeck,
@@ -185,9 +185,7 @@ function DeckScreen({
   return (
     <>
       <section className="stack">
-        <Link href={`/d/${draftId}`} className="text-link">
-          ← Tavolo
-        </Link>
+        <TableBackLink draftId={draftId} />
         <h1>Il tuo mazzo</h1>
         <p className="muted">
           Tocca «Side» per mettere una carta nel main, «Main» per toglierla.

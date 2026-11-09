@@ -5,7 +5,7 @@
 // refreshes every 30 seconds and on the return to the foreground, also
 // after the end of the draft.
 import { useCallback, useRef, useState } from "react";
-import { Link } from "wouter";
+import { TableBackLink } from "../components/BackLink";
 import {
   ApiError,
   getDraft,
@@ -129,6 +129,7 @@ function MatchesError({ error, draftId }: { error: unknown; draftId: string }) {
   }
   return (
     <section className="stack">
+      <TableBackLink draftId={draftId} />
       <h1>{PAGE_TITLE}</h1>
       {error instanceof ApiError ? (
         <p>Le partite arrivano quando il draft è finito.</p>
@@ -137,9 +138,6 @@ function MatchesError({ error, draftId }: { error: unknown; draftId: string }) {
           Non è stato possibile caricare le partite. Riprova più tardi.
         </p>
       )}
-      <Link href={`/d/${draftId}`} className="text-link">
-        Vai al tavolo
-      </Link>
     </section>
   );
 }
@@ -237,9 +235,7 @@ function MatchesScreen({
   return (
     <>
       <section className="stack">
-        <Link href={`/d/${draftId}`} className="text-link">
-          ← Tavolo
-        </Link>
+        <TableBackLink draftId={draftId} />
         <h1>{PAGE_TITLE}</h1>
       </section>
       {isPlayer && (

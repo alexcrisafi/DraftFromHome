@@ -1,12 +1,13 @@
-// Invite page /invite/:token: login first, then «Unisciti al gruppo»
+// Invite page /invite/:token: login first, then «Unisciti al playgroup»
 // (M2-T5).
 import { useState } from "react";
-import { Link, useLocation } from "wouter";
+import { useLocation } from "wouter";
+import { HomeBackLink } from "../components/BackLink";
 import { isApiError, joinInvite, type User } from "../api";
 import { LoginGate } from "../components/LoginGate";
 import { useExpireOnUnauthorized } from "../session";
 
-const TITLE = "Invito a un gruppo";
+const TITLE = "Invito a un playgroup";
 
 export function InvitePage({
   token,
@@ -20,7 +21,7 @@ export function InvitePage({
       <LoginGate
         path={`/invite/${encodeURIComponent(token)}`}
         title={TITLE}
-        text="Ti hanno invitato in un gruppo. Entra con Discord per unirti."
+        text="Ti hanno invitato in un playgroup. Entra con Discord per unirti."
       />
     );
   }
@@ -51,8 +52,9 @@ function JoinPanel({ token }: { token: string }) {
 
   return (
     <section className="stack">
+      <HomeBackLink />
       <h1>{TITLE}</h1>
-      <p>Ti hanno invitato in un gruppo.</p>
+      <p>Ti hanno invitato in un playgroup.</p>
       {error !== "invalid" && (
         <button
           className="button button-primary"
@@ -60,7 +62,7 @@ function JoinPanel({ token }: { token: string }) {
           onClick={onJoin}
           disabled={busy}
         >
-          Unisciti al gruppo
+          Unisciti al playgroup
         </button>
       )}
       {error === "invalid" && (
@@ -69,14 +71,11 @@ function JoinPanel({ token }: { token: string }) {
             Invito non valido o scaduto. Chiedi un nuovo link a chi ti ha
             invitato.
           </p>
-          <Link href="/" className="text-link">
-            Vai ai tuoi gruppi
-          </Link>
         </>
       )}
       {error === "failed" && (
         <p role="alert" className="error">
-          Non è stato possibile unirsi al gruppo. Riprova.
+          Non è stato possibile unirsi al playgroup. Riprova.
         </p>
       )}
     </section>

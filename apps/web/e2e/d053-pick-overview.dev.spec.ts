@@ -29,7 +29,7 @@ import {
 //   tap on a selected one opens it alone (D-061). In the single view
 //   «Seleziona» (unselected card) and «Deseleziona» (selected card), no
 //   aria-pressed, select or unselect the card and go straight back to the
-//   overview (AC11); «Torna alla vista d'insieme» goes back without a
+//   overview (AC11); the X «Chiudi la carta» (D-073) goes back without a
 //   change;
 // - the selected grid button has a solid outline of at least 3px in the
 //   colour of --color-primary, an outline-offset of 2 to 6px, and a white
@@ -105,8 +105,8 @@ function button(page: Page, name: string | RegExp): Locator {
 
 const selectToggle = (page: Page) => button(page, /^(Seleziona|Deseleziona)$/);
 const confirmButton = (page: Page) => button(page, "Conferma");
-const backToOverview = (page: Page) =>
-  button(page, /^Torna alla vista d.insieme$/);
+// The X «Chiudi la carta» of the single view (D-073, M10-T15-AC16).
+const backToOverview = (page: Page) => button(page, "Chiudi la carta");
 
 function frameOf(page: Page): Locator {
   return page.getByTestId("card-frame");
@@ -813,7 +813,7 @@ test.describe("D-053 «Conferma» always at the bottom", () => {
     );
     await expectOnScreen(
       backToOverview(view),
-      "«Torna alla vista d'insieme» in the single view",
+      "the X «Chiudi la carta» in the single view",
     );
     await expect(confirmButton(view)).toBeEnabled();
     await expectConfirmAtBottom(view, "in the single view");

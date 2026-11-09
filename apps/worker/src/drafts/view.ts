@@ -7,6 +7,8 @@ import type { Draft } from "./store";
 export type DraftView = {
   id: string;
   groupId: string;
+  // The name of the group, for the back link (DEV-017).
+  groupName: string;
   adminUserId: string;
   adminPlays: boolean;
   status: Draft["status"];
@@ -58,6 +60,7 @@ export function toDraftView(
   draft: Draft,
   foundCards: number,
   joined: number,
+  groupName: string,
 ): DraftView {
   const started = isStartedDraft(draft);
   const players = started ? draft.players : Math.max(joined, PLAYER_LIMITS.min);
@@ -66,6 +69,7 @@ export function toDraftView(
   return {
     id: draft.id,
     groupId: draft.groupId,
+    groupName,
     adminUserId: draft.adminUserId,
     adminPlays: draft.adminPlays === 1,
     status: draft.status,

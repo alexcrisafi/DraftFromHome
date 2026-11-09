@@ -9,12 +9,14 @@ import { DraftPage } from "./pages/DraftPage";
 import { GroupPage } from "./pages/GroupPage";
 import { HomePage } from "./pages/HomePage";
 import { InvitePage } from "./pages/InvitePage";
+import { NewGroupPage } from "./pages/NewGroupPage";
 import { MatchesPage } from "./pages/MatchesPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PickPage } from "./pages/PickPage";
 import { PoolPage } from "./pages/PoolPage";
 import { PoolsPage } from "./pages/PoolsPage";
 import { ReplayPage } from "./pages/ReplayPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { StatsPage } from "./pages/StatsPage";
 import { SessionProvider, useSession } from "./session";
 
@@ -65,6 +67,12 @@ function Routes({ user }: { user: User | null }) {
     <Switch>
       <Route path="/">
         <HomePage user={user} />
+      </Route>
+      <Route path="/gruppi/nuovo">
+        <NewGroupPage user={user} />
+      </Route>
+      <Route path="/impostazioni">
+        <SettingsPage user={user} />
       </Route>
       <Route path="/g/:id/stats">
         {(params) => (

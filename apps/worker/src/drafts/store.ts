@@ -8,6 +8,7 @@ import {
   draftPlayers,
   drafts,
   groupMembers,
+  groups,
   users,
 } from "../db/schema";
 
@@ -40,6 +41,19 @@ export async function findDraftForMember(
     .where(eq(drafts.id, draftId))
     .limit(1);
   return row?.draft;
+}
+
+// The name of a draft's group (DEV-017), for the draft responses.
+export async function findGroupName(
+  db: D1Database,
+  groupId: string,
+): Promise<string> {
+  const [row] = await drizzle(db)
+    .select({ name: groups.name })
+    .from(groups)
+    .where(eq(groups.id, groupId))
+    .limit(1);
+  return row?.name ?? "";
 }
 
 export type DraftPatch = Partial<

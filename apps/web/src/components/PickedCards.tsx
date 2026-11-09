@@ -2,8 +2,8 @@
 // M4-T3-AC7). A button «Le mie carte (N)» opens a full-screen modal dialog
 // over the current page: the caller's pool from GET /pool, ordered by colour
 // and cost (A-023), as a grid of images (D-024: the same rules as the pick)
-// or as a compact list with name and cost. «Chiudi» and Esc close it; the
-// page behind keeps its state.
+// or as a compact list with name and cost. The X «Chiudi le mie carte»
+// (D-073) and Esc close it; the page behind keeps its state.
 import { useEffect, useId, useRef, useState } from "react";
 import { getPool, isApiError } from "../api";
 import { sortPool } from "../pool-sort";
@@ -11,6 +11,7 @@ import { useExpireOnLoadError } from "../session";
 import { useLoad } from "../use-load";
 import { CardImage } from "./CardImage";
 import { CardSummary } from "./CardSummary";
+import { CloseButton } from "./CloseButton";
 
 // `compact`: the small variant, for a row next to other text.
 export function MyCardsButton({
@@ -67,16 +68,13 @@ export function PickedCardsDialog({
       <div className="picked-head">
         <div className="picked-head-row">
           <h2 id={titleId}>Le mie carte</h2>
-          <button
-            type="button"
-            className="button button-small"
+          <CloseButton
+            label="Chiudi le mie carte"
             onClick={() => {
               // Same path as Esc: close() fires the close event, then onClose.
               dialog.current?.close();
             }}
-          >
-            Chiudi
-          </button>
+          />
         </div>
         <div role="group" aria-label="Vista" className="segmented">
           <button

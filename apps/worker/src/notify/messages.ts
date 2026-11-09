@@ -213,7 +213,7 @@ export function buildChannelLinkedMessage(group: {
   groupName: string;
 }): WebhookMessage {
   return message(
-    `Canale collegato al gruppo **${safeName(group.groupName)}**. Qui arriveranno le notifiche dei draft.`,
+    `Canale collegato al playgroup **${safeName(group.groupName)}**. Qui arriveranno le notifiche dei draft.`,
     [],
   );
 }

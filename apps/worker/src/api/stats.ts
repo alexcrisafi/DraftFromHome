@@ -18,7 +18,11 @@ async function getStats(c: UserContext): Promise<Response> {
   if (group === undefined) {
     return c.json({ error: "not_found" }, 404);
   }
-  return c.json(await groupStats(c.env.DB, group.id));
+  // DEV-017: the group name, for the back link.
+  return c.json({
+    ...(await groupStats(c.env.DB, group.id)),
+    groupName: group.name,
+  });
 }
 
 // Routes under /api; the session check is done by the parent router.

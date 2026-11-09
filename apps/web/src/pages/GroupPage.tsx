@@ -12,13 +12,14 @@ import {
   type Member,
   type User,
 } from "../api";
+import { HomeBackLink } from "../components/BackLink";
 import { Avatar } from "../components/Avatar";
 import { ChannelPanel } from "../components/ChannelPanel";
 import { LoginGate } from "../components/LoginGate";
 import { DRAFT_STATUS_TEXT } from "../draft-status";
 import { displayName } from "../names";
 import { useExpireOnLoadError, useExpireOnUnauthorized } from "../session";
-import { copyText } from "../share-link";
+import { copyText, shareOrCopy } from "../share-link";
 import { useCreateDraft } from "../use-create-draft";
 import { useLoad } from "../use-load";
 
@@ -40,8 +41,8 @@ export function GroupPage({
     return (
       <LoginGate
         path={`/g/${groupId}`}
-        title="Gruppo"
-        text="Entra con Discord per vedere il gruppo."
+        title="Playgroup"
+        text="Entra con Discord per vedere il playgroup."
       />
     );
   }
@@ -63,18 +64,19 @@ function GroupLoader({ groupId, userId }: { groupId: string; userId: string }) {
     if (isApiError(group.error, 404)) {
       return (
         <section className="stack">
-          <h1>Gruppo non trovato</h1>
-          <p>Il gruppo non esiste o non ne fai parte.</p>
-          <Link href="/" className="text-link">
-            Torna ai tuoi gruppi
-          </Link>
+          <HomeBackLink />
+          <h1>Playgroup non trovato</h1>
+          <p>Il playgroup non esiste o non ne fai parte.</p>
         </section>
       );
     }
     return (
-      <p role="alert" className="error">
-        Non è stato possibile caricare il gruppo. Riprova più tardi.
-      </p>
+      <section className="stack">
+        <HomeBackLink />
+        <p role="alert" className="error">
+          Non è stato possibile caricare il playgroup. Riprova più tardi.
+        </p>
+      </section>
     );
   }
   return <GroupDetails group={group.data} userId={userId} />;
@@ -84,22 +86,20 @@ function GroupDetails({ group, userId }: { group: GroupView; userId: string }) {
   return (
     <>
       <section className="stack">
-        <Link href="/" className="text-link">
-          ← I tuoi gruppi
-        </Link>
+        <HomeBackLink />
         <h1>{group.name}</h1>
       </section>
+      <DraftList groupId={group.id} drafts={group.drafts} />
+      <Link href={`/g/${group.id}/stats`} className="text-link">
+        Statistiche
+      </Link>
       <MemberList members={group.members} ownerUserId={group.ownerUserId} />
+      <InvitePanel groupId={group.id} groupName={group.name} />
       <ChannelPanel
         groupId={group.id}
         channel={group.channel}
         canManage={group.ownerUserId === userId}
       />
-      <InvitePanel groupId={group.id} />
-      <DraftList groupId={group.id} drafts={group.drafts} />
-      <Link href={`/g/${group.id}/stats`} className="text-link">
-        Statistiche
-      </Link>
     </>
   );
 }
@@ -137,7 +137,13 @@ function MemberList({
 
 type CopyState = "idle" | "copied" | "manual";
 
-function InvitePanel({ groupId }: { groupId: string }) {
+function InvitePanel({
+  groupId,
+  groupName,
+}: {
+  groupId: string;
+  groupName: string;
+}) {
   const [invite, setInvite] = useState<Invite | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -175,12 +181,32 @@ function InvitePanel({ groupId }: { groupId: string }) {
     );
   }
 
+  // No request before the share: the link already exists (A-041).
+  function onShare(url: string): void {
+    shareOrCopy({
+      title: "DraftFromHome",
+      text: `Entra nel playgroup ${groupName}`,
+      url,
+    }).then((result) => {
+      if (result === "copied") {
+        setCopy("copied");
+      } else if (result === "copy-failed") {
+        urlInput.current?.select();
+        setCopy("manual");
+      } else {
+        setCopy("idle");
+      }
+    });
+  }
+
   return (
     <section className="stack">
       <h2>Invita amici</h2>
       {invite === null ? (
         <>
-          <p className="muted">Crea un link e mandalo a chi vuoi nel gruppo.</p>
+          <p className="muted">
+            Crea un link e mandalo a chi vuoi nel playgroup.
+          </p>
           <button
             className="button button-primary"
             type="button"
@@ -206,13 +232,24 @@ function InvitePanel({ groupId }: { groupId: string }) {
           <p className="muted">
             Valido fino al {expiryFormat.format(new Date(invite.expiresAt))}.
           </p>
-          <button
-            className="button button-primary"
-            type="button"
-            onClick={() => onCopy(invite.url)}
-          >
-            Copia link
-          </button>
+          <div className="share-row">
+            <button
+              className="button button-primary"
+              type="button"
+              onClick={() => onCopy(invite.url)}
+            >
+              Copia link
+            </button>
+            {"share" in navigator && (
+              <button
+                className="button"
+                type="button"
+                onClick={() => onShare(invite.url)}
+              >
+                Condividi
+              </button>
+            )}
+          </div>
           <p role="status" className="status">
             {copy === "copied" && "Link copiato"}
             {copy === "manual" && "Copia il link a mano: è già selezionato."}
