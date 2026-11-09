@@ -352,18 +352,18 @@ Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parall
 Design: Requisiti > Schermata del pick; Import del cubo > Immagini. Dipende da: T2. Parallelo con: T3. Test: e2e e revisione UI.
 
 - M4-T4-AC1: toccando una carta già selezionata della vista d'insieme la si vede da sola, a tutto schermo (D-061). Da lì le carte si scorrono una alla volta, con swipe e con frecce.
-- M4-T4-AC2: nella vista a carta singola il pulsante «Torna alla vista d'insieme» riporta alla griglia senza cambiare la selezione.
+- M4-T4-AC2: nella vista a carta singola la X «Chiudi la carta» (D-073, M10-T15-AC16) riporta alla griglia senza cambiare la selezione.
 - M4-T4-AC3: con pick 2 si selezionano esattamente 2 carte prima di confermare, con un tocco nella griglia o con «Seleziona»; una terza prende il posto della prima (A-053). Il pulsante di conferma è disattivato con un numero sbagliato.
 - M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo, nella vista d'insieme e senza selezione, o lo stato «in attesa». Con M10-T9 (D-059) il pacchetto successivo si apre con «Apri il prossimo pacchetto» (M10-T9-AC25).
 - M4-T4-AC5: una risposta 409 ricarica il pacchetto senza mostrare errori all'utente.
 - M4-T4-AC6: le immagini vengono solo da `cards.scryfall.io`, senza tagli né sovrapposizioni (D-024).
 - M4-T4-AC7: nella schermata del pick un pulsante «Le mie carte (N)» mostra quante carte sono state scelte finora e le apre, ordinate per colore e costo come il pool (A-023, D-049).
 - M4-T4-AC8: le carte scelte si vedono in griglia di immagini, con le stesse regole di M4-T4-AC6 (carta di testo se manca l'immagine); un interruttore passa a una lista compatta con nome e costo e ritorno. A 390×844 nessuno scroll orizzontale.
-- M4-T4-AC9: chiudendo le carte scelte («Chiudi» o Esc) si torna alla stessa vista (d'insieme o carta singola), con la stessa carta e la stessa selezione. Nessun pick inviato.
+- M4-T4-AC9: chiudendo le carte scelte (la X «Chiudi le mie carte» o Esc, D-073) si torna alla stessa vista (d'insieme o carta singola), con la stessa carta e la stessa selezione. Nessun pick inviato.
 - M4-T4-AC10: la schermata del pick si apre sempre sulla vista d'insieme: tutte le carte del pacchetto in griglia, nessuna selezione. Vale anche per il pacchetto successivo e dopo una risposta 409 (D-053).
 - M4-T4-AC11: dopo «Seleziona» si torna subito alla vista d'insieme; lo stesso dopo «Deseleziona», che toglie la selezione (D-053, D-061).
 - M4-T4-AC12: nella vista d'insieme la carta selezionata ha un contorno dello stesso viola di oggi (`--color-primary`), con qualche pixel di spazio bianco tra carta e contorno. Le carte non selezionate non hanno contorno. Con pick 2 i contorni di due carte vicine non si toccano (D-053).
-- M4-T4-AC13: «Conferma» resta visibile in basso in entrambe le viste. A 390×844, con un pacchetto da 16 carte, è nello schermo e non coperto in cima alla griglia, in fondo alla griglia e nella vista a carta singola. Nella vista a carta singola anche «Seleziona» e «Torna alla vista d'insieme» non sono coperti. Nessuno scroll orizzontale (D-053).
+- M4-T4-AC13: «Conferma» resta visibile in basso in entrambe le viste. A 390×844, con un pacchetto da 16 carte, è nello schermo e non coperto in cima alla griglia, in fondo alla griglia e nella vista a carta singola. Nella vista a carta singola anche «Seleziona» e la X «Chiudi la carta» non sono coperti. Nessuno scroll orizzontale (D-053).
 
 ### M4-T5 Draft completo end-to-end
 
@@ -600,9 +600,9 @@ Design: D-055; Integrazione Discord > Collegare il canale del gruppo, con il WAR
 - M10-T5-AC4: piano B. `PUT /api/groups/:id/webhook` chiamato da un membro non proprietario risponde 403 `forbidden`, anche con un URL valido. Nessuna chiamata a Discord e il gruppo non cambia. Un non membro riceve 404. Il proprietario ottiene lo stesso risultato di prima.
 - M10-T5-AC5: `GET /api/groups/:id` dà a ogni membro `channel` con `linked`, `status`, `guildId` e `channelId`. I due id sono `null` se il canale non è collegato o se Discord non li ha dati. Né la risposta né altre API contengono l'id o il token del webhook.
 - M10-T5-AC6: il proprietario vede il pannello «Canale Discord» come oggi: «Collega canale» o «Cambia canale», la nota sul permesso e il piano B.
-- M10-T5-AC7: con il canale collegato e gli id noti, ogni membro, proprietario compreso, vede il link «Apri il canale su Discord» verso `https://discord.com/channels/<guild_id>/<channel_id>`. Un membro non proprietario vede anche lo stato e la nota «Solo il proprietario del gruppo può cambiare il canale.», e non vede «Collega canale», «Cambia canale», il piano B né la nota sul permesso «Gestisci webhook».
+- M10-T5-AC7: con il canale collegato e gli id noti, ogni membro, proprietario compreso, vede il link «Apri il canale su Discord» verso `https://discord.com/channels/<guild_id>/<channel_id>`. Un membro non proprietario vede anche lo stato e la nota «Solo il proprietario del playgroup può cambiare il canale.», e non vede «Collega canale», «Cambia canale», il piano B né la nota sul permesso «Gestisci webhook». (testo con «playgroup» da D-069)
 - M10-T5-AC8: se `guildId` o `channelId` mancano o non sono numerici, il link non c'è e resta lo stato.
-- M10-T5-AC9: senza canale, il membro non proprietario vede «Da collegare» e «Nessun canale collegato: chiedi al proprietario del gruppo di collegarlo.» Con il canale non valido vede «Da ricollegare» e un avviso che finisce con «Chiedi al proprietario di ricollegarlo.»
+- M10-T5-AC9: senza canale, il membro non proprietario vede «Da collegare» e «Nessun canale collegato: chiedi al proprietario del playgroup di collegarlo.» Con il canale non valido vede «Da ricollegare» e un avviso che finisce con «Chiedi al proprietario di ricollegarlo.» (testo con «playgroup» da D-069)
 - M10-T5-AC10: a 390×844 nessuno scroll orizzontale. Il link è alto almeno 44 px. La pagina del membro non contiene `/api/webhooks/` né il token.
 
 ### M10-T6 Giocatori = iscritti
@@ -748,14 +748,14 @@ Design: D-061, A-053, A-056 (cambia D-053); Requisiti > Schermata del pick. Dipe
 - M10-T11-AC4: con Pick 2, toccando una carta non selezionata la si aggiunge se le selezionate sono meno di 2. Se sono già 2, la nuova prende il posto della prima scelta. Mai più di 2.
 - M10-T11-AC5: a schermo intero, su una carta selezionata, «Deseleziona» toglie la selezione e torna alla vista d'insieme. Su una carta non selezionata, «Seleziona» segue le regole di AC3 e AC4 (A-056) e torna alla vista d'insieme. «Selezionata» non c'è più.
 - M10-T11-AC6: con Pick 1 un pick si fa con due tocchi, una carta e poi «Conferma», che invia `POST /picks` con quella carta. «Conferma» resta come in M4-T4-AC13.
-- M10-T11-AC7: da tastiera ogni carta della griglia si raggiunge con Tab, e Invio o Spazio fanno lo stesso del tocco. Il nome accessibile resta «Nome» o «Nome, selezionata». Una carta selezionata ha la descrizione accessibile «Tocca di nuovo per vederla a schermo intero». Dopo «Seleziona», «Deseleziona» o «Torna alla vista d'insieme», il focus torna sulla carta nella griglia.
+- M10-T11-AC7: da tastiera ogni carta della griglia si raggiunge con Tab, e Invio o Spazio fanno lo stesso del tocco. Il nome accessibile resta «Nome» o «Nome, selezionata». Una carta selezionata ha la descrizione accessibile «Tocca di nuovo per vederla a schermo intero». Dopo «Seleziona», «Deseleziona» o la X «Chiudi la carta» (D-073), il focus torna sulla carta nella griglia.
 
 ### M10-T12 Crea gruppo solo dal menu
 
 Design: D-062, A-054 (cambia M10-T3-AC5 e la creazione del gruppo in home di M2-T5), D-035. Dipende da: M10-T3, M2-T5. Test: e2e.
 
 - M10-T12-AC1: nella home (`main`) non ci sono il titolo «Nuovo gruppo», il campo «Nome del gruppo» né il pulsante «Crea gruppo».
-- M10-T12-AC2: senza gruppi, la home dice «Non sei ancora in un gruppo: crealo dal menu ☰ o apri un link d'invito.».
+- M10-T12-AC2: senza playgroup, la home dice «Non sei ancora in un playgroup: crealo dal menu ☰ o apri un link d'invito.». (testo con «playgroup» da D-069)
 - ~~M10-T12-AC3: nel menu, «Crea gruppo» è un pulsante con `aria-expanded`. Un tocco apre, dentro il menu, il campo «Nome del gruppo» già a fuoco e il pulsante «Crea»; il menu resta aperto. Un altro tocco chiude il modulo. Ogni volta che il menu si apre, il modulo è chiuso.~~ Superato da D-065, vedi M10-T15-AC5, AC6, AC11.
 - ~~M10-T12-AC4: «Crea», o Invio nel campo, crea il gruppo con il nome senza spazi ai bordi e apre `/g/<id>` con il menu chiuso. La pagina mostra il nome del gruppo e il focus torna su ☰.~~ Superato da D-065, vedi M10-T15-AC5, AC6, AC11.
 - ~~M10-T12-AC5: con il nome vuoto o di soli spazi non parte nessuna richiesta e nel menu compare «Scrivi un nome per il gruppo.». Il campo accetta al massimo 60 caratteri. Con un errore del server o di rete il menu resta aperto, il nome resta e compare «Non è stato possibile creare il gruppo. Riprova.». Durante l'invio «Crea» è disattivato: due tocchi fanno un solo `POST`.~~ Superato da D-065, vedi M10-T15-AC5, AC6, AC11.
@@ -765,7 +765,7 @@ Design: D-062, A-054 (cambia M10-T3-AC5 e la creazione del gruppo in home di M2-
 
 Design: D-063, A-063 (cambiano M4-T3-AC4, A-011, A-017, M10-T10-AC4, AC5); Requisiti > Vista del tavolo, Barra informazioni; D-054. Dipende da: M4-T3, M10-T10, D-053. Test: e2e.
 
-- M10-T13-AC1: sotto il tavolo, per chi gioca, c'è una sola riga sempre visibile: «Pacchetto 2 di 3 · Pick 5 di 15», con i valori di `GET /table`. Con pick 2 conta le scelte (A-011). Alla barriera e a draft finito vale «Pick M di M» (A-017). La riga si aggiorna con il tavolo. Chi non gioca non ha la riga.
+- M10-T13-AC1 (la riga cambia con D-075, vedi M10-T19-AC1): sotto il tavolo, per chi gioca, c'è una sola riga sempre visibile: «Pacchetto 2 di 3 · Pick 5 di 15», con i valori di `GET /table`. Con pick 2 conta le scelte (A-011). Alla barriera e a draft finito vale «Pick M di M» (A-017). La riga si aggiorna con il tavolo. Chi non gioca non ha la riga.
 - M10-T13-AC2: la pagina non mostra più «Carte in mano», «Direzione», «verso <nome>» né «Carte prese». «Pacchetti in coda» compare solo nel dettaglio di un'altra sedia. Senza pacchetti da scegliere non ci sono «In attesa di un pacchetto» né «Scegli le carte», e la propria sedia è spenta. «Le mie carte (N)» resta (M4-T3-AC7).
 - M10-T13-AC3: accanto a ogni sedia con pacchetti in coda, verso il centro, c'è una pila con un dorso per pacchetto, al massimo 3 dorsi sovrapposti; oltre i 3 compare «+N», con N = pacchetti − 3 (1 → 1 dorso; 3 → 3 dorsi; 5 → 3 dorsi e «+2»). Con la coda vuota non si disegna niente. Il pacchetto in mano conta.
 - M10-T13-AC4: la pila è più vicina al centro del tavolo della sua sedia, e la sedia più vicina alla pila è la sua. A 390×844, con 8 giocatori, le pile non si sovrappongono tra loro, alle sedie né alle scritte al centro. Nessuno scroll orizzontale. «+N» ha contrasto almeno 4,5:1 con lo sfondo (D-054).
@@ -774,6 +774,12 @@ Design: D-063, A-063 (cambiano M4-T3-AC4, A-011, A-017, M10-T10-AC4, AC5); Requi
 - M10-T13-AC7: la propria sedia non si tocca: non è un pulsante, Tab non la raggiunge, non ha `aria-expanded` e un tocco non apre nessun dettaglio. Le altre sedie aprono e chiudono il dettaglio come prima. Chi non gioca può toccare tutte le sedie.
 - M10-T13-AC8: il riquadro chiaro del nome è largo quanto il testo più il margine interno, mai più largo della sedia. Con un nome corto non resta un pezzo di riquadro vuoto sul tavolo.
 - M10-T13-AC9: nel dettaglio di una sedia «alle 14:32» non va mai a capo tra «alle» e l'ora (spazio non separabile).
+
+### M10-T19 Pacchetto solo al centro del tavolo
+
+Design: D-075 (cambia M10-T13-AC1). Dipende da: M10-T13. Test: e2e.
+
+- M10-T19-AC1: sotto il tavolo, per chi gioca, la riga dice solo «Pick k di M», con i valori di `GET /table` come in M10-T13-AC1 (pick 2, barriera, fine draft). Non c'è più «Pacchetto r di N» nella riga; al centro del tavolo resta «Pacchetto r di N» (o «Draft finito»). Chi non gioca non ha la riga.
 
 ### M10-T14 Nome del draft
 
@@ -818,10 +824,41 @@ Parte b: «playgroup» ovunque (D-069, A-066)
 
 Parte c: indietro, chiudi e cornice (D-073, D-074)
 
-- M10-T15-AC14: ogni pagina sotto un'altra ha in alto a sinistra, prima del titolo, un solo link «← <pagina di arrivo>», con la stessa classe e lo stesso aspetto ovunque, alto almeno 44 px: «← Home» da `/g/<id>`, `/gruppi/nuovo`, `/impostazioni` e dalle pagine di errore; «← <nome del playgroup>» da `/d/<id>` e `/g/<id>/stats`; «← Tavolo» da pick, pool, mazzo, liste, partite e replay. La freccia è nascosta agli screen reader: il nome accessibile è «Torna a <pagina>». La home non ha la freccia.
-- M10-T15-AC15: spariscono i link di testo in fondo o in mezzo alla pagina «Torna al tavolo», «Torna ai tuoi gruppi», «Torna al gruppo», «Torna alla home», «Vai al tavolo»: resta solo la freccia di AC14. Nella schermata del pick la freccia «← Tavolo» sostituisce «Torna al tavolo» in alto.
+- M10-T15-AC14: ogni pagina sotto un'altra ha in alto a sinistra, prima del titolo, un solo link «← <pagina di arrivo>», con la stessa classe e lo stesso aspetto ovunque, alto almeno 44 px: «← Home» da `/g/<id>`, `/gruppi/nuovo`, `/impostazioni` e dalle pagine di errore; «← <nome del playgroup>» da `/d/<id>` e `/g/<id>/stats`; «← Tavolo» da pick, pool, mazzo, liste, partite e replay. La freccia è nascosta agli screen reader; il nome accessibile è «Torna alla home», «Torna al playgroup <nome>» o «Torna al tavolo» (A-069). Le pagine di errore sotto il tavolo (pick, pool, mazzo, partite, replay) portano a «← Tavolo»; le altre a «← Home». La pagina d'invito con sessione ha «← Home»; senza sessione nessuna freccia. La home non ha la freccia.
+- M10-T15-AC15: spariscono i link per tornare indietro in fondo o in mezzo alla pagina «Torna al tavolo», «Torna ai tuoi gruppi», «Torna al gruppo», «Torna alla home», «Vai al tavolo»: resta solo la freccia di AC14. Nella schermata del pick la freccia «← Tavolo» sostituisce «Torna al tavolo» in alto. Le azioni in avanti, come «Vai al tavolo» nella home (M10-T1-AC7), restano.
 - M10-T15-AC16: i pannelli sopra la pagina (menu ☰, «Le mie carte», la carta a schermo intero del pick) si chiudono con la stessa X in alto a destra: stesso componente, almeno 44×44 px, nome accessibile «Chiudi …» («Chiudi il menu», «Chiudi le mie carte», «Chiudi la carta»). Esc chiude il pannello e il focus torna su chi l'ha aperto. Non c'è più un pulsante con il testo «Chiudi» né «Torna alla vista d'insieme».
 - M10-T15-AC17: con il viewport più largo di 480 px il contenuto dell'app sta in una colonna centrata larga al massimo 480 px, con bordo di 1 px nel colore dei divisori, angoli di 16 px e un'ombra leggera, su uno sfondo più scuro di quello della colonna. A 390×844 la colonna non ha bordo, angoli né ombra e occupa tutta la larghezza, senza scroll orizzontale; il contrasto dei testi resta almeno 4,5:1.
+
+### M10-T16 Matita per rinominare il playgroup
+
+Design: D-068, A-065; D-035, D-055; API dell'app. Dipende da: M10-T15. Test: int, e2e.
+
+- M10-T16-AC1: `PATCH /api/groups/:id` con `{name}` cambia il nome del playgroup: toglie gli spazi ai bordi, non vuoto, massimo 60 caratteri (D-035). Risponde 200 con il playgroup aggiornato. Schema stretto: campi in più, tipo sbagliato, nome vuoto o troppo lungo danno 400 `invalid_request` e niente cambia.
+- M10-T16-AC2: solo il proprietario cambia il nome. Un membro riceve 403 `forbidden`, un non membro e un playgroup che non esiste 404 `not_found`; senza sessione 401. In ogni caso di errore niente cambia. Nessun messaggio Discord.
+- M10-T16-AC3: nella pagina del playgroup il proprietario vede accanto al nome (h1) un pulsante matita, nome accessibile «Cambia il nome», almeno 44×44 px; la matita è nascosta agli screen reader. Gli altri membri non la vedono.
+- M10-T16-AC4: un tocco sulla matita mostra al posto del titolo il campo «Nome del playgroup» con il nome attuale, già a fuoco, `maxlength=60`, e i pulsanti «Salva» e «Annulla». «Salva», o Invio, manda il `PATCH`; il titolo mostra subito il nome nuovo e il focus torna sulla matita. «Annulla», o Esc, torna al titolo senza richieste.
+- M10-T16-AC5: con il nome vuoto o di soli spazi non parte nessuna richiesta e compare «Scrivi un nome per il playgroup.». Con un errore del server o di rete il campo resta con il testo e compare «Nome non salvato. Riprova.». I messaggi sono `role="alert"`. Durante l'invio «Salva» è disattivato: due tocchi fanno un solo `PATCH`.
+- M10-T16-AC6: dopo il salvataggio il nome nuovo si vede nel menu (sezione «Playgroup»), in home («I tuoi playgroup») e nella freccia «← <nome>» delle pagine del draft e delle statistiche, dopo un ricaricamento. A 390×844 con un nome di 60 caratteri senza spazi nessuno scroll orizzontale.
+
+### M10-T17 Simboli di mana
+
+Design: D-071, A-067; D-054. Dipende da: M10-T15. Test: unit, e2e.
+
+- M10-T17-AC1: `parseManaCost(cost)` (web, pura) divide un costo come `{2}{W}{U}` in simboli. Riconosce W, U, B, R, G, C, i numeri da 0 a 20, X, gli ibridi (`{W/U}`, `{2/W}`), i phyrexiani (`{W/P}`, `{W/U/P}`), la neve `{S}`. Un simbolo che non conosce resta un pezzo di testo con le graffe. Un costo vuoto dà una lista vuota. Le carte a due facce con « // » danno due costi separati.
+- M10-T17-AC2: `manaCostLabel(cost)` dà la lettura per esteso in italiano, per esempio «2, bianco, blu»; ibridi «bianco o blu»; phyrexiani «bianco phyrexiano»; X «X»; neve «neve»; incolore «incolore».
+- M10-T17-AC3: nella vista a lista di «Le mie carte» e ovunque l'app mostra un costo (pool, mazzo, liste di tutti) il costo è una fila di simboli SVG dentro l'app, alti come il testo. Nessuna richiesta di rete per i simboli. Il testo `{W}` non si vede più, salvo per i simboli sconosciuti.
+- M10-T17-AC4: per gli screen reader il costo ha il nome di `manaCostLabel` e i singoli simboli sono nascosti. I simboli colorati si distinguono sullo sfondo chiaro (contorno o cerchio come nelle carte). A 390×844 un costo lungo (`{X}{X}{W}{W}{U}{U}{B}{B}`) non crea scroll orizzontale.
+- M10-T17-AC5: la provenienza dei glifi (font «Mana» di Andrew Gioia, SIL OFL 1.1; simboli © Wizards of the Coast) è scritta nel file dei simboli, come per D-054.
+
+### M10-T18 Filtro e ordinamento in «Le mie carte»
+
+Design: D-072, A-068; D-049, A-023. Dipende da: M10-T17. Test: unit, e2e.
+
+- M10-T18-AC1: `cardTypes(typeLine)` (web, pura) dà i tipi della faccia anteriore tra Creatura, Istantaneo, Stregoneria, Artefatto, Incantesimo, Planeswalker, Terra, Battaglia, letti dalla riga del tipo in inglese di Scryfall (Creature, Instant, Sorcery, Artifact, Enchantment, Planeswalker, Land, Battle). «Artifact Creature — Golem» dà Artefatto e Creatura.
+- M10-T18-AC2: sopra la lista di «Le mie carte» una riga di bottoni (`aria-pressed`), uno solo attivo: «Tutte (N)», poi solo i tipi presenti nel pool con il loro numero, in quest'ordine: «Creature», «Istantanei», «Stregonerie», «Artefatti», «Incantesimi», «Planeswalker», «Terre», «Battaglie». Il default è «Tutte». Una carta con più tipi compare in ognuno.
+- M10-T18-AC3: il filtro vale nella vista a lista e in quella a immagini, e resta quando si cambia vista. Si azzera quando il dialog si chiude.
+- M10-T18-AC4: due bottoni di ordinamento, «A–Z» e «Costo» (`aria-pressed`); un tocco su quello attivo torna all'ordine di oggi (A-023). «A–Z» ordina per nome (ordine italiano, senza distinguere maiuscole); «Costo» per valore di mana crescente, a parità per nome. Vale in tutte e due le viste.
+- M10-T18-AC5: a 390×844 la riga dei filtri non crea scroll orizzontale della pagina (può andare a capo o scorrere da sola); ogni bottone è alto almeno 44 px. Nessuna richiesta al server per filtrare o ordinare.
 
 
 
