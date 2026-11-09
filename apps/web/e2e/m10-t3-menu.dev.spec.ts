@@ -35,8 +35,9 @@ import {
 //     a link with visible text «Statistiche» and aria-label
 //       «Statistiche di <group name>»                    → /g/<id>/stats
 //   No other /g/ links in the menu.
-// - A link «Crea gruppo» → the home "/", menu closed, the field «Nome del
-//   gruppo» of «Nuovo gruppo» focused.
+// - A button «Crea gruppo» with aria-expanded: a tap opens, inside the menu,
+//   the field «Nome del gruppo» (D-062; the details are in M10-T12,
+//   m10-t12-create-group-menu.dev.spec.ts). The page does not change.
 // - At 390×844 no horizontal scroll; every link and button ≥ 44 px tall; Esc
 //   and «Chiudi» close the menu with the focus back on ☰ (M10-T2-AC1).
 
@@ -58,9 +59,6 @@ const MAX_GROUP_NAME_LENGTH = 60;
 // A menu taller than the screen: its last group block is at the bottom.
 const TALL_MENU_DRAFTS = 2;
 const TALL_MENU_GROUPS = 6;
-// A home taller than the screen once «I tuoi draft» and the groups load.
-const TALL_HOME_DRAFTS = 4;
-const TALL_HOME_GROUPS = 4;
 
 test.use({ timezoneId: PHONE_ZONE });
 
@@ -209,8 +207,8 @@ function inviteButton(block: Locator): Locator {
   return block.getByRole("button", { name: "Invita amici", exact: true });
 }
 
-function createGroupLink(page: Page): Locator {
-  return menuDialog(page).getByRole("link", {
+function createGroupButton(page: Page): Locator {
+  return menuDialog(page).getByRole("button", {
     name: "Crea gruppo",
     exact: true,
   });
@@ -816,7 +814,7 @@ test.describe("M10-T3 invite from the menu", () => {
 // ---- AC5 ------------------------------------------------------------------
 
 test.describe("M10-T3 create a group from the menu", () => {
-  test("M10-T3-AC5: «Crea gruppo» opens the home form with the name field focused", async ({
+  test("M10-T3-AC5: «Crea gruppo» opens the «Nome del gruppo» form inside the menu", async ({
     page,
   }) => {
     const group = await loginWithGroup(page, "m10t3_creategroup");
@@ -825,118 +823,35 @@ test.describe("M10-T3 create a group from the menu", () => {
     for (const start of starts) {
       await page.goto(start);
       await openMenu(page);
-      const link = createGroupLink(page);
-      await expect(link, `«Crea gruppo» from ${start}`).toBeVisible();
+      const button = createGroupButton(page);
+      await expect(button, `«Crea gruppo» from ${start}`).toBeVisible();
+      await expect(button).toHaveAttribute("aria-expanded", "false");
 
-      await link.click();
-      await expect
-        .poll(() => new URL(page.url()).pathname, `from ${start}`)
-        .toBe("/");
-      await expectMenuClosed(page);
-      await expect(
-        page.getByRole("heading", { name: "Nuovo gruppo", exact: true }),
-      ).toBeVisible();
-      const field = page.getByLabel("Nome del gruppo");
+      await button.click();
+      await expect(button, `open from ${start}`).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      await expect(menuDialog(page), `menu open from ${start}`).toBeVisible();
+      const field = menuDialog(page).getByRole("textbox", {
+        name: "Nome del gruppo",
+        exact: true,
+      });
+      await expect(field, `field in the menu from ${start}`).toBeVisible();
       await expect(field, `focused from ${start}`).toBeFocused();
-      await expect(field).toBeInViewport();
-    }
-  });
+      expect(new URL(page.url()).pathname, `no navigation from ${start}`).toBe(
+        start,
+      );
 
-  test("M10-T3-AC5: «Crea gruppo» focuses the name field again on every tap, without reloading", async ({
-    page,
-  }) => {
-    const group = await loginWithGroup(page, "m10t3_createagain");
-    await page.goto("/");
-    await expect(
-      page.getByRole("heading", { name: "Nuovo gruppo", exact: true }),
-    ).toBeVisible();
-    // Gone after a full reload: every tap below stays in the same page.
-    await page.evaluate("window.__sameDocument = true");
-    const field = page.getByLabel("Nome del gruppo");
-
-    async function tapCreateGroup(round: string): Promise<void> {
-      await openMenu(page);
-      await createGroupLink(page).click();
-      await expect.poll(() => new URL(page.url()).pathname, round).toBe("/");
-      await expectMenuClosed(page);
-      await expect(field, `focused, ${round}`).toBeFocused();
-      await expect(field, `on screen, ${round}`).toBeInViewport();
-      expect(
-        await page.evaluate<boolean>("window.__sameDocument === true"),
-        `no reload, ${round}`,
-      ).toBe(true);
-    }
-
-    // The user leaves the field without typing.
-    async function leaveField(): Promise<void> {
-      await field.blur();
-      await expect(field).not.toBeFocused();
-      await page.evaluate("window.scrollTo(0, 0)");
-    }
-
-    await tapCreateGroup("first tap on the home");
-    await leaveField();
-    await tapCreateGroup("second tap on the home");
-    await leaveField();
-    await tapCreateGroup("third tap on the home");
-
-    // Then to the group page through the menu, and back with «Crea gruppo».
-    await leaveField();
-    await openMenu(page);
-    await groupBlock(page, group)
-      .getByRole("link", { name: group.name, exact: true })
-      .click();
-    await page.waitForURL(`/g/${encodeURIComponent(group.id)}`);
-    await expect(page.getByRole("heading", { name: group.name })).toBeVisible();
-    await tapCreateGroup("from the group page");
-    await leaveField();
-    await tapCreateGroup("on the home after the group page");
-  });
-
-  test("M10-T3-AC5: the name field stays focused and on screen after the home lists load", async ({
-    page,
-    openContext,
-  }) => {
-    test.setTimeout(FOUR_DRAFTS_TIMEOUT_MS);
-    const busy = await loginWithDraftsAndGroups(
-      page,
-      openContext,
-      "m10t3_createtall",
-      TALL_HOME_DRAFTS,
-      TALL_HOME_GROUPS,
-    );
-    const first = busy.groups[0];
-    if (first === undefined) {
-      throw new Error("no group");
-    }
-    await page.goto(`/g/${encodeURIComponent(first.id)}`);
-    await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
-
-    await openMenu(page);
-    await createGroupLink(page).click();
-    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
-    await expectMenuClosed(page);
-
-    // The home lists have loaded: every draft and every group.
-    const myDrafts = page.getByRole("region", {
-      name: "I tuoi draft",
-      exact: true,
-    });
-    await expect(myDrafts).toBeVisible();
-    await expect(myDrafts.getByRole("listitem")).toHaveCount(TALL_HOME_DRAFTS);
-    for (const group of busy.groups) {
+      await page.keyboard.press("Escape");
+      await expectMenuClosedWithFocusBack(page);
+      // No home form any more (D-062).
       await expect(
         page
           .getByRole("main")
-          .getByRole("link", { name: group.name, exact: false }),
-      ).toBeVisible();
+          .getByRole("heading", { name: "Nuovo gruppo", exact: true }),
+      ).toHaveCount(0);
     }
-    await page.waitForLoadState("networkidle");
-
-    const field = page.getByLabel("Nome del gruppo");
-    await expect(field).toBeFocused();
-    await expectOnScreen(field, "«Nome del gruppo»");
-    await page.screenshot({ path: "test-results/m10-t3-ac5-tall-home.png" });
   });
 });
 
@@ -972,7 +887,7 @@ test.describe("M10-T3 menu layout", () => {
     const longBlock = groupBlock(page, long);
     await expect(longBlock).toBeVisible();
     await expect(groupBlock(page, first)).toBeVisible();
-    await expect(createGroupLink(page)).toBeVisible();
+    await expect(createGroupButton(page)).toBeVisible();
 
     await expectNoHorizontalScroll(page);
     await expectTappableHeights(page);

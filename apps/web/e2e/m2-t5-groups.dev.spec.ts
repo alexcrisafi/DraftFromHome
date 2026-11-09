@@ -12,8 +12,10 @@ import {
 // D-020, D-031, D-035, D-038, DEV-004, DEV-006).
 //
 // UI contract (texts in Italian):
-// - Home: the display name of the user; a form with an input labelled
-//   «Nome del gruppo» and a «Crea gruppo» button; the user's groups as links.
+// - Home: the display name of the user; the user's groups as links. A group
+//   is created from the ☰ menu (D-062, M10-T12): the button «Menu» opens the
+//   dialog «Menu», its button «Crea gruppo» opens the field «Nome del
+//   gruppo» and the button «Crea» creates the group and opens /g/<id>.
 // - Group page /g/<id>: the group name as a heading; the members as list
 //   items, the owner with «proprietario»; data-testid="channel-status" with
 //   data-linked="true|false" and «Collegato» / «Da collegare»; a
@@ -136,8 +138,16 @@ test.describe("M2-T5 create a group", () => {
     await expect(page.getByText(displayNameOf(user)).first()).toBeVisible();
     await expectFitsPhoneWidth(page);
 
-    await page.getByLabel("Nome del gruppo").fill(groupName);
-    await page.getByRole("button", { name: "Crea gruppo" }).click();
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "Menu", exact: true });
+    await expect(menu).toBeVisible();
+    await menu
+      .getByRole("button", { name: "Crea gruppo", exact: true })
+      .click();
+    await menu
+      .getByRole("textbox", { name: "Nome del gruppo", exact: true })
+      .fill(groupName);
+    await menu.getByRole("button", { name: "Crea", exact: true }).click();
 
     await expect(page).toHaveURL(UUID_PATH);
     const groupPath = pathnameOf(page);

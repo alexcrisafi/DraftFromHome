@@ -1,28 +1,17 @@
 // Home: login when logged out; when logged in the user's drafts (M10-T1,
-// D-052), the groups and «Crea gruppo» (M2-T5, DEV-006).
+// D-052) and the groups (M2-T5). A group is created from the ☰ menu
+// (D-062, M10-T12).
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "wouter";
 import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import { Link, useLocation } from "wouter";
-import {
-  createGroup,
   isApiError,
   listGroups,
   listMyDrafts,
-  MAX_GROUP_NAME_LENGTH,
   type GroupListItem,
   type MyDraft,
   type User,
 } from "../api";
 import { LoginPanel } from "../components/LoginPanel";
-import {
-  consumeCreateGroupFocus,
-  useCreateGroupFocusRequest,
-} from "../create-group-focus";
 import { myDraftHref, myDraftStateText } from "../my-drafts";
 import { useExpireOnLoadError, useExpireOnUnauthorized } from "../session";
 import { useLoad } from "../use-load";
@@ -46,34 +35,18 @@ export function HomePage({ user }: { user: User | null }) {
 }
 
 function SignedInHome({ user }: { user: User }) {
-  // The first load of each list above the form has ended (data or error):
-  // after it the form does not move any more, so a focus request from the
-  // ☰ menu can scroll the name field into view (M10-T3).
-  const [draftsSettled, setDraftsSettled] = useState(false);
-  const [groupsSettled, setGroupsSettled] = useState(false);
-  const onDraftsSettled = useCallback(() => setDraftsSettled(true), []);
-  const onGroupsSettled = useCallback(() => setGroupsSettled(true), []);
-
   return (
     <>
       <h1 className="home-visually-hidden">Home</h1>
-      <MyDrafts onSettled={onDraftsSettled} />
-      <GroupList user={user} onSettled={onGroupsSettled} />
-      <CreateGroupForm ready={draftsSettled && groupsSettled} />
+      <MyDrafts />
+      <GroupList user={user} />
     </>
   );
 }
 
-function GroupList({ user, onSettled }: { user: User; onSettled: () => void }) {
+function GroupList({ user }: { user: User }) {
   const groups = useLoad(`groups:${user.id}`, listGroups);
   useExpireOnLoadError(groups.status === "error" ? groups.error : undefined);
-  const settled = groups.status !== "loading";
-
-  useEffect(() => {
-    if (settled) {
-      onSettled();
-    }
-  }, [settled, onSettled]);
 
   return (
     <section className="stack">
@@ -86,8 +59,8 @@ function GroupList({ user, onSettled }: { user: User; onSettled: () => void }) {
       )}
       {groups.status === "ok" && groups.data.length === 0 && (
         <p className="muted">
-          Non sei ancora in nessun gruppo. Creane uno qui sotto o chiedi a un
-          amico il suo link d&apos;invito.
+          Non sei ancora in un gruppo: crealo dal menu{" "}
+          <span aria-hidden="true">☰</span> o apri un link d&apos;invito.
         </p>
       )}
       {groups.status === "ok" && groups.data.length > 0 && (
@@ -102,7 +75,7 @@ function GroupList({ user, onSettled }: { user: User; onSettled: () => void }) {
 }
 
 // The user's drafts above the groups, only when there are some (A-038).
-function MyDrafts({ onSettled }: { onSettled: () => void }) {
+function MyDrafts() {
   const [drafts, setDrafts] = useState<MyDraft[] | null>(null);
   const [failed, setFailed] = useState(false);
   const expireOn401 = useExpireOnUnauthorized();
@@ -116,20 +89,18 @@ function MyDrafts({ onSettled }: { onSettled: () => void }) {
         if (ticket.current === mine) {
           setDrafts(next);
           setFailed(false);
-          onSettled();
         }
       },
       // A failed refresh keeps the last data; the next tick tries again.
       (reason: unknown) => {
         if (ticket.current === mine) {
-          onSettled();
           if (!expireOn401(reason)) {
             setFailed(true);
           }
         }
       },
     );
-  }, [expireOn401, onSettled]);
+  }, [expireOn401]);
 
   useEffect(reload, [reload]);
   const active = drafts?.some((draft) => draft.state.kind !== "deck") ?? false;
@@ -214,73 +185,5 @@ function GroupItem({
         )}
       </Link>
     </li>
-  );
-}
-
-function CreateGroupForm({ ready }: { ready: boolean }) {
-  const [, navigate] = useLocation();
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const expireOn401 = useExpireOnUnauthorized();
-  const input = useRef<HTMLInputElement>(null);
-  const focusRequest = useCreateGroupFocusRequest();
-
-  // «Crea gruppo» of the ☰ menu (M10-T3), once per tap: on the home already
-  // open right away, on a fresh home once the lists above have loaded, so
-  // the field is not pushed off screen after the scroll.
-  useEffect(() => {
-    const element = input.current;
-    if (ready && element !== null && consumeCreateGroupFocus()) {
-      element.focus({ preventScroll: true });
-      element.scrollIntoView({ block: "center" });
-    }
-  }, [focusRequest, ready]);
-
-  function onSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (trimmed === "") {
-      setError("Scrivi un nome per il gruppo.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    createGroup(trimmed).then(
-      (group) => navigate(`/g/${group.id}`),
-      (reason: unknown) => {
-        setBusy(false);
-        if (!expireOn401(reason)) {
-          setError("Non è stato possibile creare il gruppo. Riprova.");
-        }
-      },
-    );
-  }
-
-  return (
-    <section className="stack">
-      <h2>Nuovo gruppo</h2>
-      <form className="stack" onSubmit={onSubmit} noValidate>
-        <label className="field">
-          <span className="field-label">Nome del gruppo</span>
-          <input
-            ref={input}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={MAX_GROUP_NAME_LENGTH}
-            required
-            autoComplete="off"
-          />
-        </label>
-        {error !== null && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        <button className="button button-primary" type="submit" disabled={busy}>
-          Crea gruppo
-        </button>
-      </form>
-    </section>
   );
 }

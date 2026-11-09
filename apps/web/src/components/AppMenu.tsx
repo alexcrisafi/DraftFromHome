@@ -1,21 +1,30 @@
 // The ☰ menu of every page (D-052, M10-T2, D-056): a modal drawer on the
 // right with Home, the drafts in progress, the user's groups with their
-// actions, «Crea gruppo», the time zone (A-040) and «Esci».
+// actions, «Crea gruppo» with its form in the menu (D-062, M10-T12), the
+// time zone (A-040) and «Esci».
 // The drawer is a native <dialog> opened with showModal(), mounted only while
 // open, like the picked cards dialog (D-049): every open loads the groups
 // and the drafts.
-import { useEffect, useId, useRef, useState, type Ref } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type Ref,
+} from "react";
 import { Link, useLocation } from "wouter";
 import {
+  createGroup,
   createInvite,
   isApiError,
   listGroups,
   listMyDrafts,
+  MAX_GROUP_NAME_LENGTH,
   putTimeZone,
   type GroupListItem,
   type User,
 } from "../api";
-import { requestCreateGroupFocus } from "../create-group-focus";
 import { myDraftHref, myDraftStateText } from "../my-drafts";
 import {
   browserTimeZone,
@@ -28,7 +37,7 @@ import { useCreateDraft } from "../use-create-draft";
 import { useLoad } from "../use-load";
 
 // The ☰ button plus its drawer. Focus goes back to the button when the
-// drawer closes, unless the way out moves it elsewhere («Crea gruppo»).
+// drawer closes.
 export function AppMenu({ user }: { user: User }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -122,6 +131,11 @@ export function MenuDrawer({
     navigate(`/d/${draftId}`);
   }
 
+  function onGroupCreated(groupId: string): void {
+    close();
+    navigate(`/g/${encodeURIComponent(groupId)}`);
+  }
+
   function onLogout(): void {
     setBusy(true);
     logout().catch(() => setBusy(false));
@@ -212,20 +226,7 @@ export function MenuDrawer({
               />
             ))
           )}
-          <Link
-            href="/"
-            className="menu-link menu-create-group"
-            onClick={() => {
-              // The focus goes to the name field of «Nuovo gruppo».
-              close(false);
-              requestCreateGroupFocus();
-            }}
-          >
-            <span className="menu-plus" aria-hidden="true">
-              +
-            </span>
-            Crea gruppo
-          </Link>
+          <CreateGroupSection onCreated={onGroupCreated} />
         </nav>
         <TimeZoneSection user={user} />
         <div className="menu-footer">
@@ -380,6 +381,111 @@ function MenuGroup({
         >
           Non è stato possibile creare il draft. Riprova.
         </p>
+      )}
+    </div>
+  );
+}
+
+// «Crea gruppo» (D-062, A-054): a disclosure button that opens, inside the
+// menu, the name field and «Crea». The drawer is mounted only while open,
+// so every open starts with the form closed. Errors keep the menu open and
+// the typed name.
+function CreateGroupSection({
+  onCreated,
+}: {
+  onCreated: (groupId: string) => void;
+}) {
+  const formId = useId();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  // Guards a second submit before the disabled state renders.
+  const sending = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const expireOn401 = useExpireOnUnauthorized();
+  const form = useRef<HTMLFormElement>(null);
+
+  // The form opens at the bottom of a possibly tall drawer: on open, and
+  // when a message pushes «Crea» down, the whole form scrolls into view.
+  // After the autofocus, so this scroll wins.
+  useEffect(() => {
+    if (open) {
+      form.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [open, error]);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (sending.current) {
+      return;
+    }
+    const trimmed = name.trim();
+    if (trimmed === "") {
+      setError("Scrivi un nome per il gruppo.");
+      return;
+    }
+    sending.current = true;
+    setBusy(true);
+    setError(null);
+    createGroup(trimmed).then(
+      (group) => onCreated(group.id),
+      (reason: unknown) => {
+        sending.current = false;
+        setBusy(false);
+        if (!expireOn401(reason)) {
+          setError("Non è stato possibile creare il gruppo. Riprova.");
+        }
+      },
+    );
+  }
+
+  return (
+    <div className="menu-create">
+      <button
+        type="button"
+        className="menu-link menu-create-group"
+        aria-expanded={open}
+        // Only while the form exists: it is not in the DOM when closed.
+        aria-controls={open ? formId : undefined}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="menu-plus" aria-hidden="true">
+          +
+        </span>
+        Crea gruppo
+      </button>
+      {open && (
+        <form
+          ref={form}
+          id={formId}
+          className="menu-create-form"
+          onSubmit={onSubmit}
+          noValidate
+        >
+          <label className="field">
+            <span className="field-label">Nome del gruppo</span>
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={MAX_GROUP_NAME_LENGTH}
+              required
+              autoComplete="off"
+              autoFocus
+            />
+          </label>
+          {error !== null && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={busy}
+          >
+            Crea
+          </button>
+        </form>
       )}
     </div>
   );
