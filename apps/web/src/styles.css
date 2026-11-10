@@ -1760,3 +1760,14 @@ html:has(dialog[open]) {
   font-size: var(--font-sm);
   color: var(--color-text);
 }
+
+.group-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.group-row select {
+  width: auto;
+  flex: none;
+}
