@@ -18,6 +18,10 @@ export type D1SpyHooks = {
   // Runs before each real batch() with the SQL of its statements and the
   // real binding, for example to write a competing row first.
   beforeBatch?: (sqls: readonly string[], real: D1Database) => Promise<void>;
+  // Runs before each statement executed on its own (run, all, first, raw)
+  // with its SQL and the real binding, for example to commit a competing
+  // pick right before a guarded UPDATE (M10-T9-AC9).
+  beforeStatement?: (sql: string, real: D1Database) => Promise<void>;
 };
 
 export type D1Spy = {
@@ -53,6 +57,17 @@ export function spyD1(real: D1Database, hooks: D1SpyHooks = {}): D1Spy {
           return value;
         }
         if (EXEC_METHODS.has(prop)) {
+          const { beforeStatement } = hooks;
+          if (beforeStatement !== undefined) {
+            return async (...args: unknown[]): Promise<unknown> => {
+              await beforeStatement(sql, real);
+              calls.push({ sql, batch: null, params });
+              return (value as (...a: unknown[]) => unknown).apply(
+                target,
+                args,
+              );
+            };
+          }
           return (...args: unknown[]): unknown => {
             calls.push({ sql, batch: null, params });
             return (value as (...a: unknown[]) => unknown).apply(target, args);
@@ -107,6 +122,11 @@ export function isPicksInsert(sql: string): boolean {
   return /\binsert\b(?:\s+or\s+\w+)?\s+into\s+["`[]?picks["`\]]?(?=[\s(])/i.test(
     sql,
   );
+}
+
+// An UPDATE of the draft_players table (raw SQL or Drizzle, quoted or not).
+export function isDraftPlayersUpdate(sql: string): boolean {
+  return /\bupdate\s+["`[]?draft_players["`\]]?(?=\s)/i.test(sql);
 }
 
 // An UPDATE of the drafts table.

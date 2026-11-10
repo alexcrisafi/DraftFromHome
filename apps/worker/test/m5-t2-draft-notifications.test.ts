@@ -391,11 +391,13 @@ describe("M5-T2 webhook errors", () => {
       postPick(f, 0, recorder.deps),
     );
 
-    // The usual answer: seat 0's next pack (the one seat 2 passed).
+    // The usual answer (D-059, M10-T9-AC11): the pick is done and the next
+    // pack (the one seat 2 passed) waits in the queue, unopened.
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
-      seatPickNo: 2,
-      pack: { round: 1, pickNo: 2 },
+      pack: null,
+      picked: { seatPickNo: 1, autopicked: false },
+      queued: 1,
     });
     const rows = await dbLog(f);
     expect(rows).toHaveLength(f.log.length + 1);
@@ -428,7 +430,11 @@ describe("M5-T2 webhook errors", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ seatPickNo: 2 });
+    // D-059, M10-T9-AC11: the pick is done; the next pack waits unopened.
+    expect(await res.json()).toMatchObject({
+      pack: null,
+      picked: { seatPickNo: 1, autopicked: false },
+    });
     expect(await dbLog(f)).toHaveLength(f.log.length + 1);
     expect(recorder.executeWebhookCalls()).toHaveLength(1);
     expect(

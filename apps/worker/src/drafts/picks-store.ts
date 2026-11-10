@@ -155,6 +155,14 @@ export async function commitPick(
            = players * packs_per_player * pack_size`,
     )
     .bind(draft.id, now);
+  // The pick closes the open pack: the next one opens on GET /pack
+  // (M10-T9, DEV-015). open_pick_no stays.
+  const closeTimer = db
+    .prepare(
+      `UPDATE draft_players SET opened_at = NULL
+       WHERE draft_id = ? AND seat_no = ? AND open_pick_no = ?`,
+    )
+    .bind(draft.id, rows[0]?.seatNo ?? -1, rows[0]?.seatPickNo ?? -1);
   try {
     await db.batch([
       ...rows.map((row) =>
@@ -170,6 +178,7 @@ export async function commitPick(
           row.createdAt,
         ),
       ),
+      closeTimer,
       done,
       ...(matchRows.length > 0
         ? [insertMatchesStatement(db, draft.id, matchRows)]

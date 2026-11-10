@@ -440,7 +440,18 @@ export type PackResponse =
         picksPerPass: number;
         cards: PackCard[];
       };
+      // The timer of the open pack, server clock (M10-T9, D-059).
+      openedAt: number;
+      deadline: number;
+      now: number;
     };
+
+// What POST /picks answers: no cards, the next pack opens with GET /pack.
+export type PickedResponse = {
+  pack: null;
+  picked: { seatPickNo: number; autopicked: boolean };
+  queued: number;
+};
 
 export type PickInput = { seatPickNo: number; cardIdxs: number[] };
 
@@ -451,8 +462,8 @@ export function getPack(draftId: string): Promise<PackResponse> {
 export function postPick(
   draftId: string,
   pick: PickInput,
-): Promise<PackResponse> {
-  return request<PackResponse>(
+): Promise<PickedResponse> {
+  return request<PickedResponse>(
     "POST",
     `/api/drafts/${segment(draftId)}/picks`,
     pick,

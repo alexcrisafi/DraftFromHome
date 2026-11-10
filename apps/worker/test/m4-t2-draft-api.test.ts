@@ -51,7 +51,8 @@ import {
 //   {cardIdx, name, manaCost, typeLine, cmc, colors (array), imageUrl,
 //   backImageUrl} from cube_cards.
 // - POST /api/drafts/:id/picks (player), strict body {seatPickNo, cardIdxs}:
-//   200 with the same shape as /pack, from the new state. The rows go into
+//   200 with the same shape as /pack, from the new state (since D-059 and
+//   DEV-015, M10-T9-AC11: {pack: null, picked, queued}). The rows go into
 //   picks in ONE batch() with the conditional update to done (status done +
 //   finished_at when the pick count is players × packs × size, counted in
 //   SQL, so it holds with parallel picks).
@@ -277,6 +278,27 @@ function expectedPack(f: Fixture, state: DraftState, seatNo: number): PackBody {
       picksPerPass,
       cards: pack.cards.map((cardIdx) => cardView(cardByIdx(f, cardIdx))),
     },
+  };
+}
+
+// D-059/DEV-015 (M10-T9-AC10): with a pack, /pack also has openedAt,
+// deadline and now. M4-T2 checks the rest; the timer fields are tested in
+// m10-t9-timer-api.test.ts.
+function withoutTimer(body: PackBody): PackBody {
+  const copy: Record<string, unknown> = { ...body };
+  delete copy.openedAt;
+  delete copy.deadline;
+  delete copy.now;
+  return copy as PackBody;
+}
+
+// D-059/DEV-015 (M10-T9-AC11): a 200 POST /picks no longer carries the next
+// pack: it says which decision was taken and how many packs wait.
+function expectedPicked(state: DraftState, seatNo: number, seatPickNo: number) {
+  return {
+    pack: null,
+    picked: { seatPickNo, autopicked: false },
+    queued: at(state.seats, seatNo).queue.length,
   };
 }
 
@@ -558,7 +580,7 @@ describe("M4-T2 GET /pack", () => {
         await getPack(at(f.players, seatNo), f.draftId),
         `seat ${String(seatNo)}`,
       );
-      expect(body, `seat ${String(seatNo)}`).toEqual(
+      expect(withoutTimer(body), `seat ${String(seatNo)}`).toEqual(
         expectedPack(f, state, seatNo),
       );
       expectNoCards(body, notFound, `seat ${String(seatNo)} not found`);
@@ -746,7 +768,7 @@ describe("M4-T2 POST /picks", () => {
         await getPack(player, f.draftId),
         `pack ${String(k)}`,
       );
-      expect(packBody).toEqual(expectedPack(f, state, seatNo));
+      expect(withoutTimer(packBody)).toEqual(expectedPack(f, state, seatNo));
       if (packBody.pack === null) {
         throw new Error(`seat ${String(seatNo)} should hold a pack`);
       }
@@ -766,9 +788,9 @@ describe("M4-T2 POST /picks", () => {
       const before = Date.now();
       const res = await postPickVia(spy.db, player, f.draftId, request);
       const after = Date.now();
-      const body = await okJson<PackBody>(res, `pick ${String(k)}`);
-      expect(body, `pick ${String(k)}`).toEqual(
-        expectedPack(f, outcome.state, seatNo),
+      const body = await okJson<unknown>(res, `pick ${String(k)}`);
+      expect(body, `pick ${String(k)}`).toStrictEqual(
+        expectedPicked(outcome.state, seatNo, request.seatPickNo),
       );
 
       // The new rows: all fields as the engine built them.
@@ -870,7 +892,15 @@ describe("M4-T2 POST /picks", () => {
       cardIdxs: [...head(state, x)],
     });
     const after = Date.now();
-    expect(await okJson<PackBody>(res)).toStrictEqual({ pack: null });
+    // D-059/DEV-015 (M10-T9-AC11): the PickedBody, nothing left in queue.
+    expect(await okJson<unknown>(res)).toStrictEqual({
+      pack: null,
+      picked: {
+        seatPickNo: at(state.seats, x).decisions + 1,
+        autopicked: false,
+      },
+      queued: 0,
+    });
     expect(injected).toBe(true);
 
     expect(await pickCount(f.draftId)).toBe(total);
@@ -1006,8 +1036,10 @@ describe("M4-T2 POST /picks", () => {
     }
     expect(await pickCount(f.draftId)).toBe(0);
     expect(
-      await okJson<PackBody>(await getPack(at(f.players, 0), f.draftId)),
-    ).toEqual(packBefore);
+      withoutTimer(
+        await okJson<PackBody>(await getPack(at(f.players, 0), f.draftId)),
+      ),
+    ).toEqual(withoutTimer(packBefore));
   });
 
   it("M4-T2-AC4: a wrong number of cards answers 400 WRONG_PICK_COUNT and writes nothing", async () => {
@@ -1194,20 +1226,22 @@ describe("M4-T2 privacy", () => {
     const bCards = head(state, 1).map((idx) => cardByIdx(f, idx));
     const aCards = head(state, 0);
     const bPackBefore = await okJson<PackBody>(await getPack(b, f.draftId));
-    expect(bPackBefore).toEqual(expectedPack(f, state, 1));
+    expect(withoutTimer(bPackBefore)).toEqual(expectedPack(f, state, 1));
 
     // A's own pack, whatever the query string says.
     const own = await okJson<PackBody>(await getPack(a, f.draftId));
-    expect(own).toEqual(expectedPack(f, state, 0));
+    expect(withoutTimer(own)).toEqual(expectedPack(f, state, 0));
     for (const query of [
       "?seatNo=1",
       `?userId=${encodeURIComponent(b.userId)}`,
       `?seatNo=1&userId=${encodeURIComponent(b.userId)}&seat=1`,
     ]) {
       expect(
-        await okJson<PackBody>(await getPack(a, f.draftId, query)),
+        withoutTimer(
+          await okJson<PackBody>(await getPack(a, f.draftId, query)),
+        ),
         query,
-      ).toEqual(own);
+      ).toEqual(withoutTimer(own));
     }
 
     // Extra keys in the pick body are rejected, nothing written.
@@ -1235,9 +1269,9 @@ describe("M4-T2 privacy", () => {
       { error: "invalid_request", code: "CARD_NOT_IN_PACK" },
     );
     expect(await pickCount(f.draftId)).toBe(0);
-    expect(await okJson<PackBody>(await getPack(b, f.draftId))).toEqual(
-      bPackBefore,
-    );
+    expect(
+      withoutTimer(await okJson<PackBody>(await getPack(b, f.draftId))),
+    ).toEqual(withoutTimer(bPackBefore));
 
     // A's responses never carry B's cards.
     const bodies: [string, unknown][] = [
@@ -1262,9 +1296,9 @@ describe("M4-T2 privacy", () => {
       expectNoCards(body, bCards, `A ${label}`);
     }
     // A's pack went behind B's head: B still sees the same head.
-    expect(await okJson<PackBody>(await getPack(b, f.draftId))).toEqual(
-      bPackBefore,
-    );
+    expect(
+      withoutTimer(await okJson<PackBody>(await getPack(b, f.draftId))),
+    ).toEqual(withoutTimer(bPackBefore));
 
     // A member without a seat reads no pack and picks nothing.
     await expectJsonError(await getPack(f.member, f.draftId), 403, {

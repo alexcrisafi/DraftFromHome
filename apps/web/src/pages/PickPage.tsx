@@ -130,18 +130,6 @@ function PickScreen({ draftId }: { draftId: string }) {
     [draftId, handleError],
   );
 
-  const apply = useCallback(
-    (body: PackResponse) => {
-      const current = ++ticket.current;
-      if (body.pack === null) {
-        showNoPack(current);
-        return;
-      }
-      setScreen({ kind: "pack", body });
-    },
-    [showNoPack],
-  );
-
   const load = useCallback(() => {
     const current = ++ticket.current;
     getPack(draftId).then(
@@ -229,7 +217,6 @@ function PickScreen({ draftId }: { draftId: string }) {
           key={screen.body.seatPickNo}
           draftId={draftId}
           body={screen.body}
-          onPicked={apply}
           onReload={load}
           onError={handleError}
         />
@@ -240,13 +227,11 @@ function PickScreen({ draftId }: { draftId: string }) {
 function PackView({
   draftId,
   body,
-  onPicked,
   onReload,
   onError,
 }: {
   draftId: string;
   body: PackBody;
-  onPicked: (body: PackResponse) => void;
   onReload: () => void;
   onError: (reason: unknown) => boolean;
 }) {
@@ -357,14 +342,10 @@ function PackView({
     setBusy(true);
     setMessage(null);
     postPick(draftId, { seatPickNo, cardIdxs: [...selected] }).then(
-      (answer) => {
+      () => {
         setBusy(false);
-        if (answer.pack === null) {
-          // D-040: an empty answer is read again from /pack.
-          onReload();
-          return;
-        }
-        onPicked(answer);
+        // D-059: the answer has no cards, the next pack is read from /pack.
+        onReload();
       },
       (reason: unknown) => {
         setBusy(false);

@@ -192,7 +192,12 @@ describe("M7-T1 matches at the end of the draft", () => {
       f.draftId,
       pickBody(f, state, last),
     );
-    expect(await okJson(res, "last pick")).toStrictEqual({ pack: null });
+    // D-059/DEV-015 (M10-T9-AC11): the pick answer is the PickedBody; its
+    // exact shape is tested in m10-t9-timer-api.test.ts.
+    expect(await okJson(res, "last pick")).toMatchObject({
+      pack: null,
+      queued: 0,
+    });
     expect(await draftStatus(f.draftId)).toBe("done");
 
     await expectFreshMatches(f);
@@ -272,7 +277,8 @@ describe("M7-T1 matches at the end of the draft", () => {
       f.draftId,
       pickBody(f, state, x),
     );
-    expect(await okJson(res)).toStrictEqual({ pack: null });
+    // D-059/DEV-015 (M10-T9-AC11): the PickedBody (see above).
+    expect(await okJson(res)).toMatchObject({ pack: null, queued: 0 });
     expect(injected).toBe(true);
     expect(await draftStatus(f.draftId)).toBe("done");
     await expectFreshMatches(f);

@@ -2,7 +2,13 @@
 // server, API dell'app, Permessi e sicurezza; D-033, D-040). Checks in
 // guardStartedDraft; the seat check is for pack and picks only. The player
 // is always the caller: no request field chooses the seat.
-import { applyPick, infoBar, replay, tableView } from "@mtg-draft/engine";
+import {
+  applyPick,
+  infoBar,
+  packView,
+  replay,
+  tableView,
+} from "@mtg-draft/engine";
 import { DRAFT_CONFIG_LIMITS } from "@mtg-draft/shared";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
@@ -10,7 +16,8 @@ import type { UserEnv } from "../auth/require-user";
 import { runInBackground } from "../background";
 import { engineErrorResponse } from "../drafts/engine-http";
 import { commitPick } from "../drafts/picks-store";
-import { loadPlay, seatPackBody } from "../drafts/play";
+import { loadPlay, pickedBody, seatPackBody } from "../drafts/play";
+import { openPack } from "../drafts/timer-store";
 import { guardStartedDraft, requireSeat } from "../drafts/guard";
 import { newMatchRows } from "../matches/schedule";
 import { committedPickNotices } from "../notify/draft-events";
@@ -62,7 +69,19 @@ async function getPack(c: UserContext): Promise<Response> {
   if (!state.ok) {
     return engineErrorResponse(c, state.error);
   }
-  return c.json(await seatPackBody(c.env.DB, draft.id, state.value, seatNo));
+  // Only a head pack is opened; without one nothing is written (D-059).
+  const view = packView(state.value, seatNo);
+  if (!view.ok) {
+    return engineErrorResponse(c, view.error);
+  }
+  const now = Date.now();
+  const timer =
+    view.value.pack === null
+      ? ({ state: "closed" } as const)
+      : await openPack(c.env.DB, draft.id, seatNo, view.value.seatPickNo, now);
+  return c.json(
+    await seatPackBody(c.env.DB, draft.id, state.value, seatNo, timer, now),
+  );
 }
 
 // POST /drafts/:id/picks (design: Pick: procedura del server).
@@ -107,7 +126,7 @@ function postPicks(events: DraftEventsFactory) {
         committedPickNotices(c.env.DB, draft, decision),
       ),
     );
-    return c.json(await seatPackBody(c.env.DB, draft.id, state, seatNo));
+    return c.json(pickedBody(state, seatNo, body.data.seatPickNo, false));
   };
 }
 
