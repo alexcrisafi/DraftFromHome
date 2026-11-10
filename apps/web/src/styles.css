@@ -1777,3 +1777,47 @@ html:has(dialog[open]) {
   width: auto;
   flex: none;
 }
+
+/* D-077: «Elimina draft». */
+
+.button-danger {
+  border-color: var(--color-error);
+  background: var(--color-error);
+  color: var(--color-primary-text);
+}
+
+/* On the page the action is outlined, so it does not compete with the
+   main actions; the filled red stays on «Elimina» in the dialog. */
+.button-danger-outline {
+  border-color: var(--color-error);
+  background: transparent;
+  color: var(--color-error);
+}
+
+.delete-dialog {
+  width: calc(100% - 2 * var(--space-4));
+  max-width: var(--max-width);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  overflow-x: hidden;
+}
+
+.delete-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.delete-dialog h2 {
+  overflow-wrap: anywhere;
+}
+
+.delete-dialog-actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.delete-dialog-actions .button {
+  flex: 1;
+}

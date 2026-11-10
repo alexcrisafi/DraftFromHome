@@ -21,6 +21,7 @@ import {
   isCubeImportPending,
   WAIT_FOR_IMPORT_TEXT,
 } from "../components/CubePanel";
+import { DeleteDraftDialog } from "../components/DeleteDraftDialog";
 import { DraftNameForm } from "../components/DraftNameForm";
 import { DraftTable } from "../components/DraftTable";
 import { LobbyPanel } from "../components/LobbyPanel";
@@ -205,6 +206,7 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
           isAdmin={isAdmin}
         />
       )}
+      {isAdmin && <DeleteDraftDialog draft={draft} />}
     </>
   );
 }

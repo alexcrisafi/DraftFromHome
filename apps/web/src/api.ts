@@ -361,6 +361,11 @@ export function leaveDraft(draftId: string): Promise<DraftPlayer[]> {
   );
 }
 
+// Admin only (D-077). 204 when deleted, 404 when already gone.
+export function deleteDraft(draftId: string): Promise<void> {
+  return request<void>("DELETE", `/api/drafts/${segment(draftId)}`);
+}
+
 // Admin only. The view of the started draft.
 export function startDraft(draftId: string): Promise<DraftView> {
   return request<DraftView>("POST", `/api/drafts/${segment(draftId)}/start`);
