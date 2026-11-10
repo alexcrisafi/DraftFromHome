@@ -70,6 +70,7 @@ Quando ti fermi, scrivi ad Alex un riepilogo breve: cosa è fatto, cosa blocca, 
 | `npm run test:e2e` | Test end-to-end, viewport 390×844 |
 | `npm run db:reset` | Ricrea il D1 locale |
 | `npm run ac:coverage` | Controlla che ogni AC dei task `done` abbia un test |
+| `scripts/deploy.sh [commit]` | Deploy su Cloudflare (solo Alex, mai gli agenti): build in un worktree, migrazioni D1 con conferma, deploy, controllo di `/api/health` |
 
 I comandi esistono dopo la milestone M0.
 
