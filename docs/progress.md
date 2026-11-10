@@ -82,7 +82,7 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M10-T29 | Replay solo a torneo finito | done | fe4dbf5 | D-086. A draft finito ognuno vede i propri pick; tutti a torneo finito (tutte le partite con un risultato, «non giocata» compresa). |
 | M10-T30 | Contapunti delle partite | todo (v2) | | D-087. Rimandato alla v2 (Alex, 10/11: la prossima settimana). |
 | M10-T31 | Tavolo: solo avatar, fumetto al tocco, via lo stato | done | 9341b2f | D-089, A-075, A-076. Sedie senza nome; tocco su un avatar apre un fumetto (nome e turno, «Tu» per sé) che si chiude da solo dopo 4 s; via il dettaglio sotto il tavolo e il chip dello stato col tavolo. |
-| M10-T32 | Partite da giocare in home | done | | D-090, A-079. Stato `matches` in `/me/drafts`: «Partita da giocare contro Marco» / «Partite da giocare: N» con «Partite». |
+| M10-T32 | Partite da giocare in home | done | 165c6ae | D-090, A-079. Stato `matches` in `/me/drafts`: «Partita da giocare contro Marco» / «Partite da giocare: N» con «Partite». |
 | M10-T33 | Via il menu ☰ | todo | | D-091. |
 | M10-T34 | «Partite»: una lista sola | done | c9305a2 | D-092. Una lista per turno, «Tu» in grassetto nelle proprie partite, «Classifica» in fondo. |
 | M10-T35 | Risultati e classifica su Discord | todo | | D-093. |
