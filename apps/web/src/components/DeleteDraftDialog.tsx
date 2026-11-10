@@ -119,18 +119,18 @@ export function DeleteDraftDialog({ draft }: { draft: DraftView }) {
             <div className="delete-dialog-actions">
               <button
                 type="button"
-                className="button"
-                onClick={() => dialog.current?.close()}
-              >
-                Annulla
-              </button>
-              <button
-                type="button"
                 className="button button-danger"
                 disabled={busy || !isDeleteConfirmed(text)}
                 onClick={onDelete}
               >
                 Elimina
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={() => dialog.current?.close()}
+              >
+                Annulla
               </button>
             </div>
           </div>
