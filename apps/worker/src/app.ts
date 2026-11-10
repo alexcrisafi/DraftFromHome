@@ -76,7 +76,7 @@ export function createApp(deps: AppDeps = {}) {
   api.route("/", draftPoolRoutes());
   api.route("/", draftDeckRoutes());
   api.route("/", draftReplayRoutes());
-  api.route("/", matchRoutes());
+  api.route("/", matchRoutes(externalFetch, deps.sleep));
   api.route("/", statsRoutes());
   api.post(
     "/drafts/:id/import",

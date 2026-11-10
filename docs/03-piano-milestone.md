@@ -908,6 +908,15 @@ D-090. Dipende da: M10-T1, M7-T1. Test: int, e2e.
 - M10-T32-AC3: una partita con risultato (anche «non giocata») non conta. Quando l'ultima partita dell'utente ha un risultato, la home torna a «Draft finito» verso il mazzo.
 - M10-T32-AC4: il nome dell'avversario passa da `displayName` come gli altri nomi; nessun dato di altri draft o gruppi.
 
+### M10-T35 Risultati e classifica su Discord
+
+D-093. Dipende da: M7-T2, M7-T3, M5-T2. Test: unit, int.
+
+- M10-T35-AC1: quando un giocatore inserisce un risultato, il canale del gruppo riceve «Risultato: **Marco** 2–1 **Luca** (Turno 1)»; «non giocata» dà «Partita non giocata: **Marco** – **Luca** (Turno 1)». Quando l'admin lo cambia: «Risultato corretto: …» con lo stesso formato.
+- M10-T35-AC2: sotto, la classifica parziale in un blocco di codice, una riga per giocatore nell'ordine della classifica: posizione, nome (allineato), punti, vittorie-sconfitte-pareggi (per esempio `1. Marco   3 pt  1-0-0`).
+- M10-T35-AC3: con l'ultimo risultato del torneo il messaggio è invece «Torneo finito! Vince **Marco**. Il replay è aperto.», con la classifica finale e il link a «Partite».
+- M10-T35-AC4: nessuna menzione (`allowed_mentions` vuoto); i nomi passano da `safeName`; il token del webhook non va mai nei log né nelle risposte. Notte silenziosa come gli altri messaggi del draft (A-042). Un errore del webhook o un canale non collegato non annullano il risultato. Il messaggio parte in background e una sola volta per ogni salvataggio.
+
 ### M10-T14 Nome del draft
 
 Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messaggi nel canale; DEV-016. Dipende da: M3-T2, M10-T1, M10-T3, M10-T8. Test: unit, int, e2e.

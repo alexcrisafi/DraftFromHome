@@ -66,6 +66,17 @@ export function safeName(name: string): string {
     .replaceAll("@", `@${ZERO_WIDTH_SPACE}`);
 }
 
+// Inside a code block Markdown does not render: the plain name, backticks
+// removed (the fence cannot be closed), control characters as spaces, cut
+// like safeName.
+function blockName(name: string): string {
+  const clean = name.replace(/`/g, "").replace(/\p{Cc}/gu, " ");
+  const chars = [...clean];
+  return chars.length > MAX_NAME_LENGTH
+    ? `${chars.slice(0, MAX_NAME_LENGTH - 1).join("")}…`
+    : clean;
+}
+
 function message(content: string, users: string[]): WebhookMessage {
   return { content, allowed_mentions: { parse: [], users } };
 }
@@ -252,4 +263,71 @@ export function buildChannelLinkedMessage(group: {
     `Canale collegato al playgroup **${safeName(group.groupName)}**. Qui arriveranno le notifiche dei draft.`,
     [],
   );
+}
+
+// The result of a match and the standings (M10-T35, D-093). Pure; the caller
+// applies silentAtNight.
+export type ResultMessageInput = {
+  kind: "reported" | "corrected";
+  match: {
+    round: number;
+    homeUserId: string;
+    awayUserId: string;
+    status: "reported" | "not_played";
+    gamesHome: number | null;
+    gamesAway: number | null;
+  };
+  names: ReadonlyMap<string, string>;
+  standings: readonly {
+    rank: number;
+    userId: string;
+    points: number;
+    matchesWon: number;
+    matchesLost: number;
+    matchesDrawn: number;
+  }[];
+  // This save ended the tournament.
+  done: boolean;
+  // `${baseUrl}/d/${id}/matches`
+  link: string;
+};
+
+function joinNames(names: string[]): string {
+  const bold = names.map((n) => `**${n}**`);
+  const last = bold.pop() ?? "";
+  return bold.length === 0 ? last : `${bold.join(", ")} e ${last}`;
+}
+
+export function buildResultMessage(input: ResultMessageInput): WebhookMessage {
+  const { kind, match, names, standings, done, link } = input;
+  const nameOf = (id: string) => names.get(id) ?? "";
+  const home = safeName(nameOf(match.homeUserId));
+  const away = safeName(nameOf(match.awayUserId));
+  const turn = `(Turno ${String(match.round)})`;
+  const played = match.status === "reported";
+  const score = `${String(match.gamesHome ?? 0)}–${String(match.gamesAway ?? 0)}`;
+  let head: string;
+  if (done) {
+    const winners = standings
+      .filter((row) => row.rank === 1)
+      .map((row) => safeName(nameOf(row.userId)));
+    head = `Torneo finito! ${winners.length > 1 ? "Vincono" : "Vince"} ${joinNames(winners)}. Il replay è aperto.`;
+  } else if (played) {
+    head = `${kind === "corrected" ? "Risultato corretto:" : "Risultato:"} **${home}** ${score} **${away}** ${turn}`;
+  } else {
+    head = `${kind === "corrected" ? "Risultato corretto: partita non giocata," : "Partita non giocata:"} **${home}** – **${away}** ${turn}`;
+  }
+  const shown = standings.map((row) => blockName(nameOf(row.userId)));
+  const nameWidth = Math.max(0, ...shown.map((n) => [...n].length));
+  const pointsWidth = Math.max(
+    0,
+    ...standings.map((row) => String(row.points).length),
+  );
+  const rows = standings.map((row, i) => {
+    const name = shown[i] ?? "";
+    const padded = name + " ".repeat(nameWidth - [...name].length);
+    return `${String(row.rank)}. ${padded}  ${String(row.points).padStart(pointsWidth)} pt  ${String(row.matchesWon)}-${String(row.matchesLost)}-${String(row.matchesDrawn)}`;
+  });
+  const block = `\n\`\`\`\n${rows.join("\n")}\n\`\`\``;
+  return message(`${head}${block}${done ? `\n[Partite](${link})` : ""}`, []);
 }

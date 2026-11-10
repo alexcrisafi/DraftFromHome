@@ -196,6 +196,7 @@ Domande aperte per Alex. Fino alla risposta, gli agenti implementano l'assunzion
 | A-077 | D-094: a che ora il promemoria delle partite? | Provvisoria (10/11): alle 18:00 ora italiana (Europe/Rome), martedì e sabato. | M10-T36 |
 | A-078 | D-083: la scelta obbligata «5 secondi se il pacchetto è aperto». | Provvisoria (10/11): il server la fa subito, appena il pacchetto diventa il primo della coda, anche senza che il giocatore lo apra: un pacchetto obbligato non arriva mai aperto sullo schermo, quindi i 5 secondi non servono. Così a fine round nessuno aspetta. | M10-T26 |
 | A-079 | D-090: un draft finito con partite da giocare ma mazzo già salvato, o finito da più di 14 giorni (A-038), resta in home? | Provvisoria (10/11): sì, finché ci sono partite da giocare la home lo mostra, con il pulsante «Partite». Poi valgono di nuovo le regole di A-038. | M10-T32 |
+| A-080 | D-093: due ultimi risultati salvati nello stesso istante possono mandare due volte «Torneo finito!». | Provvisoria (10/11): si accetta (finestra di millisecondi, solo un doppione estetico). Se serve, una colonna `drafts.tournament_announced_at` con aggiornamento condizionale lo evita (migrazione, task a parte). | M10-T35 |
 
 ## Deviazioni dal design
 

@@ -33,9 +33,18 @@ import {
   type Match,
   type PlayerWrite,
 } from "../matches/store";
+import { runInBackground } from "../background";
+import type { Sleep } from "../discord/webhook-client";
+import type { ExternalFetch } from "../externals";
+import { notifyMatchResult } from "../notify/match-result-notice";
 import { parseJsonBody } from "./json-body";
 
 type UserContext = Context<UserEnv>;
+
+type NoticeDeps = {
+  externalFetchFor: (env: Env) => ExternalFetch;
+  sleep?: Sleep | undefined;
+};
 
 const resultSchema = z
   .strictObject({
@@ -106,7 +115,10 @@ type MatchWrite = {
 
 // The checks and the write of the match routes. `write` is called after the
 // 404 and 403 checks; it returns a Response for a bad body.
-function matchRoute(write: (c: UserContext) => Promise<MatchWrite | Response>) {
+function matchRoute(
+  notice: NoticeDeps,
+  write: (c: UserContext) => Promise<MatchWrite | Response>,
+) {
   return async (c: UserContext): Promise<Response> => {
     const userId = c.var.user.id;
     const found = await findMatchForMember(
@@ -129,9 +141,25 @@ function matchRoute(write: (c: UserContext) => Promise<MatchWrite | Response>) {
     }
     const rounds = roundsOf(await listDraftPlayers(c.env.DB, draft.id));
     const now = Date.now();
+    // One notice per successful save, after the write (M10-T35, D-093).
+    const notify = (): void => {
+      runInBackground(c, "match result notice", () =>
+        notifyMatchResult(
+          c.env,
+          { fetch: notice.externalFetchFor(c.env), sleep: notice.sleep },
+          {
+            draft,
+            matchId: match.id,
+            kind: match.status === "pending" ? "reported" : "corrected",
+            wasPending: match.status === "pending",
+          },
+        ),
+      );
+    };
     if (isPlayer) {
       const outcome = await ops.asPlayer(c.env.DB, match.id, userId, now);
       if (outcome.ok) {
+        notify();
         return c.json({ match: matchView(outcome.match, rounds) });
       }
       if (!isAdmin) {
@@ -145,34 +173,41 @@ function matchRoute(write: (c: UserContext) => Promise<MatchWrite | Response>) {
       }
     }
     const saved = await ops.asAdmin(c.env.DB, match.id, now);
+    notify();
     return c.json({ match: matchView(saved, rounds) });
   };
 }
 
 // POST /matches/:id/result
-const postResult = matchRoute(async (c) => {
-  const body = await parseJsonBody(c, resultSchema);
-  if (!body.ok) {
-    return body.response;
-  }
-  const result = body.data;
-  return {
-    asPlayer: (db, matchId, userId, now) =>
-      reportAsPlayer(db, matchId, userId, result, now),
-    asAdmin: (db, matchId, now) => reportAsAdmin(db, matchId, result, now),
-  };
-});
+const postResult = (notice: NoticeDeps) =>
+  matchRoute(notice, async (c) => {
+    const body = await parseJsonBody(c, resultSchema);
+    if (!body.ok) {
+      return body.response;
+    }
+    const result = body.data;
+    return {
+      asPlayer: (db, matchId, userId, now) =>
+        reportAsPlayer(db, matchId, userId, result, now),
+      asAdmin: (db, matchId, now) => reportAsAdmin(db, matchId, result, now),
+    };
+  });
 
 // POST /matches/:id/not-played: no body.
-const postNotPlayed = matchRoute(() =>
-  Promise.resolve({ asPlayer: notPlayedAsPlayer, asAdmin: notPlayedAsAdmin }),
-);
+const postNotPlayed = (notice: NoticeDeps) =>
+  matchRoute(notice, () =>
+    Promise.resolve({ asPlayer: notPlayedAsPlayer, asAdmin: notPlayedAsAdmin }),
+  );
 
 // Routes under /api; the session check is done by the parent router.
-export function matchRoutes() {
+export function matchRoutes(
+  externalFetchFor: (env: Env) => ExternalFetch,
+  sleep?: Sleep,
+) {
+  const notice: NoticeDeps = { externalFetchFor, sleep };
   return new Hono<UserEnv>()
     .get("/drafts/:id/matches", getMatches)
     .get("/drafts/:id/standings", getStandings)
-    .post("/matches/:id/result", postResult)
-    .post("/matches/:id/not-played", postNotPlayed);
+    .post("/matches/:id/result", postResult(notice))
+    .post("/matches/:id/not-played", postNotPlayed(notice));
 }
