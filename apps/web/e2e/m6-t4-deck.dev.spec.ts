@@ -17,22 +17,21 @@ import {
 // UI contract (texts in Italian):
 // - finished table /d/<id>: a player sees the link «Costruisci il mazzo»
 //   (/d/<id>/deck);
-// - deck /d/<id>/deck: one row per pool card,
-//   [data-testid="deck-card"][data-card-idx="<cardIdx>"], with the card name
-//   and a toggle button with aria-pressed: name «Main» and
-//   aria-pressed="true" when the card is in the main deck, name «Side» and
-//   aria-pressed="false" when it is in the side; a click moves the card;
+// - deck /d/<id>/deck (changed by M10-T28, D-085): the tabs «Main (N)» and
+//   «Side (N)» (role="tab", aria-selected), one row per card name in the
+//   open tab, [data-testid="deck-card"][data-card-idx="<first cardIdx>"],
+//   with the card name; a tap on a row moves one copy to the other tab (the
+//   fixture pool has unique names, so one row per card);
 // - basic lands W, U, B, R, G (A-022): one group per colour (a <fieldset>
 //   with a <legend>, or role="group" with an accessible name) named
 //   «Pianure», «Isole», «Paludi», «Montagne», «Foreste», with the buttons
 //   «Aggiungi <name>» («+») and «Togli <name>» («−») and the count in
 //   [data-testid="basic-count"];
-// - the text «Main: N carte», N = main cards + basic lands;
+// - the tab «Main (N)», N = main cards + basic lands (M10-T28);
 // - «Salva mazzo» sends PUT /deck {main, basics} (the side is the rest of
 //   the pool, D-042) and then shows «Mazzo salvato»;
 // - the screen loads the saved deck (GET /deck, DEV-008).
-// The test does not rely on the state of a card before the first save: it
-// clicks each toggle until the card is where it wants it.
+// Without a saved deck every card starts in the side (A-004).
 // Card images are not required on this screen; if shown, they come from
 // cards.scryfall.io and the local image of routeCardImages.
 
@@ -101,8 +100,13 @@ async function expectFitsPhoneWidth(page: Page): Promise<void> {
 const deckRow = (page: Page, cardIdx: number): Locator =>
   page.locator(`[data-testid="deck-card"][data-card-idx="${cardIdx}"]`);
 
-const zoneToggle = (row: Locator): Locator =>
-  row.getByRole("button", { name: /^(Main|Side)$/ });
+const tab = (page: Page, which: "Main" | "Side"): Locator =>
+  page.getByRole("tab", { name: new RegExp(`^${which} \\(\\d+\\)$`) });
+
+async function openTab(page: Page, which: "Main" | "Side"): Promise<void> {
+  await tab(page, which).click();
+  await expect(tab(page, which)).toHaveAttribute("aria-selected", "true");
+}
 
 const basicGroup = (page: Page, label: string): Locator =>
   page.getByRole("group", { name: label, exact: true });
@@ -110,18 +114,15 @@ const basicGroup = (page: Page, label: string): Locator =>
 const basicCount = (page: Page, label: string): Locator =>
   basicGroup(page, label).getByTestId("basic-count");
 
-// Clicks the toggle of the card until it is in the wanted zone.
-async function putInZone(
+// Taps the row of the card in its current tab: it moves to the other one.
+async function moveCard(
   page: Page,
   cardIdx: number,
-  inMain: boolean,
+  from: "Main" | "Side",
 ): Promise<void> {
-  const toggle = zoneToggle(deckRow(page, cardIdx));
-  await expect(toggle).toBeVisible();
-  if ((await toggle.getAttribute("aria-pressed")) !== String(inMain)) {
-    await toggle.click();
-  }
-  await expectZone(page, cardIdx, inMain);
+  await openTab(page, from);
+  await deckRow(page, cardIdx).click();
+  await expect(deckRow(page, cardIdx)).toHaveCount(0);
 }
 
 async function expectZone(
@@ -129,9 +130,8 @@ async function expectZone(
   cardIdx: number,
   inMain: boolean,
 ): Promise<void> {
-  const toggle = zoneToggle(deckRow(page, cardIdx));
-  await expect(toggle).toHaveAttribute("aria-pressed", String(inMain));
-  await expect(toggle).toHaveAccessibleName(inMain ? "Main" : "Side");
+  await openTab(page, inMain ? "Main" : "Side");
+  await expect(deckRow(page, cardIdx)).toBeVisible();
 }
 
 async function expectBasics(page: Page, basics: Basics): Promise<void> {
@@ -171,7 +171,8 @@ test.describe("M6-T4 deck", () => {
       .poll(() => pathnameOf(pp.url()))
       .toBe(`/d/${run.draftId}/deck`);
 
-    // One row per pool card, with its name.
+    // One row per pool card, with its name, all in the side.
+    await expect(tab(pp, "Side")).toHaveAttribute("aria-selected", "true");
     await expect(pp.getByTestId("deck-card")).toHaveCount(pool.length);
     for (const card of pool) {
       await expect(deckRow(pp, card.cardIdx)).toContainText(card.name);
@@ -179,13 +180,17 @@ test.describe("M6-T4 deck", () => {
 
     // 3 cards in main, the rest in side.
     for (const cardIdx of mainIdxs) {
-      await putInZone(pp, cardIdx, true);
+      await moveCard(pp, cardIdx, "Side");
+    }
+    for (const cardIdx of mainIdxs) {
+      await expectZone(pp, cardIdx, true);
     }
     for (const cardIdx of sideIdxs) {
-      await putInZone(pp, cardIdx, false);
+      await expectZone(pp, cardIdx, false);
     }
 
     // Basic lands: every colour starts at 0; Pianure 2 (+3, −1), Isole 1.
+    await openTab(pp, "Main");
     await expectBasics(pp, { W: 0, U: 0, B: 0, R: 0, G: 0 });
     const plains = basicGroup(pp, "Pianure");
     for (let i = 0; i < 3; i += 1) {
@@ -201,7 +206,7 @@ test.describe("M6-T4 deck", () => {
       .getByRole("button", { name: "Aggiungi Isole", exact: true })
       .click();
     await expectBasics(pp, EXPECTED_BASICS);
-    await expect(pp.getByText("Main: 6 carte", { exact: true })).toBeVisible();
+    await expect(tab(pp, "Main")).toHaveAccessibleName("Main (6)");
 
     await expectFitsPhoneWidth(pp);
     await pp.screenshot({
@@ -224,15 +229,15 @@ test.describe("M6-T4 deck", () => {
 
     // After a reload the screen shows the saved deck.
     await pp.reload();
-    await expect(pp.getByTestId("deck-card")).toHaveCount(pool.length);
     for (const cardIdx of mainIdxs) {
       await expectZone(pp, cardIdx, true);
     }
     for (const cardIdx of sideIdxs) {
       await expectZone(pp, cardIdx, false);
     }
+    await openTab(pp, "Main");
     await expectBasics(pp, EXPECTED_BASICS);
-    await expect(pp.getByText("Main: 6 carte", { exact: true })).toBeVisible();
+    await expect(tab(pp, "Main")).toHaveAccessibleName("Main (6)");
     await pp.screenshot({
       path: "test-results/m6-t4-deck-reloaded.png",
       fullPage: true,

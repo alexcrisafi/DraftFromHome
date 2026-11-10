@@ -994,9 +994,39 @@ html:has(dialog[open]) {
   background: var(--color-surface);
 }
 
-.deck-toggle {
+.deck-tabs {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.deck-tab {
+  flex: 1;
+  min-height: var(--touch-min);
+}
+
+.deck-card {
+  display: block;
+}
+
+.deck-card-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.deck-card-count {
   flex-shrink: 0;
-  min-width: 72px;
+  min-width: 3ch;
+  font-weight: 700;
 }
 
 .basic {
@@ -1035,9 +1065,8 @@ html:has(dialog[open]) {
   border-top: 1px solid var(--color-border);
 }
 
-.deck-total {
-  font-size: var(--font-lg);
-  font-weight: 700;
+.deck-save .button-primary {
+  min-height: var(--touch-min);
 }
 
 /* --- end M6-T4 end of the draft --- */

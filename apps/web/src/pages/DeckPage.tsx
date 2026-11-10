@@ -1,6 +1,7 @@
 // Deck screen /d/:id/deck (M6-T4 T4b; requirements: Fine del draft, Mazzi;
 // design: Mazzi; A-004, A-022, D-042, DEV-008). Every pool card has a
-// Main/Side toggle; basic lands W, U, B, R, G with + and −. «Salva mazzo»
+// Main/Side tab with one row per name and quantity (M10-T28, D-085); basic
+// lands W, U, B, R, G with + and − in the Main tab. «Salva mazzo»
 // sends {main, basics}: the side is the rest of the pool. The screen opens
 // with the saved deck; without one every card starts in the side (A-004:
 // the deck is optional).
@@ -25,7 +26,14 @@ import {
 import { CardSummary } from "../components/CardSummary";
 import { EndScreenError } from "../components/EndScreenError";
 import { LoginGate } from "../components/LoginGate";
-import { sortPool } from "../pool-sort";
+import {
+  deckCounts,
+  deckRows,
+  initialDeckTab,
+  moveOne,
+  type DeckRow,
+  type DeckTab,
+} from "../deck-rows";
 import { useExpireOnLoadError, useExpireOnUnauthorized } from "../session";
 import { useLoad } from "../use-load";
 
@@ -130,29 +138,12 @@ function DeckScreen({
   );
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const expireOn401 = useExpireOnUnauthorized();
-  const rows = sortPool(cards).flatMap((section) => section.cards);
-  const mainCards = cards.filter((card) => main.has(card.cardIdx)).length;
-  const basicTotal = BASIC_COLORS.reduce(
-    (sum, color) => sum + basics[color],
-    0,
-  );
-  const total = mainCards + basicTotal;
+  const [tab, setTab] = useState<DeckTab>(() => initialDeckTab(saved));
 
   function changed(): void {
     setSave((current) =>
       current.kind === "saving" ? current : { kind: "idle" },
     );
-  }
-
-  function toggle(cardIdx: number): void {
-    setMain((current) => {
-      const next = new Set(current);
-      if (!next.delete(cardIdx)) {
-        next.add(cardIdx);
-      }
-      return next;
-    });
-    changed();
   }
 
   function addBasic(color: BasicColor, delta: 1 | -1): void {
@@ -182,79 +173,127 @@ function DeckScreen({
     );
   }
 
+  const counts = deckCounts(cards, main, basics);
+  const rows = deckRows(cards, main, basics, tab);
+
+  function onTap(row: DeckRow<PoolCard>): void {
+    setMain((current) => moveOne(current, row, tab));
+    changed();
+  }
+
   return (
     <>
       <section className="stack">
         <TableBackLink draftId={draftId} />
         <h1>Il tuo mazzo</h1>
       </section>
-      <section className="stack" aria-labelledby="deck-cards-title">
-        <h2 id="deck-cards-title">Carte</h2>
-        <ul className="list">
-          {rows.map((card) => {
-            const inMain = main.has(card.cardIdx);
-            return (
-              <li
-                key={card.cardIdx}
-                className="list-row"
-                data-testid="deck-card"
-                data-card-idx={card.cardIdx}
-              >
-                <CardSummary card={card} />
-                <button
-                  type="button"
-                  className={`button button-small deck-toggle${inMain ? " button-selected" : ""}`}
-                  aria-pressed={inMain}
-                  onClick={() => toggle(card.cardIdx)}
+      <section className="stack">
+        <div role="tablist" aria-label="Mazzo" className="deck-tabs">
+          {(["main", "side"] as const).map((which) => (
+            <button
+              key={which}
+              type="button"
+              role="tab"
+              id={`deck-tab-${which}`}
+              aria-selected={tab === which}
+              aria-controls="deck-panel"
+              className={`button deck-tab${tab === which ? " button-selected" : ""}`}
+              onClick={() => setTab(which)}
+            >
+              {which === "main" ? "Main" : "Side"} ({counts[which]})
+            </button>
+          ))}
+        </div>
+        <div
+          role="tabpanel"
+          id="deck-panel"
+          aria-labelledby={`deck-tab-${tab}`}
+          className="stack"
+        >
+          <ul className="list">
+            {rows.map((row) => {
+              const content = (
+                <>
+                  <span
+                    className="deck-card-count"
+                    data-testid="deck-card-count"
+                  >
+                    {row.count}x
+                  </span>
+                  {row.card !== null ? (
+                    <CardSummary card={row.card} />
+                  ) : (
+                    <span className="card-summary">
+                      <span
+                        className="card-summary-name"
+                        data-testid="card-name"
+                      >
+                        {row.name}
+                      </span>
+                    </span>
+                  )}
+                </>
+              );
+              return (
+                <li
+                  key={row.name}
+                  className="deck-card"
+                  data-testid="deck-card"
+                  data-card-idx={row.ids[0]}
                 >
-                  {inMain ? "Main" : "Side"}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-      <section className="stack" aria-labelledby="deck-basics-title">
-        <h2 id="deck-basics-title">Terre base</h2>
-        {BASIC_COLORS.map((color) => {
-          const name = BASIC_NAMES[color];
-          const count = basics[color];
-          return (
-            <fieldset key={color} className="basic">
-              <legend className="basic-name">{name}</legend>
-              <button
-                type="button"
-                className="button button-small"
-                aria-label={`Togli ${name}`}
-                onClick={() => addBasic(color, -1)}
-                disabled={count <= 0}
-              >
-                −
-              </button>
-              <span className="basic-count" data-testid="basic-count">
-                {count}
-              </span>
-              <button
-                type="button"
-                className="button button-small"
-                aria-label={`Aggiungi ${name}`}
-                onClick={() => addBasic(color, 1)}
-                disabled={count >= MAX_BASICS_PER_COLOR}
-              >
-                +
-              </button>
-            </fieldset>
-          );
-        })}
+                  {row.ids.length > 0 ? (
+                    <button
+                      type="button"
+                      className="deck-card-button"
+                      onClick={() => onTap(row)}
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <div className="deck-card-button">{content}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {tab === "main" && (
+            <section className="stack" aria-labelledby="deck-basics-title">
+              <h2 id="deck-basics-title">Terre base</h2>
+              {BASIC_COLORS.map((color) => {
+                const name = BASIC_NAMES[color];
+                const count = basics[color];
+                return (
+                  <fieldset key={color} className="basic">
+                    <legend className="basic-name">{name}</legend>
+                    <button
+                      type="button"
+                      className="button button-small"
+                      aria-label={`Togli ${name}`}
+                      onClick={() => addBasic(color, -1)}
+                      disabled={count <= 0}
+                    >
+                      −
+                    </button>
+                    <span className="basic-count" data-testid="basic-count">
+                      {count}
+                    </span>
+                    <button
+                      type="button"
+                      className="button button-small"
+                      aria-label={`Aggiungi ${name}`}
+                      onClick={() => addBasic(color, 1)}
+                      disabled={count >= MAX_BASICS_PER_COLOR}
+                    >
+                      +
+                    </button>
+                  </fieldset>
+                );
+              })}
+            </section>
+          )}
+        </div>
       </section>
       <section className="stack deck-save">
-        <p className="deck-total">
-          {total === 1 ? "Main: 1 carta" : `Main: ${total} carte`}
-        </p>
-        <p className="muted">
-          Side: {cards.length - mainCards}{" "}
-          {cards.length - mainCards === 1 ? "carta" : "carte"}
-        </p>
         <button
           type="button"
           className="button button-primary"

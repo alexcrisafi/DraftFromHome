@@ -879,6 +879,17 @@ D-086 (cambia M8-T2-AC1 e la riga «Replay» di «Chi vede cosa»). Dipende da: 
 - M10-T29-AC3: a torneo finito tutti i membri ricevono il replay di tutte le sedie, come oggi.
 - M10-T29-AC4: la pagina del replay mostra solo ciò che `/replay` dà: prima del torneo finito il giocatore scorre i propri pick, con una riga «I pick degli altri si vedono a torneo finito.»; chi non gioca vede «Il replay arriva a torneo finito.». Dopo, tutto come oggi. Nessun dato degli altri arriva al browser prima del tempo.
 
+### M10-T28 Mazzo con schede Main / Side e quantità
+
+D-085, D-088 (vista Carte rimandata alla v2). Dipende da: M6-T4. Test: unit, e2e.
+
+- M10-T28-AC1: la pagina del mazzo ha due schede, «Main (N)» e «Side (N)», con il numero di carte; una sola è aperta. All'apertura è aperta «Main» se il mazzo salvato ha carte nel main, altrimenti «Side» (senza mazzo salvato tutte le carte stanno nel side, A-004).
+- M10-T28-AC2: un tocco su una carta della scheda aperta la sposta nell'altra scheda (una copia alla volta), in tutte e due le direzioni. Il numero delle schede si aggiorna subito.
+- M10-T28-AC3: le carte con lo stesso nome stanno su una riga sola con la quantità davanti, per esempio «2x Forest»; vale per tutte le carte, non solo per le terre. Le righe seguono l'ordine di A-023 (colore, poi costo).
+- M10-T28-AC4: le terre base (W, U, B, R, G) si aggiungono al main con «+» e «−», come oggi (massimo per colore invariato); nel main compaiono come riga «8x Forest».
+- M10-T28-AC5: «Salva mazzo» manda `{main, basics}` come oggi; il side è il resto del pool. Ricaricando la pagina si ritrovano le stesse schede e quantità.
+- M10-T28-AC6: a 390×844 nessuno scroll orizzontale; schede, righe e pulsanti alti almeno 44 px.
+
 ### M10-T14 Nome del draft
 
 Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messaggi nel canale; DEV-016. Dipende da: M3-T2, M10-T1, M10-T3, M10-T8. Test: unit, int, e2e.
