@@ -83,7 +83,7 @@ Stati: `todo`, `doing`, `blocked`, `done`, `superato (D-xxx)` (task sostituito d
 | M10-T30 | Contapunti delle partite | todo (v2) | | D-087. Rimandato alla v2 (Alex, 10/11: la prossima settimana). |
 | M10-T31 | Tavolo: solo avatar, fumetto al tocco, via lo stato | done | 9341b2f | D-089, A-075, A-076. Sedie senza nome; tocco su un avatar apre un fumetto (nome e turno, «Tu» per sé) che si chiude da solo dopo 4 s; via il dettaglio sotto il tavolo e il chip dello stato col tavolo. |
 | M10-T32 | Partite da giocare in home | done | 165c6ae | D-090, A-079. Stato `matches` in `/me/drafts`: «Partita da giocare contro Marco» / «Partite da giocare: N» con «Partite». |
-| M10-T33 | Via il menu ☰ | done | | D-091. Logo → home, avatar → «Impostazioni» (con «Esci»), «+ Crea playgroup» in home. Superati M10-T2, M10-T3 e gli AC del menu di M10-T12, M10-T15. |
+| M10-T33 | Via il menu ☰ | done | 7f26dcd | D-091. Logo → home, avatar → «Impostazioni» (con «Esci»), «+ Crea playgroup» in home. Superati M10-T2, M10-T3 e gli AC del menu di M10-T12, M10-T15. |
 | M10-T34 | «Partite»: una lista sola | done | c9305a2 | D-092. Una lista per turno, «Tu» in grassetto nelle proprie partite, «Classifica» in fondo. |
 | M10-T35 | Risultati e classifica su Discord | done | 3d3a5d3 | D-093, A-080. Messaggio a ogni risultato (anche corretto) con la classifica in un blocco di codice; all'ultimo «Torneo finito! Vince …». |
 | M10-T36 | Promemoria partite martedì e sabato | done | 37098e8 | D-094, A-077, DEV-022. Alle 18 di Roma, un messaggio per draft con le partite da giocare e le menzioni dei giocatori; al massimo 6 per giro (i rimasti fuori vanno per primi la volta dopo). Migrazione 0008. |
