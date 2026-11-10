@@ -91,6 +91,9 @@ for s in subjects:
     if s in reverted or not re.match(r"^M\d+-T\d+: ", s):
         continue
     title = re.sub(r"^M\d+-T\d+: ", "", s)
+    if re.match(r"^test\b", title):
+        continue  # test-only commits are not news for the players
+    title = title[:1].upper() + title[1:]
     title = re.sub(r"\s*\(parte [^)]*\)$", "", title)
     if title not in seen:
         seen.append(title)
