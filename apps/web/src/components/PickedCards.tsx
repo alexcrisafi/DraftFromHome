@@ -3,19 +3,14 @@
 // over the current page: the caller's pool from GET /pool, ordered by colour
 // and cost (A-023), as a grid of images (D-024: the same rules as the pick)
 // or as a compact list with name and cost. The X «Chiudi le mie carte»
-// (D-073) and Esc close it; the page behind keeps its state. A row of type
-// filters and the «A–Z» / «Costo» sort work in both views and reset when
-// the dialog closes (D-072, A-068). A «Raggruppa» dropdown switches the
-// sections from colour (A-023, the default) to card type (D-079).
+// (D-073) and Esc close it; the page behind keeps its state. A «Raggruppa»
+// dropdown switches the sections from colour (A-023, the default) to card
+// type (D-079); the «A–Z» / «Costo» sort works in both views. Both reset when
+// the dialog closes (D-072, A-068). No type filter: all cards always show
+// (D-081).
 import { useEffect, useId, useRef, useState } from "react";
 import { getPool, isApiError } from "../api";
-import {
-  CARD_TYPE_FILTERS,
-  cardTypes,
-  groupByType,
-  typeCounts,
-  type CardType,
-} from "../card-types";
+import { groupByType } from "../card-types";
 import { sortByCost, sortByName, sortPool } from "../pool-sort";
 import { useExpireOnLoadError } from "../session";
 import { useLoad } from "../use-load";
@@ -67,7 +62,6 @@ export function PickedCardsDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [view, setView] = useState<PickedView>("grid");
-  const [filter, setFilter] = useState<CardType | "all">("all");
   const [sort, setSort] = useState<PickedSort>("default");
   const [groupBy, setGroupBy] = useState<PickedGroupBy>("color");
   const groupId = useId();
@@ -122,19 +116,6 @@ export function PickedCardsDialog({
       <div className="picked-body">
         {pool.status === "ok" && pool.data.length > 0 ? (
           <div className="picked-controls">
-            <div role="group" aria-label="Tipo" className="filter-row">
-              {typeFilterButtons(pool.data).map(({ key, label }) => (
-                <button
-                  key={key}
-                  type="button"
-                  className="filter-button"
-                  aria-pressed={filter === key}
-                  onClick={() => setFilter(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
             <div className="group-row">
               <label htmlFor={groupId} className="muted sort-label">
                 Raggruppa
@@ -187,7 +168,6 @@ export function PickedCardsDialog({
           <PoolView
             cards={pool.data}
             view={view}
-            filter={filter}
             sort={sort}
             groupBy={groupBy}
             idPrefix={titleId}
@@ -196,19 +176,6 @@ export function PickedCardsDialog({
       </div>
     </dialog>
   );
-}
-
-function typeFilterButtons(
-  cards: readonly { typeLine: string | null }[],
-): { key: CardType | "all"; label: string }[] {
-  const counts = typeCounts(cards);
-  return [
-    { key: "all", label: `Tutte (${counts.all})` },
-    ...CARD_TYPE_FILTERS.flatMap(({ type, label }) => {
-      const n = counts[type];
-      return n === undefined ? [] : [{ key: type, label: `${label} (${n})` }];
-    }),
-  ];
 }
 
 type PoolCard = Awaited<ReturnType<typeof getPool>>[number];
@@ -261,34 +228,28 @@ function Sections({
   );
 }
 
-// Filter first, then the order, then the sections: by colour (A-023) or by
+// The order first, then the sections: by colour (A-023) or by
 // type (D-079), or one flat list when a sort is chosen and groupBy is colour.
 function PoolView({
   cards,
   view,
-  filter,
   sort,
   groupBy,
   idPrefix,
 }: {
   cards: PoolCard[];
   view: PickedView;
-  filter: CardType | "all";
   sort: PickedSort;
   groupBy: PickedGroupBy;
   idPrefix: string;
 }) {
-  const shown =
-    filter === "all"
-      ? cards
-      : cards.filter((card) => cardTypes(card.typeLine).includes(filter));
   if (groupBy === "type") {
     const ordered =
       sort === "name"
-        ? sortByName(shown)
+        ? sortByName(cards)
         : sort === "cost"
-          ? sortByCost(shown)
-          : sortPool(shown).flatMap((section) => section.cards);
+          ? sortByCost(cards)
+          : sortPool(cards).flatMap((section) => section.cards);
     return (
       <Sections
         sections={groupByType(ordered).map((s) => ({
@@ -301,10 +262,10 @@ function PoolView({
     );
   }
   if (sort === "name" || sort === "cost") {
-    const sorted = sort === "name" ? sortByName(shown) : sortByCost(shown);
+    const sorted = sort === "name" ? sortByName(cards) : sortByCost(cards);
     return <CardList cards={sorted} view={view} />;
   }
   return (
-    <Sections sections={sortPool(shown)} view={view} idPrefix={idPrefix} />
+    <Sections sections={sortPool(cards)} view={view} idPrefix={idPrefix} />
   );
 }

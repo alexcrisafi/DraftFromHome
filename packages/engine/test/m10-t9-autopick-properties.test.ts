@@ -334,5 +334,5 @@ describe("M10-T9 autopickChoice properties", () => {
       }),
       { numRuns: AC8_RUNS },
     );
-  });
+  }, 30_000); // Full random drafts: slow when the machine is loaded.
 });

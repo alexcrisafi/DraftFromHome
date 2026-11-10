@@ -810,8 +810,25 @@ D-079. Il resto di M10-T18 resta com'è.
 - M10-T22-AC1: in «Le mie carte» c'è una tendina nativa (`<select>`) con l'etichetta «Raggruppa» e due scelte, «Colore» e «Tipo»; all'apertura è scelto «Colore». Vista Immagini / Lista, filtro «Tipo» e «Ordina» (A–Z / Costo) non cambiano.
 - M10-T22-AC2: con «Colore» le sezioni sono quelle di oggi (A-023).
 - M10-T22-AC3: con «Tipo» le carte stanno in sezioni, in quest'ordine e solo se non vuote: Creature, Planeswalker, Istantanei, Stregonerie, Artefatti, Incantesimi, Battaglie, Terre; senza tipi riconosciuti, «Altro» in fondo. Una carta con più tipi compare una volta sola, nella prima sezione dell'elenco che la riguarda («Artifact Creature» in Creature). Dentro la sezione l'ordine è quello di oggi senza «Ordina» (A-023), oppure A–Z o Costo se scelti.
-- M10-T22-AC4: raggruppa, filtro e ordina si combinano; la scelta vale nelle due viste e resta cambiando vista. Chiudere la finestra torna a «Colore» (A-068).
+- M10-T22-AC4: raggruppa, filtro e ordina si combinano (il filtro esce con D-081, M10-T24); la scelta vale nelle due viste e resta cambiando vista. Chiudere la finestra torna a «Colore» (A-068).
 - M10-T22-AC5: a 390×844 nessuno scroll orizzontale, la tendina è alta almeno 44 px, titoli delle sezioni con contrasto almeno 4,5:1.
+
+### M10-T23 Anello del timer al tavolo
+
+D-080. Dipende da M10-T9. Test: unit, e2e.
+
+- M10-T23-AC1: al tavolo, una sedia con un pacchetto aperto e il timer in corso (`deadline` di `/table`) ha attorno al cerchio un anello color ambra, lo stesso colore della barra del pick (`#c2610a`). La parte piena è il tempo che resta sui 15 minuti; si svuota con il tempo e a zero l'anello sparisce.
+- M10-T23-AC2: le sedie senza pacchetto aperto non hanno anello.
+- M10-T23-AC3: sotto la sedia non c'è più il tempo d'attesa («ora», «3 h», «12 min»). Nel dettaglio della sedia non c'è più «X min rimasti per scegliere»; resta «di turno da …». Il nome accessibile della sedia non cambia (M10-T13-AC5).
+- M10-T23-AC4: l'anello è decorativo (`aria-hidden`). A 390×844 nessuno scroll orizzontale e nessuno spostamento delle sedie con o senza anello; l'anello segue l'ora del server (D-041) e si aggiorna senza richieste in più.
+
+### M10-T24 Via il filtro «Tipo» da «Le mie carte»
+
+D-081. Superano M10-T18-AC2 e M10-T18-AC3. Test: e2e.
+
+- M10-T24-AC1: in «Le mie carte» non c'è più la riga dei pulsanti «Tutte», «Creature», …. Le righe dei controlli sono, in quest'ordine: «Raggruppa» (Colore / Tipo) e «Ordina» (A–Z / Costo); in alto restano titolo, X e «Vista».
+- M10-T24-AC2: si vedono sempre tutte le carte prese; «Raggruppa» e «Ordina» funzionano come in M10-T22 e M10-T18-AC4, nelle due viste.
+- M10-T24-AC3: a 390×844 nessuno scroll orizzontale; le carte partono più in alto di prima di una riga (almeno 44 px).
 
 ### M10-T14 Nome del draft
 
@@ -887,10 +904,10 @@ Design: D-071, A-067; D-054. Dipende da: M10-T15. Test: unit, e2e.
 Design: D-072, A-068; D-049, A-023. Dipende da: M10-T17. Test: unit, e2e.
 
 - M10-T18-AC1: `cardTypes(typeLine)` (web, pura) dà i tipi della faccia anteriore tra Creatura, Istantaneo, Stregoneria, Artefatto, Incantesimo, Planeswalker, Terra, Battaglia, letti dalla riga del tipo in inglese di Scryfall (Creature, Instant, Sorcery, Artifact, Enchantment, Planeswalker, Land, Battle). «Artifact Creature — Golem» dà Artefatto e Creatura.
-- M10-T18-AC2: sopra la lista di «Le mie carte» una riga di bottoni (`aria-pressed`), uno solo attivo: «Tutte (N)», poi solo i tipi presenti nel pool con il loro numero, in quest'ordine: «Creature», «Istantanei», «Stregonerie», «Artefatti», «Incantesimi», «Planeswalker», «Terre», «Battaglie». Il default è «Tutte». Una carta con più tipi compare in ognuno.
-- M10-T18-AC3: il filtro vale nella vista a lista e in quella a immagini, e resta quando si cambia vista. Si azzera quando il dialog si chiude.
+- ~~M10-T18-AC2: sopra la lista di «Le mie carte» una riga di bottoni (`aria-pressed`), uno solo attivo: «Tutte (N)», poi solo i tipi presenti nel pool con il loro numero, in quest'ordine: «Creature», «Istantanei», «Stregonerie», «Artefatti», «Incantesimi», «Planeswalker», «Terre», «Battaglie». Il default è «Tutte». Una carta con più tipi compare in ognuno.~~ Superato da D-081, vedi M10-T24.
+- ~~M10-T18-AC3: il filtro vale nella vista a lista e in quella a immagini, e resta quando si cambia vista. Si azzera quando il dialog si chiude.~~ Superato da D-081, vedi M10-T24.
 - M10-T18-AC4: due bottoni di ordinamento, «A–Z» e «Costo» (`aria-pressed`); un tocco su quello attivo torna all'ordine di oggi (A-023). «A–Z» ordina per nome (ordine italiano, senza distinguere maiuscole); «Costo» per valore di mana crescente, a parità per nome. Vale in tutte e due le viste.
-- M10-T18-AC5: a 390×844 la riga dei filtri non crea scroll orizzontale della pagina (può andare a capo o scorrere da sola); ogni bottone è alto almeno 44 px. Nessuna richiesta al server per filtrare o ordinare.
+- M10-T18-AC5: a 390×844 la riga di «Ordina» non crea scroll orizzontale della pagina (può andare a capo o scorrere da sola); ogni bottone è alto almeno 44 px. Nessuna richiesta al server per filtrare o ordinare.
 
 
 

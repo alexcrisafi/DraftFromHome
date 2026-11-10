@@ -1,4 +1,4 @@
-// Card types for the filter of «Le mie carte» (D-072, A-068). Read from the
+// Card types for «Raggruppa: Tipo» in «Le mie carte» (D-079). Read from the
 // English type line of Scryfall, front face only, as whole words.
 
 export type CardType =
@@ -11,44 +11,25 @@ export type CardType =
   | "land"
   | "battle";
 
-// Canonical order, with the filter labels (Italian UI text).
-export const CARD_TYPE_FILTERS: readonly {
-  type: CardType;
-  word: string;
-  label: string;
-}[] = [
-  { type: "creature", word: "Creature", label: "Creature" },
-  { type: "instant", word: "Instant", label: "Istantanei" },
-  { type: "sorcery", word: "Sorcery", label: "Stregonerie" },
-  { type: "artifact", word: "Artifact", label: "Artefatti" },
-  { type: "enchantment", word: "Enchantment", label: "Incantesimi" },
-  { type: "planeswalker", word: "Planeswalker", label: "Planeswalker" },
-  { type: "land", word: "Land", label: "Terre" },
-  { type: "battle", word: "Battle", label: "Battaglie" },
+// The English word of each type on the Scryfall type line.
+export const CARD_TYPE_WORDS: readonly { type: CardType; word: string }[] = [
+  { type: "creature", word: "Creature" },
+  { type: "instant", word: "Instant" },
+  { type: "sorcery", word: "Sorcery" },
+  { type: "artifact", word: "Artifact" },
+  { type: "enchantment", word: "Enchantment" },
+  { type: "planeswalker", word: "Planeswalker" },
+  { type: "land", word: "Land" },
+  { type: "battle", word: "Battle" },
 ];
 
 export function cardTypes(typeLine: string | null): CardType[] {
   const front = (typeLine ?? "").split(" // ")[0] ?? "";
   const head = front.split("—")[0] ?? "";
   const words = new Set(head.split(/\s+/));
-  return CARD_TYPE_FILTERS.filter((entry) => words.has(entry.word)).map(
+  return CARD_TYPE_WORDS.filter((entry) => words.has(entry.word)).map(
     (entry) => entry.type,
   );
-}
-
-export type TypeCounts = { all: number } & Partial<Record<CardType, number>>;
-
-// `all` is the card count; a type is present only when some card has it.
-export function typeCounts(
-  cards: readonly { typeLine: string | null }[],
-): TypeCounts {
-  const counts: TypeCounts = { all: cards.length };
-  for (const card of cards) {
-    for (const type of cardTypes(card.typeLine)) {
-      counts[type] = (counts[type] ?? 0) + 1;
-    }
-  }
-  return counts;
 }
 
 // Sections of «Raggruppa: Tipo» in «Le mie carte» (D-079), in screen order.

@@ -1,19 +1,18 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { cardTypes, typeCounts } from "../src/card-types.ts";
+import { cardTypes } from "../src/card-types.ts";
 import { sortByCost, sortByName } from "../src/pool-sort.ts";
 
-// Acceptance tests for M10-T18 (AC1, plus the pure parts of AC2 and AC4),
-// unit part: the type filter and the sort of «Le mie carte» (D-072, A-068;
-// D-049, A-023).
+// Acceptance tests for M10-T18 (AC1, plus the pure part of AC4), unit part:
+// the card types and the sort of «Le mie carte» (D-072, A-068; D-049,
+// A-023). M10-T18-AC2 (the «Tipo» filter row and its counts) is superseded
+// by D-081 (M10-T24): typeCounts is no longer part of the contract.
 //
 // - cardTypes(typeLine: string | null): the card types of the front face
 //   (the text before the first " // "), read as whole words from Scryfall's
 //   English type line. Keys: "creature", "instant", "sorcery", "artifact",
 //   "enchantment", "planeswalker", "land", "battle", returned in that
 //   canonical order, without duplicates. null, "" and anything else give [].
-// - typeCounts(cards: {typeLine}[]): { all: <number of cards>, <type>: n }
-//   with only the types present; a card with several types counts in each.
 // - sortByName(cards): a new array, name order of
 //   Intl.Collator("it", { sensitivity: "accent" }) (case ignored), ties by
 //   cardIdx. sortByCost(cards): a new array, cmc ascending (null = 0), then
@@ -149,55 +148,6 @@ describe("M10-T18-AC1 cardTypes", () => {
         );
         expect(ranks.every((rank) => rank >= 0)).toBe(true);
         expect(ranks).toEqual([...new Set(ranks)].sort((a, b) => a - b));
-      }),
-    );
-  });
-});
-
-describe("M10-T18-AC2 typeCounts", () => {
-  it("M10-T18-AC2: a card with several types counts in each; absent types are missing; all is the card count", () => {
-    const cards = [
-      { typeLine: "Artifact Creature — Golem" },
-      { typeLine: "Creature — Elf" },
-      { typeLine: "Land Creature — Forest Dryad" },
-      { typeLine: "Instant // Sorcery" },
-      { typeLine: null },
-      { typeLine: "Basic Land — Forest" },
-    ];
-    expect(typeCounts(cards)).toEqual({
-      all: 6,
-      creature: 3,
-      instant: 1,
-      artifact: 1,
-      land: 2,
-    });
-  });
-
-  it("M10-T18-AC2: an empty pool gives only all = 0", () => {
-    expect(typeCounts([])).toEqual({ all: 0 });
-  });
-
-  it("M10-T18-AC2: property: all is the card count and each type counts the cards that have it", () => {
-    const typeLine = fc.oneof(
-      fc.constant(null),
-      fc
-        .subarray([...CANONICAL], { minLength: 0 })
-        .map((keys) => keys.map((key) => ENGLISH[key]).join(" ")),
-    );
-    fc.assert(
-      fc.property(fc.array(fc.record({ typeLine })), (cards) => {
-        const counts = typeCounts(cards) as Record<string, number>;
-        expect(counts.all).toBe(cards.length);
-        for (const key of CANONICAL) {
-          const n = cards.filter((card) =>
-            cardTypes(card.typeLine).includes(key),
-          ).length;
-          if (n === 0) {
-            expect(key in counts, `${key} is absent`).toBe(false);
-          } else {
-            expect(counts[key], key).toBe(n);
-          }
-        }
       }),
     );
   });

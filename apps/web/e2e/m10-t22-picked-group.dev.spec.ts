@@ -33,9 +33,10 @@ import {
 //   Battaglie, Terre, then «Altro». A card goes to the first section among
 //   its front-face types (cardTypes). Inside a section: the A-023 order
 //   (no sort), or «A–Z» / «Costo» when chosen;
-// - the filter «Tipo», the sort and the grouping combine; the grouping holds
-//   in «Immagini» and «Lista» and across view switches; closing the dialog
-//   (X or Esc) goes back to «Colore»;
+// - the sort and the grouping combine; the grouping holds in «Immagini» and
+//   «Lista» and across view switches; closing the dialog (X or Esc) goes back
+//   to «Colore». The «Tipo» filter row of M10-T18 is gone (D-081, M10-T24):
+//   nothing here uses it;
 // - at 390×844 no horizontal scroll, the select at least 44 px tall, every
 //   section heading with contrast ≥ 4.5:1 on its background.
 
@@ -82,39 +83,9 @@ async function rewritePool(page: Page, draftId: string): Promise<void> {
 
 // ---- Card types (mirror of cardTypes, A-068) ---------------------------------
 
-const FILTER_TYPES = [
-  { word: "Creature", label: "Creature" },
-  { word: "Instant", label: "Istantanei" },
-  { word: "Sorcery", label: "Stregonerie" },
-  { word: "Artifact", label: "Artefatti" },
-  { word: "Enchantment", label: "Incantesimi" },
-  { word: "Planeswalker", label: "Planeswalker" },
-  { word: "Land", label: "Terre" },
-  { word: "Battle", label: "Battaglie" },
-] as const;
-type FilterLabel = (typeof FILTER_TYPES)[number]["label"];
-
 function frontWords(card: PackCardView): Set<string> {
   const front = (card.typeLine ?? "").split(" // ")[0] ?? "";
   return new Set((front.split("—")[0] ?? "").split(/\s+/));
-}
-
-function withType(
-  cards: readonly PackCardView[],
-  label: FilterLabel,
-): PackCardView[] {
-  const word = FILTER_TYPES.find((t) => t.label === label)?.word ?? "";
-  return cards.filter((card) => frontWords(card).has(word));
-}
-
-function expectedFilterNames(cards: readonly PackCardView[]): string[] {
-  return [
-    `Tutte (${cards.length})`,
-    ...FILTER_TYPES.flatMap(({ label }) => {
-      const n = withType(cards, label).length;
-      return n === 0 ? [] : [`${label} (${n})`];
-    }),
-  ];
 }
 
 // ---- Type sections (D-079) ----------------------------------------------------
@@ -329,7 +300,6 @@ function groupNamed(dialog: Locator, name: string): Locator {
 }
 
 const viewGroup = (dialog: Locator) => groupNamed(dialog, "Vista");
-const typeGroup = (dialog: Locator) => groupNamed(dialog, "Tipo");
 const sortGroup = (dialog: Locator) => groupNamed(dialog, "Ordine");
 const groupSelect = (dialog: Locator) =>
   dialog.getByRole("combobox", { name: "Raggruppa", exact: true });
@@ -339,15 +309,6 @@ const listToggle = (dialog: Locator) => button(viewGroup(dialog), "Lista");
 const closeButton = (dialog: Locator) => button(dialog, "Chiudi le mie carte");
 const azButton = (dialog: Locator) => button(sortGroup(dialog), "A–Z");
 const costButton = (dialog: Locator) => button(sortGroup(dialog), "Costo");
-
-function filterButton(
-  dialog: Locator,
-  cards: readonly PackCardView[],
-  label: FilterLabel | "Tutte",
-): Locator {
-  const n = label === "Tutte" ? cards.length : withType(cards, label).length;
-  return button(typeGroup(dialog), `${label} (${n})`);
-}
 
 const sectionHeadings = (dialog: Locator) =>
   dialog.getByRole("heading", { level: 3 });
@@ -506,7 +467,7 @@ async function reopen(view: Page): Promise<Locator> {
   await myCardsButton(view).click();
   const dialog = dialogOf(view);
   await expect(dialog).toBeVisible();
-  await expect(typeGroup(dialog)).toBeVisible();
+  await expect(groupSelect(dialog)).toBeVisible();
   return dialog;
 }
 
@@ -629,7 +590,7 @@ async function contrastOnBackground(text: Locator): Promise<number> {
 // ---- Tests ---------------------------------------------------------------------
 
 test.describe("M10-T22 «Raggruppa» in «Le mie carte»", () => {
-  test("M10-T22-AC1: a native <select> «Raggruppa» with exactly «Colore» and «Tipo», «Colore» at open; Vista, Tipo and Ordine unchanged", async ({
+  test("M10-T22-AC1: a native <select> «Raggruppa» with exactly «Colore» and «Tipo», «Colore» at open; Vista and Ordine unchanged", async ({
     page,
     openContext,
   }) => {
@@ -660,15 +621,9 @@ test.describe("M10-T22 «Raggruppa» in «Le mie carte»", () => {
     ).toEqual(["Colore", "Tipo"]);
     expect(await selectedLabel(select)).toBe("Colore");
 
-    // Vista, Tipo and Ordine as in M10-T18.
+    // Vista and Ordine as in M10-T18.
     expect(await buttonNames(viewGroup(dialog))).toEqual(["Immagini", "Lista"]);
     await expect(imagesToggle(dialog)).toHaveAttribute("aria-pressed", "true");
-    expect(await buttonNames(typeGroup(dialog))).toEqual(
-      expectedFilterNames(pool),
-    );
-    expect(await pressedNames(typeGroup(dialog))).toEqual([
-      `Tutte (${pool.length})`,
-    ]);
     expect(await buttonNames(sortGroup(dialog))).toEqual(["A–Z", "Costo"]);
     expect(await pressedNames(sortGroup(dialog))).toEqual([]);
     await expectShown(dialog, expectedColour(pool, "none"), "at open");
@@ -677,10 +632,8 @@ test.describe("M10-T22 «Raggruppa» in «Le mie carte»", () => {
     // Choosing «Tipo» does not change the other controls.
     await chooseGroup(dialog, "Tipo");
     expect(await buttonNames(viewGroup(dialog))).toEqual(["Immagini", "Lista"]);
-    expect(await buttonNames(typeGroup(dialog))).toEqual(
-      expectedFilterNames(pool),
-    );
     expect(await buttonNames(sortGroup(dialog))).toEqual(["A–Z", "Costo"]);
+    expect(await pressedNames(sortGroup(dialog))).toEqual([]);
     await view.screenshot({ path: "test-results/m10-t22-ac1-type.png" });
   });
 
@@ -772,17 +725,39 @@ test.describe("M10-T22 «Raggruppa» in «Le mie carte»", () => {
       await expect(costButton(dialog)).toHaveAttribute("aria-pressed", "false");
     }
 
-    // Only the non-empty sections: with «Creature» only its section.
-    const creatures = withType(pool, "Creature");
-    await filterButton(dialog, pool, "Creature").click();
-    await expectSections(
-      dialog,
-      [{ heading: "Creature", cards: a023Order(creatures) }],
-      "Tipo, Creature filter",
+    // Only the non-empty sections: a pool with creatures, one sorcery and
+    // lands only (the later route wins over the first one; every open loads
+    // the pool again).
+    const sparse = pool.map((card, i) => ({
+      ...card,
+      typeLine: i === 1 ? "Sorcery" : i % 3 === 0 ? "Basic Land" : "Creature",
+    }));
+    await view.route(
+      (url) => url.pathname === `/api/drafts/${draftId}/pool`,
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as { cards: PackCardView[] };
+        body.cards = rewritten(body.cards).map((card, i) => ({
+          ...card,
+          typeLine: sparse[i]?.typeLine ?? card.typeLine,
+        }));
+        await route.fulfill({ response, json: body });
+      },
     );
+    await closeButton(dialog).click();
+    await expect(dialogOf(view)).toBeHidden();
+    const sparseDialog = await reopen(view);
+    await chooseGroup(sparseDialog, "Tipo");
+    const sparseSections = typeSections(a023Order(sparse));
+    expect(sparseSections.map((s) => s.heading)).toEqual([
+      "Creature",
+      "Stregonerie",
+      "Terre",
+    ]);
+    await expectSections(sparseDialog, sparseSections, "Tipo, sparse pool");
   });
 
-  test("M10-T22-AC4: grouping, filter and sort combine, hold across views, and the dropdown goes back to «Colore» after the X and after Esc", async ({
+  test("M10-T22-AC4: grouping and sort combine, hold across views, and the dropdown goes back to «Colore» after the X and after Esc", async ({
     page,
     openContext,
   }) => {
@@ -793,45 +768,24 @@ test.describe("M10-T22 «Raggruppa» in «Le mie carte»", () => {
     );
     let dialog = await openPickedCards(view, draftId);
 
-    // «Artefatti» + «Tipo»: the Artifact Creature sits under Creature, the
-    // Artifact Land and the plain Artifact under Artefatti.
-    const artifacts = withType(pool, "Artefatti");
-    expect(artifacts.map((c) => c.name).sort()).toEqual(
-      ["zeta Bassa", "Ùltima Rocca", "ancora Ferro"].sort(),
-    );
-    await filterButton(dialog, pool, "Artefatti").click();
+    // «Tipo» + «A–Z» in the images: sections by type, names in order inside.
     await chooseGroup(dialog, "Tipo");
-    const expectedArtifacts = typeSections(a023Order(artifacts));
-    expect(expectedArtifacts.map((s) => s.heading)).toEqual([
-      "Creature",
-      "Artefatti",
-    ]);
-    expect(expectedArtifacts[0]?.cards.map((c) => c.name)).toEqual([
-      "zeta Bassa",
-    ]);
-    await expectSections(dialog, expectedArtifacts, "Artefatti + Tipo");
-    await view.screenshot({ path: "test-results/m10-t22-ac4-artifacts.png" });
-
-    // Plus «A–Z»: same sections, names in order inside.
     await azButton(dialog).click();
-    await expectSections(
-      dialog,
-      typeSections(nameOrder(artifacts)),
-      "Artefatti + Tipo + A–Z",
-    );
+    await expect(azButton(dialog)).toHaveAttribute("aria-pressed", "true");
+    await expectSections(dialog, typeSections(nameOrder(pool)), "Tipo + A–Z");
+    await view.screenshot({ path: "test-results/m10-t22-ac4-type-az.png" });
 
-    // The list: grouping, filter and sort all hold.
+    // The list: grouping and sort both hold.
     await setView(dialog, "list");
     expect(await selectedLabel(groupSelect(dialog))).toBe("Tipo");
     await expect(azButton(dialog)).toHaveAttribute("aria-pressed", "true");
     await expectSections(
       dialog,
-      typeSections(nameOrder(artifacts)),
-      "Artefatti + Tipo + A–Z, list",
+      typeSections(nameOrder(pool)),
+      "Tipo + A–Z, list",
     );
 
-    // In the list: «Tutte» + «Costo», still by type; back to the images.
-    await filterButton(dialog, pool, "Tutte").click();
+    // In the list: «Costo», still by type; back to the images.
     await costButton(dialog).click();
     await expectSections(
       dialog,

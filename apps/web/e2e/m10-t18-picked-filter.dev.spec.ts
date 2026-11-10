@@ -11,36 +11,28 @@ import {
   type SeededPlayer,
 } from "./fixtures";
 
-// Acceptance tests for M10-T18 (AC2, AC3, AC4, AC5), Playwright project
-// "dev": the type filter and the sort of «Le mie carte» (D-072, A-068;
-// D-049, A-023). The drafts are seeded and played through the API
-// (fixtures.ts): no request leaves localhost. The small locators and the
-// A-023 mirror are the ones of d049-picked-cards (a spec file cannot be
-// imported without registering its tests).
+// Acceptance tests for M10-T18 (AC4, AC5), Playwright project "dev": the
+// sort of «Le mie carte» (D-072, A-068; D-049, A-023). M10-T18-AC2 and AC3
+// (the «Tipo» filter row) are superseded by D-081 (M10-T24): their tests are
+// gone and nothing here uses the filter. The drafts are seeded and played
+// through the API (fixtures.ts): no request leaves localhost. The small
+// locators and the A-023 mirror are the ones of d049-picked-cards (a spec
+// file cannot be imported without registering its tests).
 //
-// The fixture cube has no multi-type card, no planeswalker and no battle:
-// GET /pool is answered with the type lines (and a few names and one cmc) of
-// the first cards rewritten, so every type, a card with two types, a card
-// without a type line, case and accents in the names all show up.
+// GET /pool is answered with the type lines, a few names and one cmc of the
+// first cards rewritten, so case and accents in the names, a null cmc and a
+// land creature (in «Terre», A-023) show up.
 //
 // UI contract (texts in Italian), inside the dialog «Le mie carte»:
-// - a group (role=group) named «Tipo» with one button per entry, each with
-//   aria-pressed, exactly one pressed: «Tutte (N)» first, then only the types
-//   present in the pool, in this order, each «<label> (<count>)»: «Creature»,
-//   «Istantanei», «Stregonerie», «Artefatti», «Incantesimi», «Planeswalker»,
-//   «Terre», «Battaglie». The type is the front face's (cardTypes); a card
-//   with several types counts in each, a card without a type line only in
-//   «Tutte». Default «Tutte». The filter holds in «Immagini» and «Lista»,
-//   across view switches, and resets when the dialog closes;
 // - a group named «Ordine» with two buttons «A–Z» and «Costo», aria-pressed,
 //   none pressed by default (the A-023 sections). «A–Z»: one flat list, no
 //   section headings, Italian name order (localeCompare "it", sensitivity
 //   "accent"), ties by cardIdx. «Costo»: one flat list, cmc ascending
 //   (null = 0), then the same name order. A tap on the pressed one goes back
-//   to the A-023 sections;
-// - at 390×844 no horizontal page scroll, every filter and sort button at
-//   least 44 px tall, no request to /api/ while filtering or sorting (the
-//   pick screen behind may poll GET /pack every 30 s, D-041: ignored).
+//   to the A-023 sections. The sort holds across view switches;
+// - at 390×844 no horizontal page scroll, every sort button at least 44 px
+//   tall, no request to /api/ while sorting (the pick screen behind may poll
+//   GET /pack every 30 s, D-041: ignored).
 
 const PHONE_WIDTH = 390;
 const MIN_TOUCH = 44;
@@ -78,44 +70,6 @@ async function rewritePool(page: Page, draftId: string): Promise<void> {
       await route.fulfill({ response, json: body });
     },
   );
-}
-
-// ---- Expected types (mirror of cardTypes, A-068) ----------------------------
-
-const TYPES = [
-  { word: "Creature", label: "Creature" },
-  { word: "Instant", label: "Istantanei" },
-  { word: "Sorcery", label: "Stregonerie" },
-  { word: "Artifact", label: "Artefatti" },
-  { word: "Enchantment", label: "Incantesimi" },
-  { word: "Planeswalker", label: "Planeswalker" },
-  { word: "Land", label: "Terre" },
-  { word: "Battle", label: "Battaglie" },
-] as const;
-type TypeLabel = (typeof TYPES)[number]["label"];
-
-function typeLabelsOf(card: PackCardView): TypeLabel[] {
-  const front = (card.typeLine ?? "").split(" // ")[0] ?? "";
-  const words = new Set(front.split(/\s+/));
-  return TYPES.filter((type) => words.has(type.word)).map((t) => t.label);
-}
-
-function withType(
-  cards: readonly PackCardView[],
-  label: TypeLabel,
-): PackCardView[] {
-  return cards.filter((card) => typeLabelsOf(card).includes(label));
-}
-
-// The buttons of the «Tipo» group, in order.
-function expectedFilterNames(cards: readonly PackCardView[]): string[] {
-  return [
-    `Tutte (${cards.length})`,
-    ...TYPES.flatMap(({ label }) => {
-      const n = withType(cards, label).length;
-      return n === 0 ? [] : [`${label} (${n})`];
-    }),
-  ];
 }
 
 // ---- Expected order ---------------------------------------------------------
@@ -276,21 +230,10 @@ function groupNamed(dialog: Locator, name: string): Locator {
 }
 
 const viewGroup = (dialog: Locator) => groupNamed(dialog, "Vista");
-const typeGroup = (dialog: Locator) => groupNamed(dialog, "Tipo");
 const sortGroup = (dialog: Locator) => groupNamed(dialog, "Ordine");
 
 const imagesToggle = (dialog: Locator) => button(viewGroup(dialog), "Immagini");
 const listToggle = (dialog: Locator) => button(viewGroup(dialog), "Lista");
-const closeButton = (dialog: Locator) => button(dialog, "Chiudi le mie carte");
-
-function filterButton(
-  dialog: Locator,
-  cards: readonly PackCardView[],
-  label: TypeLabel | "Tutte",
-): Locator {
-  const n = label === "Tutte" ? cards.length : withType(cards, label).length;
-  return button(typeGroup(dialog), `${label} (${n})`);
-}
 
 const azButton = (dialog: Locator) => button(sortGroup(dialog), "A–Z");
 const costButton = (dialog: Locator) => button(sortGroup(dialog), "Costo");
@@ -308,18 +251,6 @@ async function buttonNames(group: Locator): Promise<string[]> {
   return (await group.getByRole("button").allInnerTexts()).map((text) =>
     text.replace(/\s+/g, " ").trim(),
   );
-}
-
-async function pressedNames(group: Locator): Promise<string[]> {
-  const buttons = group.getByRole("button");
-  const names: string[] = [];
-  for (let i = 0; i < (await buttons.count()); i += 1) {
-    const item = buttons.nth(i);
-    if ((await item.getAttribute("aria-pressed")) === "true") {
-      names.push((await item.innerText()).replace(/\s+/g, " ").trim());
-    }
-  }
-  return names;
 }
 
 type View = "grid" | "list";
@@ -369,23 +300,8 @@ async function openPickedCards(view: Page, draftId: string): Promise<Locator> {
   await myCardsButton(view).click();
   const dialog = dialogOf(view);
   await expect(dialog).toBeVisible();
-  await expect(typeGroup(dialog)).toBeVisible();
+  await expect(sortGroup(dialog)).toBeVisible();
   return dialog;
-}
-
-async function reopen(view: Page): Promise<Locator> {
-  await myCardsButton(view).click();
-  const dialog = dialogOf(view);
-  await expect(dialog).toBeVisible();
-  await expect(typeGroup(dialog)).toBeVisible();
-  return dialog;
-}
-
-async function expectOnlyPressed(
-  group: Locator,
-  names: readonly string[],
-): Promise<void> {
-  await expect.poll(() => pressedNames(group)).toEqual([...names]);
 }
 
 async function expectFitsPhoneWidth(page: Page): Promise<void> {
@@ -405,139 +321,9 @@ async function expectFitsPhoneWidth(page: Page): Promise<void> {
   }
 }
 
-function presentTypes(cards: readonly PackCardView[]): TypeLabel[] {
-  return TYPES.map((t) => t.label).filter(
-    (label) => withType(cards, label).length > 0,
-  );
-}
-
 // ---- Tests ------------------------------------------------------------------
 
-test.describe("M10-T18 filter and sort in «Le mie carte»", () => {
-  test("M10-T18-AC2: a «Tipo» row: «Tutte (N)» then the present types in order with their counts, one pressed, «Tutte» by default; a type shows only its cards", async ({
-    page,
-    openContext,
-  }) => {
-    const { view, draftId, pool } = await seedPool(
-      page,
-      openContext,
-      "t18_ac2",
-    );
-    const all = `Tutte (${pool.length})`;
-    // The rewritten pool has all 8 types, two cards with two types and a
-    // card without a type line.
-    expect(presentTypes(pool)).toEqual(TYPES.map((t) => t.label));
-
-    const dialog = await openPickedCards(view, draftId);
-    const filters = typeGroup(dialog);
-    await expect
-      .poll(() => buttonNames(filters))
-      .toEqual(expectedFilterNames(pool));
-    expect(await buttonNames(filters)).toEqual([
-      all,
-      `Creature (${withType(pool, "Creature").length})`,
-      `Istantanei (${withType(pool, "Istantanei").length})`,
-      `Stregonerie (${withType(pool, "Stregonerie").length})`,
-      `Artefatti (${withType(pool, "Artefatti").length})`,
-      `Incantesimi (${withType(pool, "Incantesimi").length})`,
-      `Planeswalker (${withType(pool, "Planeswalker").length})`,
-      `Terre (${withType(pool, "Terre").length})`,
-      `Battaglie (${withType(pool, "Battaglie").length})`,
-    ]);
-    // Every filter button is a toggle.
-    const count = await filters.getByRole("button").count();
-    for (let i = 0; i < count; i += 1) {
-      await expect(filters.getByRole("button").nth(i)).toHaveAttribute(
-        "aria-pressed",
-        /^(true|false)$/,
-      );
-    }
-    // Default «Tutte»: every card, in the A-023 sections.
-    await expectOnlyPressed(filters, [all]);
-    await expectShown(dialog, sectioned(pool), "Tutte");
-    await view.screenshot({ path: "test-results/m10-t18-ac2-all.png" });
-
-    // «Creature»: the multi-type cards (Artifact Creature, Land Creature)
-    // are there too.
-    const creatures = withType(pool, "Creature");
-    expect(creatures.map((card) => card.name)).toEqual(
-      expect.arrayContaining(["zeta Bassa", "Alba Chiara"]),
-    );
-    await filterButton(dialog, pool, "Creature").click();
-    await expectOnlyPressed(filters, [`Creature (${creatures.length})`]);
-    await expectShown(dialog, sectioned(creatures), "Creature");
-    await view.screenshot({ path: "test-results/m10-t18-ac2-creature.png" });
-
-    // Every other type: only its cards, only its button pressed.
-    for (const label of presentTypes(pool)) {
-      const cards = withType(pool, label);
-      await filterButton(dialog, pool, label).click();
-      await expectOnlyPressed(filters, [`${label} (${cards.length})`]);
-      await expectShown(dialog, sectioned(cards), label);
-    }
-    // The card without a type line shows only in «Tutte».
-    const untyped = pool.filter((card) => card.typeLine === null);
-    expect(untyped).toHaveLength(1);
-
-    await filterButton(dialog, pool, "Tutte").click();
-    await expectOnlyPressed(filters, [all]);
-    await expectShown(dialog, sectioned(pool), "Tutte again");
-  });
-
-  test("M10-T18-AC3: the filter holds in «Immagini» and «Lista» and across view switches, and resets when the dialog closes (X and Esc)", async ({
-    page,
-    openContext,
-  }) => {
-    const { view, draftId, pool } = await seedPool(
-      page,
-      openContext,
-      "t18_ac3",
-    );
-    const all = `Tutte (${pool.length})`;
-    const creatures = withType(pool, "Creature");
-    const pressedCreature = `Creature (${creatures.length})`;
-
-    let dialog = await openPickedCards(view, draftId);
-    await expect(imagesToggle(dialog)).toHaveAttribute("aria-pressed", "true");
-
-    // Images, then the list, then the images again: «Creature» stays.
-    await filterButton(dialog, pool, "Creature").click();
-    await expectOnlyPressed(typeGroup(dialog), [pressedCreature]);
-    await expectShown(dialog, sectioned(creatures), "Creature, images");
-
-    await listToggle(dialog).click();
-    await expect(listToggle(dialog)).toHaveAttribute("aria-pressed", "true");
-    await expectOnlyPressed(typeGroup(dialog), [pressedCreature]);
-    await expectShown(dialog, sectioned(creatures), "Creature, list");
-    await view.screenshot({ path: "test-results/m10-t18-ac3-list.png" });
-
-    // A filter chosen in the list holds back in the images.
-    const lands = withType(pool, "Terre");
-    await filterButton(dialog, pool, "Terre").click();
-    await expectOnlyPressed(typeGroup(dialog), [`Terre (${lands.length})`]);
-    await expectShown(dialog, sectioned(lands), "Terre, list");
-    await imagesToggle(dialog).click();
-    await expect(imagesToggle(dialog)).toHaveAttribute("aria-pressed", "true");
-    await expectOnlyPressed(typeGroup(dialog), [`Terre (${lands.length})`]);
-    await expectShown(dialog, sectioned(lands), "Terre, images");
-
-    // The X: closed and opened again, back to «Tutte».
-    await closeButton(dialog).click();
-    await expect(dialogOf(view)).toBeHidden();
-    dialog = await reopen(view);
-    await expectOnlyPressed(typeGroup(dialog), [all]);
-    await expectShown(dialog, sectioned(pool), "after the X");
-
-    // Esc: the same.
-    await filterButton(dialog, pool, "Creature").click();
-    await expectOnlyPressed(typeGroup(dialog), [pressedCreature]);
-    await view.keyboard.press("Escape");
-    await expect(dialogOf(view)).toBeHidden();
-    dialog = await reopen(view);
-    await expectOnlyPressed(typeGroup(dialog), [all]);
-    await expectShown(dialog, sectioned(pool), "after Esc");
-  });
-
+test.describe("M10-T18 sort in «Le mie carte»", () => {
   test("M10-T18-AC4: «A–Z» and «Costo» sort as one flat list in both views; a tap on the pressed one goes back to the A-023 sections", async ({
     page,
     openContext,
@@ -596,19 +382,20 @@ test.describe("M10-T18 filter and sort in «Le mie carte»", () => {
       await expectShown(dialog, sectioned(pool), "A–Z tapped again");
     }
 
-    // The sort works on the filtered cards, and holds across views.
-    const creatures = withType(pool, "Creature");
-    await filterButton(dialog, pool, "Creature").click();
+    // The sort holds across views.
     await costButton(dialog).click();
-    await expectShown(dialog, byCost(creatures), "Creature by cost");
+    await expectShown(dialog, byCost(pool), "by cost, list");
     await imagesToggle(dialog).click();
     await expect(costButton(dialog)).toHaveAttribute("aria-pressed", "true");
-    await expectShown(dialog, byCost(creatures), "Creature by cost, images");
+    await expectShown(dialog, byCost(pool), "by cost, images");
     await azButton(dialog).click();
-    await expectShown(dialog, byName(creatures), "Creature by name, images");
+    await expectShown(dialog, byName(pool), "by name, images");
+    await listToggle(dialog).click();
+    await expect(azButton(dialog)).toHaveAttribute("aria-pressed", "true");
+    await expectShown(dialog, byName(pool), "by name, list");
   });
 
-  test("M10-T18-AC5: at 390×844 no horizontal page scroll, filter and sort buttons at least 44 px tall, no server request to filter or sort", async ({
+  test("M10-T18-AC5: at 390×844 no horizontal page scroll, sort buttons at least 44 px tall, no server request to sort", async ({
     page,
     openContext,
   }) => {
@@ -635,12 +422,8 @@ test.describe("M10-T18 filter and sort in «Le mie carte»", () => {
     });
 
     await expectFitsPhoneWidth(view);
-    const controls = [
-      ...(await typeGroup(dialog).getByRole("button").all()),
-      ...(await sortGroup(dialog).getByRole("button").all()),
-    ];
-    // 1 + 8 types + 2 sorts.
-    expect(controls).toHaveLength(11);
+    const controls = await sortGroup(dialog).getByRole("button").all();
+    expect(controls).toHaveLength(2);
     for (const control of controls) {
       const box = await control.boundingBox();
       const name = await control.innerText();
@@ -649,28 +432,22 @@ test.describe("M10-T18 filter and sort in «Le mie carte»", () => {
         MIN_TOUCH,
       );
     }
-    await view.screenshot({ path: "test-results/m10-t18-ac5-row.png" });
+    await view.screenshot({ path: "test-results/m10-t18-ac5-sort-row.png" });
 
-    // Every filter and every sort, in both views.
+    // Every sort, in both views.
     for (const viewName of ["grid", "list"] as const) {
       await (viewName === "grid" ? imagesToggle : listToggle)(dialog).click();
-      for (const label of presentTypes(pool)) {
-        await filterButton(dialog, pool, label).click();
-        await expectShown(dialog, sectioned(withType(pool, label)), label);
-        await expectFitsPhoneWidth(view);
-      }
-      await filterButton(dialog, pool, "Tutte").click();
       await azButton(dialog).click();
       await expectShown(dialog, byName(pool), "A–Z");
+      await expectFitsPhoneWidth(view);
       await costButton(dialog).click();
       await expectShown(dialog, byCost(pool), "Costo");
+      await expectFitsPhoneWidth(view);
       await costButton(dialog).click();
       await expectShown(dialog, sectioned(pool), "default");
       await expectFitsPhoneWidth(view);
     }
 
-    expect(requests, "requests to /api/ while filtering and sorting").toEqual(
-      [],
-    );
+    expect(requests, "requests to /api/ while sorting").toEqual([]);
   });
 });

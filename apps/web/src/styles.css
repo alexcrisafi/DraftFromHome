@@ -1684,18 +1684,6 @@ html:has(dialog[open]) {
   display: none;
 }
 
-/* The type row fades at the right edge, so a cut chip shows it scrolls;
-   the end padding lets the last chip leave the fade. */
-.filter-row:not(.sort-row) {
-  --filter-fade: 48px;
-  padding-inline-end: var(--filter-fade);
-  mask-image: linear-gradient(
-    to right,
-    #000 calc(100% - var(--filter-fade)),
-    transparent
-  );
-}
-
 .sort-row {
   gap: var(--space-2);
 }
