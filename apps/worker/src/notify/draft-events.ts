@@ -12,7 +12,11 @@ import type { Draft } from "../drafts/store";
 import { draftConfig } from "../drafts/view";
 
 // One notice becomes one channel message.
-export type DraftNotice = { readonly type: "DRAFT_STARTED" } | TableNotice;
+export type DraftNotice =
+  | { readonly type: "DRAFT_STARTED" }
+  // The app picked for the seat after the timer (M10-T9, A-059).
+  | { readonly type: "PICK_TIMED_OUT"; readonly seatNo: number }
+  | TableNotice;
 
 export type CommittedDecision = DecisionRef;
 
@@ -49,4 +53,17 @@ export async function committedPickNotices(
     throw new Error(`engine error ${notices.error.code}`);
   }
   return notices.value;
+}
+
+// The notices of an autopick: «tempo scaduto» first, then the round-based
+// ones as for a manual pick (M10-T9-AC16).
+export async function autopickNotices(
+  db: D1Database,
+  draft: Draft,
+  decision: CommittedDecision,
+): Promise<DraftNotice[]> {
+  return [
+    { type: "PICK_TIMED_OUT", seatNo: decision.seatNo },
+    ...(await committedPickNotices(db, draft, decision)),
+  ];
 }

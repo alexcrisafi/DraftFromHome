@@ -14,13 +14,14 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { UserEnv } from "../auth/require-user";
 import { runInBackground } from "../background";
+import { runAutopick, type AutopickResult } from "../drafts/autopick";
 import { engineErrorResponse } from "../drafts/engine-http";
 import { commitPick } from "../drafts/picks-store";
 import { loadPlay, pickedBody, seatPackBody } from "../drafts/play";
 import { openPack } from "../drafts/timer-store";
 import { guardStartedDraft, requireSeat } from "../drafts/guard";
 import { newMatchRows } from "../matches/schedule";
-import { committedPickNotices } from "../notify/draft-events";
+import { autopickNotices, committedPickNotices } from "../notify/draft-events";
 import type { DraftEventsFactory } from "../notify/draft-notifier";
 import { parseJsonBody } from "./json-body";
 
@@ -34,6 +35,9 @@ const pickSchema = z.strictObject({
   seatPickNo: z.int().min(1),
   cardIdxs: z.array(z.int().min(0)).max(DRAFT_CONFIG_LIMITS.packSize.max),
 });
+
+// POST /autopick: only the decision number; the seat is the caller's.
+const autopickSchema = z.strictObject({ seatPickNo: z.int().min(1) });
 
 // GET /drafts/:id/table: counts and times only, never cards (D-033).
 async function getTable(c: UserContext): Promise<Response> {
@@ -57,13 +61,63 @@ async function getTable(c: UserContext): Promise<Response> {
   return c.json({ ...tableView(state.value), me, now: Date.now() });
 }
 
-// GET /drafts/:id/pack: the caller's head pack only.
-async function getPack(c: UserContext): Promise<Response> {
+// The answer to a failed autopick on POST /autopick.
+function autopickFailure(
+  c: UserContext,
+  result: Exclude<AutopickResult, { status: "ok" }>,
+): Response {
+  switch (result.status) {
+    case "conflict":
+    case "stale":
+      return c.json({ error: "stale_pick", code: "STALE_PICK" }, 409);
+    case "no_pack":
+      return c.json({ error: "no_pack", code: "NO_PACK" }, 409);
+    case "done":
+      return c.json({ error: "draft_done", code: "DRAFT_DONE" }, 409);
+    case "not_opened":
+      return c.json({ error: "pack_not_opened" }, 409);
+    case "not_expired":
+      return c.json(
+        {
+          error: "timer_not_expired",
+          deadline: result.deadline,
+          now: result.now,
+        },
+        409,
+      );
+  }
+}
+
+// The notices of a committed autopick, sent in the background after the
+// response; a webhook error never undoes the pick.
+function notifyAutopick(
+  c: UserContext,
+  events: DraftEventsFactory,
+  draft: Parameters<typeof autopickNotices>[1],
+  seatNo: number,
+  seatPickNo: number,
+): void {
+  const decision = { seatNo, seatPickNo };
+  runInBackground(c, "autopick notices", () =>
+    events(c.env)(draft, () => autopickNotices(c.env.DB, draft, decision)),
+  );
+}
+
+// GET /drafts/:id/pack: the caller's head pack only. An expired pack is
+// autopicked first and its cards never leave the server (M10-T9-AC13).
+function getPack(events: DraftEventsFactory) {
+  return (c: UserContext): Promise<Response> => packResponse(c, events);
+}
+
+async function packResponse(
+  c: UserContext,
+  events: DraftEventsFactory,
+): Promise<Response> {
   const guarded = await guardStartedDraft(c, true);
   if (!guarded.ok) {
     return guarded.response;
   }
-  const { draft } = guarded;
+  const { draft, players } = guarded;
   const seatNo = requireSeat(guarded.seatNo);
   const state = replay(await loadPlay(c.env.DB, draft));
   if (!state.ok) {
@@ -79,9 +133,61 @@ async function getPack(c: UserContext): Promise<Response> {
     view.value.pack === null
       ? ({ state: "closed" } as const)
       : await openPack(c.env.DB, draft.id, seatNo, view.value.seatPickNo, now);
+  if (timer.state === "expired" && view.value.pack !== null) {
+    const { seatPickNo } = view.value;
+    const result = await runAutopick(
+      c.env.DB,
+      draft,
+      players,
+      seatNo,
+      seatPickNo,
+      now,
+    );
+    if (result.status === "ok") {
+      notifyAutopick(c, events, draft, seatNo, seatPickNo);
+      return c.json(pickedBody(result.state, seatNo, seatPickNo, true));
+    }
+    // Another decision won: answer as after a pick, the next pack stays
+    // closed.
+    const after = replay(await loadPlay(c.env.DB, draft));
+    if (!after.ok) {
+      return engineErrorResponse(c, after.error);
+    }
+    return c.json(pickedBody(after.value, seatNo, seatPickNo, false));
+  }
   return c.json(
     await seatPackBody(c.env.DB, draft.id, state.value, seatNo, timer, now),
   );
+}
+
+// POST /drafts/:id/autopick (M10-T9-AC12).
+function postAutopick(events: DraftEventsFactory) {
+  return async (c: UserContext): Promise<Response> => {
+    const guarded = await guardStartedDraft(c, true);
+    if (!guarded.ok) {
+      return guarded.response;
+    }
+    const { draft, players } = guarded;
+    const seatNo = requireSeat(guarded.seatNo);
+    const body = await parseJsonBody(c, autopickSchema);
+    if (!body.ok) {
+      return body.response;
+    }
+    const { seatPickNo } = body.data;
+    const result = await runAutopick(
+      c.env.DB,
+      draft,
+      players,
+      seatNo,
+      seatPickNo,
+      Date.now(),
+    );
+    if (result.status !== "ok") {
+      return autopickFailure(c, result);
+    }
+    notifyAutopick(c, events, draft, seatNo, seatPickNo);
+    return c.json(pickedBody(result.state, seatNo, seatPickNo, true));
+  };
 }
 
 // POST /drafts/:id/picks (design: Pick: procedura del server).
@@ -134,6 +240,7 @@ function postPicks(events: DraftEventsFactory) {
 export function draftPlayRoutes(events: DraftEventsFactory) {
   return new Hono<UserEnv>()
     .get("/drafts/:id/table", getTable)
-    .get("/drafts/:id/pack", getPack)
-    .post("/drafts/:id/picks", postPicks(events));
+    .get("/drafts/:id/pack", getPack(events))
+    .post("/drafts/:id/picks", postPicks(events))
+    .post("/drafts/:id/autopick", postAutopick(events));
 }

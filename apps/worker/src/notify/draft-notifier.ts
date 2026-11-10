@@ -22,6 +22,7 @@ import {
 import { findGroupChannel } from "../groups/store";
 import type { DraftNotice } from "./draft-events";
 import {
+  buildAutopickMessage,
   buildDraftDoneMessage,
   buildDraftStartedMessage,
   buildPickDoneMessage,
@@ -56,6 +57,10 @@ function buildNoticeMessage(
   switch (notice.type) {
     case "DRAFT_STARTED":
       return buildDraftStartedMessage(draft, discordIds);
+    case "PICK_TIMED_OUT": {
+      const player = recipients.find((r) => r.seatNo === notice.seatNo);
+      return buildAutopickMessage(draft, player?.displayName ?? "");
+    }
     case "PICK_DONE":
       return buildPickDoneMessage(draft, {
         round: notice.round,
@@ -112,6 +117,12 @@ export function discordDraftEvents(
     };
     const timeZones = recipients.map((recipient) => recipient.timeZone);
     for (const notice of notices) {
+      if (
+        notice.type === "PICK_TIMED_OUT" &&
+        !recipients.some((r) => r.seatNo === notice.seatNo)
+      ) {
+        continue;
+      }
       // Silent for the whole table when it is night for a player (A-042).
       const message = silentAtNight(
         buildNoticeMessage(noticeDraft, notice, recipients),

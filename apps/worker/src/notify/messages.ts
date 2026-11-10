@@ -136,6 +136,21 @@ export function buildPickDoneMessage(
   );
 }
 
+// The app picked for a player whose 15 minutes ran out (D-059, A-059). Nobody
+// is mentioned and no card is named.
+export function buildAutopickMessage(
+  draft: MsgDraft,
+  playerName: string,
+): WebhookMessage {
+  return message(
+    line(
+      `Tempo scaduto per **${safeName(playerName)}** nel draft${boldName(draft)}: l'app ha scelto al suo posto.`,
+      draftLink(draft),
+    ),
+    [],
+  );
+}
+
 export function buildReminderMessage(
   draft: MsgDraft,
   discordIds: string[],

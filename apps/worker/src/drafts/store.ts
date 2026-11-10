@@ -302,6 +302,8 @@ export type SeatRecipient = {
   seatNo: number;
   discordId: string;
   timeZone: string;
+  // The display name, else the username.
+  displayName: string;
 };
 
 export async function listSeatRecipients(
@@ -313,6 +315,8 @@ export async function listSeatRecipients(
       seatNo: draftPlayers.seatNo,
       discordId: users.discordId,
       timeZone: users.timezone,
+      displayName: users.displayName,
+      username: users.username,
     })
     .from(draftPlayers)
     .innerJoin(users, eq(users.id, draftPlayers.userId))
@@ -321,6 +325,15 @@ export async function listSeatRecipients(
     )
     .orderBy(asc(draftPlayers.seatNo));
   return rows.flatMap((row) =>
-    row.seatNo === null ? [] : [{ ...row, seatNo: row.seatNo }],
+    row.seatNo === null
+      ? []
+      : [
+          {
+            seatNo: row.seatNo,
+            discordId: row.discordId,
+            timeZone: row.timeZone,
+            displayName: row.displayName ?? row.username,
+          },
+        ],
   );
 }

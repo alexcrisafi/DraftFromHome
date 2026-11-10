@@ -1380,6 +1380,12 @@ describe("M4-T2 non-members", () => {
       { method: "GET", path: "/api/drafts/:id/standings" },
       // M8-T2 (D-046).
       { method: "GET", path: "/api/drafts/:id/replay" },
+      // M10-T9 (D-059, DEV-015).
+      {
+        method: "POST",
+        path: "/api/drafts/:id/autopick",
+        json: { seatPickNo: validPick.seatPickNo },
+      },
     ];
 
     // The list covers every route of the app under /api/drafts/:id, so a
