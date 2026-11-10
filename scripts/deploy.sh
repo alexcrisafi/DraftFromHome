@@ -3,7 +3,8 @@
 # the agents (CLAUDE.md). Usage: scripts/deploy.sh [commit]  (default: HEAD)
 #
 # Steps: build the commit in a clean worktree, apply pending D1 migrations
-# (after a confirmation), deploy the Worker, check /api/health, clean up.
+# (after a confirmation), deploy the Worker, check /api/health, announce the
+# new tasks in the Discord updates channel (after a confirmation), clean up.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -51,3 +52,48 @@ echo "==> Controllo"
 sleep 3
 curl -fsS "$HEALTH_URL" && echo
 echo "Fatto: $COMMIT è online."
+
+# Announcement in the dedicated Discord channel, with the titles of the
+# tasks since the last deploy (local tag `deployed`). The webhook URL lives
+# only on this Mac, outside the repo, and is never printed.
+WEBHOOK_FILE="$HOME/.config/draftfromhome/updates-webhook"
+PREVIOUS="$(git -C "$REPO" rev-parse --verify --quiet deployed || true)"
+git -C "$REPO" tag -f deployed "$COMMIT" >/dev/null
+if [ ! -s "$WEBHOOK_FILE" ]; then
+  echo "Nessun webhook in $WEBHOOK_FILE: niente annuncio."
+  exit 0
+fi
+RANGE="$COMMIT"
+[ -n "$PREVIOUS" ] && RANGE="$PREVIOUS..$COMMIT"
+CHANGES="$(git -C "$REPO" log --reverse --pretty=%s "$RANGE" | python3 -c '
+import re, sys
+subjects = [line.rstrip("\n") for line in sys.stdin]
+reverted = {m.group(1) for s in subjects if (m := re.match(r"^Revert \"(.*)\"$", s))}
+seen = []
+for s in subjects:
+    if s in reverted or not re.match(r"^M\d+-T\d+: ", s):
+        continue
+    title = re.sub(r"^M\d+-T\d+: ", "", s)
+    title = re.sub(r"\s*\(parte [^)]*\)$", "", title)
+    if title not in seen:
+        seen.append(title)
+print("\n".join("• " + t for t in seen))
+')"
+if [ -z "$CHANGES" ]; then
+  echo "Nessuna novità da annunciare."
+  exit 0
+fi
+MESSAGE="$(printf '**Nuova versione di DraftFromHome**\n%s' "$CHANGES")"
+echo "==> Annuncio su Discord:"
+echo "$MESSAGE"
+read -r -p "Lo pubblico? [s/N] " answer
+if [ "$answer" = "s" ] || [ "$answer" = "S" ]; then
+  # No mentions ever: allowed_mentions is explicit (design, Regole).
+  payload="$(MESSAGE="$MESSAGE" python3 -c '
+import json, os
+print(json.dumps({"content": os.environ["MESSAGE"][:2000], "allowed_mentions": {"parse": []}}))
+')"
+  curl -fsS -o /dev/null -H "Content-Type: application/json" \
+    -d "$payload" "$(head -n 1 "$WEBHOOK_FILE" | tr -d '[:space:]')" &&
+    echo "Annuncio pubblicato." || echo "Annuncio non riuscito."
+fi
