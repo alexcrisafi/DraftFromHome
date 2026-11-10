@@ -239,6 +239,12 @@ export function createGroup(name: string): Promise<GroupView> {
   return request<GroupView>("POST", "/api/groups", { name });
 }
 
+export function renameGroup(groupId: string, name: string): Promise<GroupView> {
+  return request<GroupView>("PATCH", `/api/groups/${segment(groupId)}`, {
+    name,
+  });
+}
+
 export function getGroup(groupId: string): Promise<GroupView> {
   return request<GroupView>("GET", `/api/groups/${segment(groupId)}`);
 }

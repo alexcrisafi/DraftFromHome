@@ -16,6 +16,7 @@ import {
 import { HomeBackLink } from "../components/BackLink";
 import { Avatar } from "../components/Avatar";
 import { ChannelPanel } from "../components/ChannelPanel";
+import { GroupNameTitle } from "../components/GroupNameTitle";
 import { LoginGate } from "../components/LoginGate";
 import { DRAFT_STATUS_TEXT } from "../draft-status";
 import { displayName } from "../names";
@@ -83,12 +84,25 @@ function GroupLoader({ groupId, userId }: { groupId: string; userId: string }) {
   return <GroupDetails group={group.data} userId={userId} />;
 }
 
-function GroupDetails({ group, userId }: { group: GroupView; userId: string }) {
+function GroupDetails({
+  group: loaded,
+  userId,
+}: {
+  group: GroupView;
+  userId: string;
+}) {
+  // The view after a rename; a reload of the page brings the loaded one.
+  const [renamed, setRenamed] = useState<GroupView | null>(null);
+  const group = renamed ?? loaded;
   return (
     <>
       <section className="stack">
         <HomeBackLink />
-        <h1>{group.name}</h1>
+        <GroupNameTitle
+          group={group}
+          isOwner={group.ownerUserId === userId}
+          onRenamed={setRenamed}
+        />
       </section>
       <DraftList groupId={group.id} drafts={group.drafts} />
       <Link href={`/g/${group.id}/stats`} className="text-link">

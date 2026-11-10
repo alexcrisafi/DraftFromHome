@@ -16,6 +16,7 @@ import {
 import type { ExternalFetch } from "../externals";
 import {
   canManageChannel,
+  canRenameGroup,
   createGroup,
   createInvite,
   findActiveInvite,
@@ -23,6 +24,7 @@ import {
   groupView,
   joinGroup,
   listMemberGroups,
+  renameGroup,
   revokeInvite,
 } from "../groups/store";
 import { invalidRequest, parseJsonBody } from "./json-body";
@@ -32,6 +34,10 @@ type UserContext = Context<UserEnv>;
 export const MAX_GROUP_NAME_LENGTH = 60;
 
 const createGroupBody = z.object({
+  name: z.string().trim().min(1).max(MAX_GROUP_NAME_LENGTH),
+});
+
+const patchGroupBody = z.strictObject({
   name: z.string().trim().min(1).max(MAX_GROUP_NAME_LENGTH),
 });
 
@@ -71,6 +77,28 @@ async function getGroup(c: UserContext): Promise<Response> {
     return notFound(c);
   }
   return c.json(await groupView(c.env.DB, group));
+}
+
+// PATCH /groups/:id: the owner renames the group (D-068, DEV-018). No
+// Discord call.
+async function patchGroup(c: UserContext): Promise<Response> {
+  const group = await findMemberGroup(
+    c.env.DB,
+    c.req.param("id") ?? "",
+    c.var.user.id,
+  );
+  if (group === undefined) {
+    return notFound(c);
+  }
+  if (!canRenameGroup(group, c.var.user.id)) {
+    return c.json({ error: "forbidden" }, 403);
+  }
+  const body = await parseJsonBody(c, patchGroupBody);
+  if (!body.ok) {
+    return body.response;
+  }
+  const updated = await renameGroup(c.env.DB, group, body.data.name);
+  return c.json(await groupView(c.env.DB, updated));
 }
 
 // PUT /groups/:id/webhook: plan B of the channel link, with a webhook URL
@@ -203,6 +231,7 @@ export function groupRoutes(
     .get("/groups", getGroups)
     .post("/groups", postGroup)
     .get("/groups/:id", getGroup)
+    .patch("/groups/:id", patchGroup)
     .put("/groups/:id/webhook", (c) =>
       putWebhook(c, externalFetchFor(c.env), sleep),
     )

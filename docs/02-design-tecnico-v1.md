@@ -313,6 +313,7 @@ Le API sono REST e JSON, nello stesso Worker dell'app. Il draft è asincrono, qu
 | `PUT /api/me` | Utente | Salva il fuso orario che il browser manda dopo il login. |
 | `POST /api/groups` | Utente | Crea un gruppo. Chi lo crea è il proprietario e il primo membro. |
 | `GET /api/groups/:id` | Membro | Membri, canale collegato (stato, id di server e canale, mai il webhook), draft in corso e conclusi. |
+| `PATCH /api/groups/:id` | Proprietario del gruppo (D-068) | Cambia il nome del gruppo `{name}`: stesse regole della creazione (D-035). Nessun messaggio Discord (DEV-018). |
 | `GET /auth/discord/webhook?group=:id` | Proprietario del gruppo (D-055) | Collega il canale del gruppo con `webhook.incoming`. |
 | `PUT /api/groups/:id/webhook` | Proprietario del gruppo (D-055) | Piano B: salva l'URL di un webhook Discord incollato dal proprietario (DEV-003). |
 | `POST /api/groups/:id/invites` | Membro | Crea un link d'invito al gruppo. |
@@ -351,6 +352,7 @@ Il server controlla ogni permesso. Il client mostra solo i dati che il server ma
 | Configurare, sincronizzare il cubo, avviare | No | No | Sì, prima dell'avvio |
 | Inserire un risultato | No | Solo nelle proprie partite, una volta | Sempre, anche per cambiarlo |
 | Collegare il canale del gruppo | Solo il proprietario del gruppo, se Discord gli dà il permesso; gli altri vedono stato e link (D-055) | Come membro | Come membro |
+| Cambiare il nome del gruppo | Solo il proprietario del gruppo (D-068) | Come membro | Come membro |
 
 Se l'admin gioca e il draft non è in `done`, `/pools` risponde `403`.
 

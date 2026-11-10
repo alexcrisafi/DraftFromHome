@@ -42,6 +42,21 @@ export function canManageChannel(group: Group, userId: string): boolean {
   return group.ownerUserId === userId;
 }
 
+// Only the group owner renames the group (D-068, A-065).
+export function canRenameGroup(group: Group, userId: string): boolean {
+  return group.ownerUserId === userId;
+}
+
+// Sets the group name (already validated by the route).
+export async function renameGroup(
+  db: D1Database,
+  group: Group,
+  name: string,
+): Promise<Group> {
+  await drizzle(db).update(groups).set({ name }).where(eq(groups.id, group.id));
+  return { ...group, name };
+}
+
 // Creates the group with its owner as the first member.
 export async function createGroup(
   db: D1Database,
