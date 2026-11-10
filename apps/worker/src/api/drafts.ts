@@ -124,6 +124,7 @@ async function postDraft(c: UserContext): Promise<Response> {
     createdAt: Date.now(),
     startedAt: null,
     finishedAt: null,
+    matchReminderOn: null,
   };
   await insertDraft(c.env.DB, draft);
   return draftResponse(c, draft, 201);

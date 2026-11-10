@@ -2,6 +2,7 @@ import { createApp } from "./app";
 import { errorName } from "./background";
 import { runAutopicks } from "./drafts/autopick";
 import { createExternalFetch } from "./externals";
+import { runMatchReminders } from "./notify/match-reminders";
 import { runReminders } from "./notify/reminders";
 
 const app = createApp();
@@ -22,6 +23,12 @@ export default {
         ctx.waitUntil(
           runReminders(env, deps, now).catch((err: unknown) => {
             console.error(`reminders failed: ${errorName(err)}`);
+          }),
+        );
+        // Match reminders on Tuesday and Saturday evening (M10-T36, D-094).
+        ctx.waitUntil(
+          runMatchReminders(env, deps, now).catch((err: unknown) => {
+            console.error(`match reminders failed: ${errorName(err)}`);
           }),
         );
         return;

@@ -56,3 +56,40 @@ export function localHour(timeZone: string, now: number): number {
 export function isNightHour(timeZone: string, now: number): boolean {
   return localHour(timeZone, now) < NIGHT_END_HOUR;
 }
+
+// ---- Match reminders (M10-T36, D-094, A-077) --------------------------------
+
+const MATCH_REMINDER_ZONE = "Europe/Rome";
+const MATCH_REMINDER_WEEKDAYS: readonly string[] = ["Tue", "Sat"];
+const MATCH_REMINDER_HOUR = 18;
+
+function romeParts(now: number): Map<string, string> {
+  return new Map(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: MATCH_REMINDER_ZONE,
+      weekday: "short",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "numeric",
+      hourCycle: "h23",
+    })
+      .formatToParts(now)
+      .map((part) => [part.type, part.value]),
+  );
+}
+
+// Tuesday or Saturday, 18:00-18:59 in Europe/Rome (DST follows Rome).
+export function isMatchReminderTime(now: number): boolean {
+  const parts = romeParts(now);
+  return (
+    MATCH_REMINDER_WEEKDAYS.includes(parts.get("weekday") ?? "") &&
+    Number(parts.get("hour")) % 24 === MATCH_REMINDER_HOUR
+  );
+}
+
+// The date at `now` in Europe/Rome, YYYY-MM-DD.
+export function romeDate(now: number): string {
+  const parts = romeParts(now);
+  return `${parts.get("year") ?? ""}-${parts.get("month") ?? ""}-${parts.get("day") ?? ""}`;
+}

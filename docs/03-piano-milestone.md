@@ -917,6 +917,15 @@ D-093. Dipende da: M7-T2, M7-T3, M5-T2. Test: unit, int.
 - M10-T35-AC3: con l'ultimo risultato del torneo il messaggio è invece «Torneo finito! Vince **Marco**. Il replay è aperto.», con la classifica finale e il link a «Partite».
 - M10-T35-AC4: nessuna menzione (`allowed_mentions` vuoto); i nomi passano da `safeName`; il token del webhook non va mai nei log né nelle risposte. Notte silenziosa come gli altri messaggi del draft (A-042). Un errore del webhook o un canale non collegato non annullano il risultato. Il messaggio parte in background e una sola volta per ogni salvataggio.
 
+### M10-T36 Promemoria delle partite il martedì e il sabato
+
+D-094, A-077. Dipende da: M7-T1, M5-T3 (cron e promemoria). Test: unit, int.
+
+- M10-T36-AC1: il cron orario, quando in Europe/Rome è martedì o sabato e l'ora è 18 (18:00–18:59), manda per ogni draft finito con partite senza risultato un messaggio nel canale del gruppo; in qualsiasi altro giorno o ora non manda nulla. Con il cambio dell'ora legale vale l'ora locale di Roma.
+- M10-T36-AC2: il testo è «Partite da giocare nel draft **X**:» (nome del draft, o del cubo, come M10-T14-AC6), poi una riga per partita senza risultato «<@id1> contro <@id2> (Turno N)», in ordine di turno, poi «Inserite il risultato nell'app.» con il link a «Partite» (`/d/:id/matches`).
+- M10-T36-AC3: `allowed_mentions` elenca esattamente gli utenti di quelle partite (niente `parse`), al massimo 50 (A-050); nessun altro viene menzionato. Il token del webhook non va mai nei log.
+- M10-T36-AC4: un solo messaggio per draft per giorno di promemoria, anche se il cron gira più volte nella stessa ora; un draft con torneo finito, senza partite o di un gruppo senza canale non riceve nulla. Un errore del webhook non blocca gli altri draft.
+
 ### M10-T14 Nome del draft
 
 Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messaggi nel canale; DEV-016. Dipende da: M3-T2, M10-T1, M10-T3, M10-T8. Test: unit, int, e2e.

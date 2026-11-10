@@ -14,7 +14,7 @@ const FIRST_MIGRATION = "0001_init.sql";
 // Expected schema: design "Modello dati" plus DEV-001 (groups.webhook_status),
 // DEV-002 (group_invites.revoked_at), DEV-016 (drafts.name) and DEV-015
 // (cube_cards.elo, draft_players.open_pick_no and opened_at), DEV-021
-// (draft_players.deadline_at).
+// (draft_players.deadline_at), DEV-022 (drafts.match_reminder_on).
 const EXPECTED_TABLES: Readonly<Record<string, readonly string[]>> = {
   users: ["id", "discord_id", "username", "display_name", "avatar", "timezone"],
   sessions: ["id", "user_id", "expires_at"],
@@ -56,6 +56,9 @@ const EXPECTED_TABLES: Readonly<Record<string, readonly string[]>> = {
     "created_at",
     "started_at",
     "finished_at",
+    // DEV-022 (M10-T36, D-094): the Rome date of the last match reminder,
+    // migration 0008.
+    "match_reminder_on",
   ],
   draft_players: [
     "draft_id",

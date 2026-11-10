@@ -170,7 +170,7 @@ export function notPlayedAsAdmin(
   });
 }
 
-function pairKey(home: string, away: string): string {
+export function pairKey(home: string, away: string): string {
   return JSON.stringify([home, away]);
 }
 

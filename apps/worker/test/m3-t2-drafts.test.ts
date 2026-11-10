@@ -473,6 +473,8 @@ describe("M3-T2 draft creation and configuration", () => {
       created_at: view.createdAt,
       started_at: null,
       finished_at: null,
+      // DEV-022: no match reminder yet.
+      match_reminder_on: null,
     });
 
     // GET answers the same view.

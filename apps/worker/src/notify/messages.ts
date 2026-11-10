@@ -331,3 +331,40 @@ export function buildResultMessage(input: ResultMessageInput): WebhookMessage {
   const block = `\n\`\`\`\n${rows.join("\n")}\n\`\`\``;
   return message(`${head}${block}${done ? `\n[Partite](${link})` : ""}`, []);
 }
+
+// At most this many users in the allowed_mentions of the match reminder
+// (A-050).
+export const MAX_MATCH_REMINDER_MENTIONS = 50;
+
+export type ReminderMatch = {
+  round: number;
+  homeDiscordId: string;
+  awayDiscordId: string;
+};
+
+// The match reminder (M10-T36, D-094, A-077): pending matches by round.
+export function buildMatchReminderMessage(
+  draft: MsgDraft,
+  matches: readonly ReminderMatch[],
+): WebhookMessage {
+  const sorted = [...matches].sort((a, b) => a.round - b.round);
+  const users = uniqueIds(
+    sorted.flatMap((m) => [m.homeDiscordId, m.awayDiscordId]),
+  ).slice(0, MAX_MATCH_REMINDER_MENTIONS);
+  const header = `Partite da giocare${
+    draft.name === null || draft.name.trim() === ""
+      ? ""
+      : ` nel draft **${safeName(draft.name)}**`
+  }:`;
+  return message(
+    [
+      header,
+      ...sorted.map(
+        (m) =>
+          `${mention(m.homeDiscordId)} contro ${mention(m.awayDiscordId)} (Turno ${String(m.round)})`,
+      ),
+      `Inserite il risultato nell'app. [Partite](${draft.baseUrl}/d/${draft.id}/matches)`,
+    ].join("\n"),
+    users,
+  );
+}

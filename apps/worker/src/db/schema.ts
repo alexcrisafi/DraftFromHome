@@ -113,6 +113,9 @@ export const drafts = sqliteTable(
     createdAt: integer("created_at").notNull(),
     startedAt: integer("started_at"),
     finishedAt: integer("finished_at"),
+    // Migration 0008 (M10-T36, DEV-022): Rome date (YYYY-MM-DD) of the last
+    // match reminder sent for this draft.
+    matchReminderOn: text("match_reminder_on"),
   },
   (t) => [
     check("drafts_admin_plays_check", sql`${t.adminPlays} IN (0, 1)`),

@@ -135,7 +135,16 @@ export const REMINDER_AFTER_MS = 4 * 60 * 60 * 1000;
 // queries per invocation. Each message is at most 1 + MAX_RATE_LIMIT_RETRIES
 // calls and one D1 update; the reads are one D1 batch (one query). Drafts
 // left over are still due at the next run, oldest wait first.
-export const MAX_REMINDER_MESSAGES_PER_RUN = 12;
+//
+// Tuesday and Saturday at 18:00 Rome the pick reminders and the match
+// reminders (M10-T36) run in the same hourly invocation, so the two caps
+// share the free plan's budget. Worst case per message: 1 + 3 retries = 4
+// fetches; D1: 1 update (pick reminders), 3 (match reminders: claim, restore,
+// mark channel invalid). With 6 + 6 messages: 12 x 4 = 48 of 50 fetches;
+// D1 (1 + 6 x 2) + (1 + 6 x 3) = 32 of 50 queries (an update and a 404 mark per message).
+export const MAX_REMINDER_MESSAGES_PER_RUN = 6;
+// Cap of match reminder messages per run (see the budget above).
+export const MAX_MATCH_REMINDER_MESSAGES_PER_RUN = 6;
 
 // Cap of autopicks per run of the 5-minute cron (M10-T9-AC19, DEV-015): each
 // one is a replay plus a commit and a message; the oldest timers go first.
