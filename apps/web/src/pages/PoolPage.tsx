@@ -5,10 +5,15 @@ import { poolText } from "@mtg-draft/shared";
 import { useRef, useState } from "react";
 import { TableBackLink } from "../components/BackLink";
 import { getPool, isApiError, type PoolCard, type User } from "../api";
-import { CardSummary } from "../components/CardSummary";
 import { EndScreenError } from "../components/EndScreenError";
 import { LoginGate } from "../components/LoginGate";
-import { sortPool } from "../pool-sort";
+import {
+  GroupSortControls,
+  orderedPool,
+  PoolView,
+  usePoolControls,
+  ViewControl,
+} from "../components/PoolBrowser";
 import { useExpireOnLoadError } from "../session";
 import { useLoad } from "../use-load";
 
@@ -65,7 +70,8 @@ function PoolScreen({
 }) {
   const [copy, setCopy] = useState<CopyState>("idle");
   const manualText = useRef<HTMLTextAreaElement>(null);
-  const sections = sortPool(cards);
+  const controls = usePoolControls("list");
+  const sections = orderedPool(cards, controls.sort, controls.groupBy);
   const text = poolText(
     sections.flatMap((section) => section.cards.map((card) => card.name)),
   );
@@ -123,29 +129,26 @@ function PoolScreen({
           </label>
         )}
       </section>
-      {sections.map((section) => {
-        const headingId = `pool-group-${section.group}`;
-        return (
-          <section
-            key={section.group}
-            className="stack"
-            aria-labelledby={headingId}
-          >
-            <h2 id={headingId}>{section.label}</h2>
-            <ul className="list">
-              {section.cards.map((card) => (
-                <li
-                  key={card.cardIdx}
-                  className="list-row"
-                  data-testid="pool-card"
-                >
-                  <CardSummary card={card} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      {cards.length > 0 && (
+        <section className="stack">
+          <ViewControl view={controls.view} setView={controls.setView} />
+          <GroupSortControls
+            sort={controls.sort}
+            setSort={controls.setSort}
+            groupBy={controls.groupBy}
+            setGroupBy={controls.setGroupBy}
+          />
+        </section>
+      )}
+      <PoolView
+        cards={cards}
+        view={controls.view}
+        sort={controls.sort}
+        groupBy={controls.groupBy}
+        idPrefix="pool-group"
+        headingLevel={2}
+        showType
+      />
     </>
   );
 }

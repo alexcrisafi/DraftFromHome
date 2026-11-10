@@ -183,7 +183,7 @@ async function pickSweeps(run: RunningDraft, sweeps: number): Promise<void> {
 
 type Seeded = { view: Page; draftId: string; pool: PackCardView[] };
 
-// 2 players, one pack of 14, 2 cards per pick, 6 sweeps: 12 picked cards and
+// 2 players, one pack of 16, 2 cards per pick, 6 sweeps: 12 picked cards and
 // a pack still in hand. The pool the app sees is the rewritten one.
 async function seedPool(
   page: Page,
@@ -196,7 +196,8 @@ async function seedPool(
     prefix,
     players: 2,
     packsPerPlayer: 1,
-    packSize: 14,
+    // 16, not 14: after 6 sweeps 4 cards stay, so no forced pick (A-078).
+    packSize: 16,
     picksPerPass: 2,
   });
   const view = playerAt(run, 0).page;

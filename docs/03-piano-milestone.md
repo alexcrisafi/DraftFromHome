@@ -861,6 +861,15 @@ D-083 (cambia i 15 minuti fissi di D-059, M10-T9), A-078. Dipende da: M10-T9, M1
 - M10-T26-AC3: la barra del pick e l'anello al tavolo partono pieni e si svuotano sul tempo di quel pacchetto: `GET /pack` e `GET /table` danno anche la durata totale del timer, e il riempimento è il tempo rimasto diviso la durata.
 - M10-T26-AC4: autopick a zero, scadenza «morbida» (A-058), promemoria e cron restano come in M10-T9, con la nuova durata. Un draft creato prima resta valido.
 
+### M10-T27 Controlli di «Le mie carte» nella lista a draft finito
+
+D-084 (cambia la schermata di M6-T4 T4a). Dipende da: M10-T22, M10-T24. Test: e2e.
+
+- M10-T27-AC1: la lista delle proprie carte a draft finito (`/d/:id/pool`, «Le tue carte») ha gli stessi controlli di «Le mie carte» durante il draft, nello stesso ordine e con lo stesso aspetto: vista Immagini / Lista, «Raggruppa» (Colore / Tipo) e «Ordina» (A–Z / Costo). All'apertura: Lista, Colore, nessun ordinamento (le sezioni di A-023).
+- M10-T27-AC2: raggruppa e ordina funzionano come in M10-T22 e M10-T18-AC4, nelle due viste.
+- M10-T27-AC3: «Copia lista» resta e copia tutte le carte nell'ordine dello schermo, una per riga «1 Nome» come oggi.
+- M10-T27-AC4: a 390×844 nessuno scroll orizzontale; pulsanti e tendina alti almeno 44 px.
+
 ### M10-T14 Nome del draft
 
 Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messaggi nel canale; DEV-016. Dipende da: M3-T2, M10-T1, M10-T3, M10-T8. Test: unit, int, e2e.
