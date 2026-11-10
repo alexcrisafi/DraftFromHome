@@ -223,12 +223,16 @@ function DeckScreen({
                   {row.card !== null ? (
                     <CardSummary card={row.card} />
                   ) : (
+                    // Same structure as CardSummary: the name sits in the
+                    // head row (its flex-basis is a width, not a height).
                     <span className="card-summary">
-                      <span
-                        className="card-summary-name"
-                        data-testid="card-name"
-                      >
-                        {row.name}
+                      <span className="card-summary-head">
+                        <span
+                          className="card-summary-name"
+                          data-testid="card-name"
+                        >
+                          {row.name}
+                        </span>
                       </span>
                     </span>
                   )}
