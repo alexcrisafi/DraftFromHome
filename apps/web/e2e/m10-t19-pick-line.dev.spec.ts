@@ -25,7 +25,8 @@ import {
 //   me.info of GET /table (decisions with pick 2, A-011; «Pick M di M» at
 //   the barrier and at the end, A-017). No «Pacchetto r di R» in the line.
 // - The table centre (inside the element with aria-label «Tavolo») reads
-//   «Pacchetto r di R» while the draft runs and «Draft finito» at the end.
+//   «Pacchetto r di R» while the draft runs and «Il draft è finito!» at the
+//   end, when the line under the table is gone (M10-T25-AC4).
 //   It is the only «Pacchetto r di R» on the page.
 // - A member who does not play has no line.
 
@@ -50,7 +51,7 @@ function pickLineOf(page: Page): Locator {
 }
 
 function centreLabelOf(page: Page): Locator {
-  return tableOf(page).getByText(/^(Pacchetto \d+ di \d+|Draft finito)$/);
+  return tableOf(page).getByText(/^(Pacchetto \d+ di \d+|Il draft è finito!)$/);
 }
 
 // ---- Helpers ----------------------------------------------------------------
@@ -137,7 +138,7 @@ async function expectLineAndCentre(
   await expect(centreLabelOf(page)).toHaveText(centre);
   // The centre is the only place with «Pacchetto r di R».
   await expect(page.getByText(PACK_TEXT)).toHaveCount(
-    centre === "Draft finito" ? 0 : 1,
+    centre === "Il draft è finito!" ? 0 : 1,
   );
 }
 
@@ -262,7 +263,8 @@ test.describe("M10-T19 pick line", () => {
     );
   });
 
-  test("M10-T19-AC1: at the end of the draft the line reads «Pick 5 di 5» and the centre «Draft finito»", async ({
+  // M10-T25-AC4: at the end no line and the centre «Il draft è finito!».
+  test("M10-T19-AC1: at the end of the draft there is no pick line and the centre reads «Il draft è finito!» (M10-T25-AC4)", async ({
     page,
     openContext,
   }) => {
@@ -276,8 +278,12 @@ test.describe("M10-T19 pick line", () => {
     expect(table.status).toBe("done");
 
     await openTable(view, run.draftId);
-    await expect(view.getByText(/^Il draft è finito\.?$/)).toBeVisible();
-    await expectLineAndCentre(view, run.draftId, "Pick 5 di 5", "Draft finito");
+    await expect(pickLineOf(view)).toHaveCount(0);
+    await expect(view.getByText(PICK_TEXT)).toHaveCount(0);
+    await expect(centreLabelOf(view)).toHaveText("Il draft è finito!");
+    await expect(view.getByText(PACK_TEXT)).toHaveCount(0);
+    // The sentence is said once, in the centre: no paragraph below.
+    await expect(view.getByText(/^Il draft è finito/)).toHaveCount(1);
   });
 
   test("M10-T19-AC1: a member who does not play has no line; the centre still reads «Pacchetto 1 di 2»", async ({

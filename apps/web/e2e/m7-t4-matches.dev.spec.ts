@@ -55,7 +55,7 @@ const TEST_TIMEOUT_MS = 120_000;
 // Upper bound of the clicks on one stepper (values 0..3).
 const MAX_STEPPER_CLICKS = 6;
 
-const DONE_TEXT = /^Il draft è finito\.?$/;
+const DONE_TEXT = /^Il draft è finito!$/;
 const PAGE_TITLE = "Partite e classifica";
 const MY_MATCHES = "Le tue partite";
 const ALL_MATCHES = "Tutte le partite";

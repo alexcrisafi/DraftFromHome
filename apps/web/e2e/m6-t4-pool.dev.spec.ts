@@ -201,7 +201,7 @@ test.describe("M6-T4 pool", () => {
 
     // From the finished table to the pool.
     await pp.goto(`/d/${run.draftId}`);
-    await expect(pp.getByText(/^Il draft è finito\.?$/)).toBeVisible();
+    await expect(pp.getByText(/^Il draft è finito!$/)).toBeVisible();
     const poolLink = pp.getByRole("link", {
       name: "Le tue carte",
       exact: true,
@@ -268,7 +268,7 @@ test.describe("M6-T4 lists for the admin", () => {
     // A player who is not the admin has no link to the lists.
     const other = nonAdminPlayer(run).page;
     await other.goto(`/d/${run.draftId}`);
-    await expect(other.getByText(/^Il draft è finito\.?$/)).toBeVisible();
+    await expect(other.getByText(/^Il draft è finito!$/)).toBeVisible();
     await expect(
       other.getByRole("link", { name: "Le tue carte", exact: true }),
     ).toBeVisible();
@@ -278,7 +278,7 @@ test.describe("M6-T4 lists for the admin", () => {
 
     // From the finished table to the lists.
     await ap.goto(`/d/${run.draftId}`);
-    await expect(ap.getByText(/^Il draft è finito\.?$/)).toBeVisible();
+    await expect(ap.getByText(/^Il draft è finito!$/)).toBeVisible();
     const listsLink = ap.getByRole("link", {
       name: "Liste di tutti",
       exact: true,

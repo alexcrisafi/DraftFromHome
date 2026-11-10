@@ -583,7 +583,10 @@ test.describe("M10-T23 seats without an open pack", () => {
     });
     const view = playerAt(run, 0).page;
     await openTable(view, run.draftId);
-    await expect(view.getByText("Draft finito")).toBeVisible();
+    // The table centre at the end (M10-T25-AC4).
+    await expect(
+      view.getByText("Il draft è finito!", { exact: true }),
+    ).toBeVisible();
     await expect(seatsOf(view)).toHaveCount(run.players.length);
     await expect(view.getByTestId(RING_TEST_ID)).toHaveCount(0);
   });

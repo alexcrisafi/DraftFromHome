@@ -628,7 +628,9 @@ test.describe("M10-T13 info line", () => {
     await expect(infoLineOf(first.page)).toHaveText(lineFor(info));
   });
 
-  test("M10-T13-AC1: at the end of the draft the line reads «Pick 5 di 5»", async ({
+  // M10-T25-AC4: at the end the line «Pick X di Y» is gone; the table
+  // centre says «Il draft è finito!».
+  test("M10-T13-AC1: at the end of the draft there is no pick line under the table (M10-T25-AC4)", async ({
     page,
     openContext,
   }) => {
@@ -644,9 +646,8 @@ test.describe("M10-T13 info line", () => {
     expect(info.pick).toBe(info.totalPicks);
 
     await openTable(view, run.draftId);
-    await expect(view.getByText(/^Il draft è finito\.?$/)).toBeVisible();
-    await expect(infoLineOf(view)).toHaveText("Pick 5 di 5");
-    await expect(infoLineOf(view)).toHaveText(lineFor(info));
+    await expect(view.getByText(/^Il draft è finito!$/)).toBeVisible();
+    await expect(infoLineOf(view)).toHaveCount(0);
   });
 
   test("M10-T13-AC1: a member who does not play has no line", async ({

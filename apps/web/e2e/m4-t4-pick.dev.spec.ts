@@ -46,8 +46,10 @@ import {
 //   selected. It sends POST /picks {seatPickNo, cardIdxs}. After it the
 //   screen shows «Hai un altro pacchetto (N in coda).» with «Apri il
 //   prossimo pacchetto», which opens the next pack (new pick number,
-//   overview, nothing selected), or «In attesa del prossimo pacchetto»
-//   (D-059, M10-T9-AC25);
+//   overview, nothing selected) (D-059, M10-T9-AC25). With nothing in the
+//   queue the page goes to the table /d/<id> (M10-T25-AC1, D-082); the
+//   pick page opened directly then shows «In attesa del prossimo
+//   pacchetto»;
 // - a 409 answer reloads the pack silently: no role="alert";
 // - the page reloads the pack when it returns to the foreground (D-041);
 // - images only from cards.scryfall.io (imageUrl of the API), object-fit:
@@ -699,7 +701,9 @@ test.describe("M4-T4 after the confirm", () => {
     });
   });
 
-  test("M4-T4-AC4 M10-T9-AC30: after the confirm with an empty queue the screen waits; back in the foreground, with a pack in the queue, it shows «Apri il prossimo pacchetto», which opens the next pack", async ({
+  // M10-T25-AC1 (D-082): with an empty queue the confirm goes to the table;
+  // the waiting state stays for the pick page opened directly.
+  test("M4-T4-AC4 M10-T9-AC30: after the confirm with an empty queue the page goes to the table (M10-T25-AC1); the pick page opened then waits; back in the foreground, with a pack in the queue, it shows «Apri il prossimo pacchetto», which opens the next pack", async ({
     page,
     openContext,
   }) => {
@@ -721,7 +725,15 @@ test.describe("M4-T4 after the confirm", () => {
     await confirmButton(view).click();
     await sent;
 
-    // Nothing in the queue: the waiting state, no card.
+    // Nothing in the queue: the table (M10-T25-AC1), never the waiting
+    // state.
+    await expect
+      .poll(() => pathnameOf(view.url()), { message: "on the table" })
+      .toBe(`/d/${run.draftId}`);
+    await expect(view.getByText(WAITING_TEXT)).toHaveCount(0);
+
+    // The pick page opened directly: the waiting state, no card.
+    await view.goto(`/d/${run.draftId}/pick`);
     await expect(view.getByText(WAITING_TEXT)).toBeVisible();
     await expect(visibleCardImages(view)).toHaveCount(0);
     await expect(view.getByRole("alert")).toHaveCount(0);

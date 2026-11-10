@@ -26,21 +26,22 @@ import {
 // screen through the link, selects the first n cards (n = picks_per_pass):
 // one tap on each card in the overview, which stays (D-061); then it
 // confirms, opens the next pack with «Apri il prossimo pacchetto» (D-059,
-// M10-T9-AC25), and goes on until the screen says «In attesa del prossimo
-// pacchetto» or «Il draft è finito»;
-// then back to the table. The loop ends when every table shows the end.
+// M10-T9-AC25), and goes on until the app leaves the pick page by itself:
+// to the table with nothing in the queue, to the own list (/d/<id>/pool)
+// at the end of the draft (M10-T25-AC1, AC2, D-082). The loop ends when
+// every table shows the end.
 //
 // UI contract used (see m4-t3-table and m4-t4-pick):
 // - table: seats `[aria-label="Tavolo"] [data-seat]` with data-lit, the
-//   info line «Pick p di P» (D-063, M10-T13-AC1, D-075), the
-//   link «Scegli le carte», the text «Il draft è finito» and, at the end,
-//   the link «Le tue carte»;
+//   info line «Pick p di P» (D-063, M10-T13-AC1, D-075; gone at the end,
+//   M10-T25-AC4), the link «Scegli le carte», at the end the table centre
+//   «Il draft è finito!» and the link «Le tue carte»;
 // - pick: the overview grid `main button[data-selected]` (the default; a
 //   tap selects an unselected card), the single view
 //   `[data-testid="card-frame"] img` (never opened here), «Selezionate k di
-//   n», «Conferma» (POST /picks {seatPickNo, cardIdxs}), the headings «In
-//   attesa del prossimo pacchetto» and «Il draft è finito», a link back to
-//   the table: the back link «← Tavolo», accessible name «Torna al tavolo»
+//   n», «Conferma» (POST /picks {seatPickNo, cardIdxs}), the heading «In
+//   attesa del prossimo pacchetto» (a direct entry with no pack; a finished
+//   draft goes to the table, M10-T25-AC4), a link back to the table: the back link «← Tavolo», accessible name «Torna al tavolo»
 //   (D-073, A-069).
 
 // A whole draft through the UI takes minutes, not seconds.
@@ -48,7 +49,7 @@ const FULL_DRAFT_TIMEOUT_MS = 10 * 60_000;
 // Visits beyond 3 × the decisions: one empty round of visits at the end.
 const EXTRA_VISITS = 6;
 
-const DONE_TEXT = /^Il draft è finito\.?$/;
+const DONE_TEXT = /^Il draft è finito!$/;
 const WAITING_PICK_TEXT = "In attesa del prossimo pacchetto";
 
 type FullDraftConfig = {
@@ -251,14 +252,26 @@ async function playVisit(
     made.push({ seatPickNo: body.seatPickNo, cardIdxs: [...body.cardIdxs] });
 
     // After the confirm: «Apri il prossimo pacchetto» (D-059, M10-T9-AC25),
-    // the wait or the end; never the old pack with n cards selected.
-    await expect(
-      nextPackButton(page).or(pickWaiting(page)).or(pickDone(page)).first(),
-    ).toBeVisible();
-    if (await nextPackButton(page).isVisible()) {
-      await nextPackButton(page).click();
-      await expect(selectedText(page, 0, n)).toBeVisible();
+    // or the app leaves the pick page: to the table with nothing in the
+    // queue, to the own list at the end (M10-T25-AC1, AC2); never the old
+    // pack with n cards selected.
+    const pickPath = `/d/${draftId}/pick`;
+    await expect
+      .poll(
+        async () =>
+          pathnameOf(page.url()) !== pickPath ||
+          (await nextPackButton(page).isVisible()),
+        { message: "next pack button, or away from the pick page" },
+      )
+      .toBe(true);
+    if (pathnameOf(page.url()) !== pickPath) {
+      expect([`/d/${draftId}`, `/d/${draftId}/pool`]).toContain(
+        pathnameOf(page.url()),
+      );
+      return made;
     }
+    await nextPackButton(page).click();
+    await expect(selectedText(page, 0, n)).toBeVisible();
   }
 
   await backToTableLink(page).click();
@@ -405,17 +418,14 @@ async function expectDraftDone(
     all.length,
   );
 
-  // Every table shows the end, the last pick of the last round (A-017)
-  // and the way to the cards.
-  const lastPick = config.packSize / config.picksPerPass;
+  // Every table shows the end and the way to the cards; no pick line at
+  // the end (M10-T25-AC4).
   for (const player of run.players) {
     await player.page.goto(`/d/${run.draftId}`);
     await expect(seatsOf(player.page).first()).toBeVisible();
     await expect(tableDoneText(player.page)).toBeVisible();
     await expect(pickLink(player.page)).toHaveCount(0);
-    await expect(infoLine(player.page)).toHaveText(
-      `Pick ${lastPick} di ${lastPick}`,
-    );
+    await expect(infoLine(player.page)).toHaveCount(0);
     await expect(
       player.page.getByRole("link", { name: "Le tue carte", exact: true }),
     ).toBeVisible();
@@ -426,9 +436,12 @@ async function expectDraftDone(
     fullPage: true,
   });
 
-  // The pick screen says the same.
+  // The pick page of the finished draft goes to the table (M10-T25-AC4).
   await watcher.goto(`/d/${run.draftId}/pick`);
-  await expect(pickDone(watcher)).toBeVisible();
+  await expect
+    .poll(() => pathnameOf(watcher.url()), { message: "on the table" })
+    .toBe(`/d/${run.draftId}`);
+  await expect(pickDone(watcher)).toHaveCount(0);
   await expect(frameImage(watcher)).toHaveCount(0);
   await expect(gridItems(watcher)).toHaveCount(0);
 }

@@ -160,7 +160,7 @@ test.describe("M6-T4 deck", () => {
 
     // From the finished table to the deck.
     await pp.goto(`/d/${run.draftId}`);
-    await expect(pp.getByText(/^Il draft è finito\.?$/)).toBeVisible();
+    await expect(pp.getByText(/^Il draft è finito!$/)).toBeVisible();
     const deckLink = pp.getByRole("link", {
       name: "Costruisci il mazzo",
       exact: true,

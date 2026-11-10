@@ -926,7 +926,7 @@ test.describe("D-049 picked cards on the table", () => {
     });
     const view = playerAt(run, 0).page;
     await openTable(view, run.draftId);
-    await expect(view.getByText(/^Il draft è finito\.?$/)).toBeVisible();
+    await expect(view.getByText(/^Il draft è finito!$/)).toBeVisible();
     await expect(
       view.getByRole("link", { name: "Le tue carte", exact: true }),
     ).toBeVisible();

@@ -1,4 +1,5 @@
-// Pick screen /d/:id/pick (M4-T4; requirements: Schermata del pick; design:
+// Pick screen /d/:id/pick (M4-T4; D-082: after a pick, to the table or the
+// pool; a finished draft goes to the table; requirements: Schermata del pick; design:
 // Import del cubo > Immagini; A-011, A-053, A-056, D-023, D-040, D-041,
 // D-053, D-061). The screen opens on the overview of the pack in hand. A tap
 // on a card selects it and the overview stays; a tap on a selected card opens
@@ -57,15 +58,16 @@ const AUTOPICKED_TEXT = "L'app ha scelto per te.";
 
 type Screen =
   | { kind: "loading" }
+  // After the last pick, while the draft status loads: no pack, no poll.
+  | { kind: "leaving" }
   // `startedAt`: performance.now() when the answer came (M10-T9-AC23).
   | { kind: "pack"; body: PackBody; startedAt: number }
   // After a pick or an autopick: `queued` packs wait behind a button.
   // `peeked`: found by a peek, not after the user's own pick; the poll
   // goes on then (it was running), and still never opens the pack.
   | { kind: "picked"; queued: number; autopicked: boolean; peeked?: true }
-  // `note`: the autopick text, kept when the last pick left nothing to open.
-  | { kind: "waiting"; note: string | null }
-  | { kind: "done" }
+  // Direct entry with no pack (D-082): the only waiting screen.
+  | { kind: "waiting" }
   | { kind: "not_player" }
   | { kind: "not_found" }
   | { kind: "error" };
@@ -139,7 +141,7 @@ function PickScreen({ draftId }: { draftId: string }) {
         return true;
       }
       if (reason.status === 409 && reason.code === "draft_done") {
-        setScreen({ kind: "done" });
+        setLocation(tableHref, { replace: true });
         return true;
       }
       return false;
@@ -149,37 +151,50 @@ function PickScreen({ draftId }: { draftId: string }) {
 
   // Without a pack: the draft is over, or the next pack is on its way.
   const showNoPack = useCallback(
-    (current: number, note: string | null = null) => {
+    (current: number) => {
       getDraft(draftId).then(
         (draft) => {
           if (ticket.current === current) {
-            setScreen(
-              draft.status === "done"
-                ? { kind: "done" }
-                : { kind: "waiting", note },
-            );
+            if (draft.status === "done") {
+              setLocation(tableHref, { replace: true });
+            } else {
+              setScreen({ kind: "waiting" });
+            }
           }
         },
         (reason: unknown) => {
           if (ticket.current === current && !handleError(reason)) {
-            setScreen({ kind: "waiting", note });
+            setScreen({ kind: "waiting" });
           }
         },
       );
     },
-    [draftId, handleError],
+    [draftId, handleError, setLocation, tableHref],
   );
 
   // After «Conferma» or an autopick (D-059): with packs in the queue the
-  // next one waits behind a button; without, the waiting state.
+  // next one waits behind a button; without, the table, or the pool when the
+  // draft is over (D-082).
   const showPicked = useCallback(
     (body: PickedResponse) => {
       ticket.current += 1;
       if (body.queued === 0) {
-        // Nothing left to open: the draft may be over (M4-T4-AC4).
-        showNoPack(
-          ticket.current,
-          body.picked.autopicked ? AUTOPICKED_TEXT : null,
+        const current = ticket.current;
+        setScreen({ kind: "leaving" });
+        getDraft(draftId).then(
+          (draft) => {
+            if (ticket.current === current) {
+              setLocation(
+                draft.status === "done" ? `${tableHref}/pool` : tableHref,
+                { replace: true },
+              );
+            }
+          },
+          (reason: unknown) => {
+            if (ticket.current === current && !handleError(reason)) {
+              setLocation(tableHref, { replace: true });
+            }
+          },
         );
         return;
       }
@@ -189,7 +204,7 @@ function PickScreen({ draftId }: { draftId: string }) {
         autopicked: body.picked.autopicked,
       });
     },
-    [showNoPack],
+    [draftId, handleError, setLocation, tableHref],
   );
 
   const realign = useCallback((deadline: number, now: number) => {
@@ -286,14 +301,21 @@ function PickScreen({ draftId }: { draftId: string }) {
     load(false);
   }, [load]);
 
+  useEffect(
+    () => () => {
+      // A late answer must not navigate after the user left.
+      ticket.current += 1;
+    },
+    [],
+  );
+
   const final =
-    screen.kind === "done" ||
     screen.kind === "not_found" ||
-    screen.kind === "not_player";
+    screen.kind === "not_player" ||
+    screen.kind === "leaving";
   // After a pick the poll stops behind the button (D-059); no poll ever
   // opens a pack (D-076).
-  const nextPackWaits =
-    screen.kind === "picked" && screen.queued > 0 && !screen.peeked;
+  const nextPackWaits = screen.kind === "picked" && !screen.peeked;
   usePolling(
     () => load(true, true),
     POLL_INTERVAL_MS,
@@ -302,6 +324,7 @@ function PickScreen({ draftId }: { draftId: string }) {
 
   switch (screen.kind) {
     case "loading":
+    case "leaving":
       return <p className="muted">Caricamento…</p>;
     case "error":
       return (
@@ -328,33 +351,23 @@ function PickScreen({ draftId }: { draftId: string }) {
           <p>Puoi seguire il draft dal tavolo.</p>
         </section>
       );
-    case "done":
+    case "picked":
       return (
         <section className="stack">
           <TableBackLink draftId={draftId} />
-          <h1>Il draft è finito</h1>
+          {screen.autopicked && <p>{AUTOPICKED_TEXT}</p>}
+          <p>{`Hai un altro pacchetto (${String(screen.queued)} in coda).`}</p>
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={() => load(false)}
+          >
+            Apri il prossimo pacchetto
+          </button>
         </section>
       );
-    case "picked":
-      if (screen.queued > 0) {
-        return (
-          <section className="stack">
-            <TableBackLink draftId={draftId} />
-            {screen.autopicked && <p>{AUTOPICKED_TEXT}</p>}
-            <p>{`Hai un altro pacchetto (${String(screen.queued)} in coda).`}</p>
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => load(false)}
-            >
-              Apri il prossimo pacchetto
-            </button>
-          </section>
-        );
-      }
-      return <WaitingView draftId={draftId} note={null} />;
     case "waiting":
-      return <WaitingView draftId={draftId} note={screen.note} />;
+      return <WaitingView draftId={draftId} />;
     case "pack":
       // A new pick starts on the overview, with nothing selected (D-053).
       return (
@@ -373,17 +386,10 @@ function PickScreen({ draftId }: { draftId: string }) {
   }
 }
 
-function WaitingView({
-  draftId,
-  note,
-}: {
-  draftId: string;
-  note: string | null;
-}) {
+function WaitingView({ draftId }: { draftId: string }) {
   return (
     <section className="stack">
       <TableBackLink draftId={draftId} />
-      {note !== null && <p>{note}</p>}
       <h1>In attesa del prossimo pacchetto</h1>
       <p className="muted">
         Il pacchetto arriva quando chi ti precede ha scelto.

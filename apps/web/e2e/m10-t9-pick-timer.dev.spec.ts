@@ -45,7 +45,9 @@ import {
 // - After «Conferma» or an autopick, with queued > 0: «Hai un altro
 //   pacchetto (N in coda).» and the button «Apri il prossimo pacchetto»; no
 //   cards, no bar, no GET /pack until the tap (polling off). With queued = 0
-//   the waiting state «In attesa del prossimo pacchetto», without the bar.
+//   the page goes to the table /d/<id>, or to /d/<id>/pool when the draft
+//   is over (M10-T25, D-082). The waiting state «In attesa del prossimo
+//   pacchetto», without the bar, stays for a direct entry with no pack.
 //
 // Time: GET /pack is rewritten with page.route so the pack has the time
 // left the test needs; the browser clock is installed (page.clock) and
@@ -173,6 +175,14 @@ function headerText(page: Page, round: number, pick: number): Locator {
 
 function waitingHeading(page: Page): Locator {
   return page.getByRole("heading", { name: WAITING_TEXT });
+}
+
+// M10-T25-AC1 (D-082): after a pick or an autopick with nothing in the
+// queue, and the draft not over, the page goes to the table by itself.
+async function expectOnTable(page: Page, draftId: string): Promise<void> {
+  await expect
+    .poll(() => pathnameOf(page.url()), { message: "on the table" })
+    .toBe(`/d/${draftId}`);
 }
 
 async function selectFromGrid(page: Page, index: number): Promise<void> {
@@ -886,6 +896,9 @@ test.describe("M10-T9 at zero", () => {
   }) => {
     const run = await seed(page, openContext, "m10t9d_ac24_auto", SMALL);
     const view = playerAt(run, 0).page;
+    // A second pack waits: after the autopick the page stays and shows the
+    // text (with nothing in the queue it goes to the table, M10-T25-AC1).
+    await pickViaApi(upstreamOfFirst(run).page, run.draftId);
     const fake = fakeTimerWithLeft(5 * SECOND_MS);
     await fakePackTimer(view, fake);
     const picks = watchRequests(view, run.draftId, "POST", "/picks");
@@ -893,7 +906,7 @@ test.describe("M10-T9 at zero", () => {
     const autopicks = await routeAutopick(view, async (_call, route) => {
       await release.opened;
       fake.override = { pack: null };
-      await route.fulfill({ json: pickedBody(1, true, 0) });
+      await route.fulfill({ json: pickedBody(1, true, 1) });
     });
     await installClock(view);
 
@@ -1001,9 +1014,8 @@ test.describe("M10-T9 at zero", () => {
     await advance(view, fake, 6 * SECOND_MS);
     await expect.poll(() => autopicks.length).toBe(1);
     expect(autopicks[0]?.postDataJSON()).toEqual({ seatPickNo: 1 });
-    await expect(
-      view.getByText(AUTOPICKED_TEXT, { exact: true }),
-    ).toBeVisible();
+    // Nothing in the queue: the table (M10-T25-AC1).
+    await expectOnTable(view, run.draftId);
     expect(picks.requests, "no POST /picks").toHaveLength(0);
   });
 
@@ -1047,9 +1059,8 @@ test.describe("M10-T9 at zero", () => {
     await advance(view, fake, 5 * SECOND_MS);
     await expect.poll(() => autopicks.length).toBe(2);
     expect(autopicks[1]?.postDataJSON()).toEqual({ seatPickNo: 1 });
-    await expect(
-      view.getByText(AUTOPICKED_TEXT, { exact: true }),
-    ).toBeVisible();
+    // Nothing in the queue: the table (M10-T25-AC1).
+    await expectOnTable(view, run.draftId);
     await advance(view, fake, MORE_THAN_A_POLL_MS);
     expect(autopicks).toHaveLength(2);
   });
@@ -1224,7 +1235,9 @@ test.describe("M10-T9 next pack", () => {
     await expectNextPackState(view, 2);
   });
 
-  test("M10-T9-AC25 M10-T9-AC27: after «Conferma» with nothing in the queue the page waits, without the bar and without «Apri il prossimo pacchetto»", async ({
+  // M10-T25-AC1 (D-082): after «Conferma» with nothing in the queue the page
+  // goes to the table. The waiting state stays for a direct entry.
+  test("M10-T9-AC25 M10-T9-AC27: after «Conferma» with nothing in the queue the page goes to the table (M10-T25-AC1); the waiting state, opened directly, has no bar and no «Apri il prossimo pacchetto»", async ({
     page,
     openContext,
   }) => {
@@ -1235,7 +1248,9 @@ test.describe("M10-T9 next pack", () => {
     await expect(timerBar(view)).toBeVisible();
     await selectFromGrid(view, 0);
     await confirmButton(view).click();
+    await expectOnTable(view, run.draftId);
 
+    await view.goto(`/d/${run.draftId}/pick`);
     await expect(waitingHeading(view)).toBeVisible();
     await expect(timerBar(view)).toHaveCount(0);
     await expect(nextPackButton(view)).toHaveCount(0);
@@ -1350,10 +1365,15 @@ test.describe("M10-T9 next pack", () => {
 
 // ---- AC30 -------------------------------------------------------------------
 
-// The waiting state after «Conferma» on the last pack in hand.
-async function confirmToWaiting(page: Page): Promise<void> {
+// The waiting state: «Conferma» on the last pack in hand goes to the table
+// (M10-T25-AC1), then the pick page opened directly waits.
+async function confirmToWaiting(page: Page, draftId: string): Promise<void> {
   await selectFromGrid(page, 0);
   await confirmButton(page).click();
+  await expectOnTable(page, draftId);
+  await settleAfter(page, `/api/drafts/${draftId}/pack`, async () => {
+    await page.goto(`/d/${draftId}/pick`);
+  });
   await expect(waitingHeading(page)).toBeVisible();
   await expect(timerBar(page)).toHaveCount(0);
 }
@@ -1437,7 +1457,7 @@ test.describe("M10-T9 no pack opens without a tap (D-076)", () => {
     await installClock(view);
 
     await openPick(view, run.draftId);
-    await confirmToWaiting(view);
+    await confirmToWaiting(view, run.draftId);
     const readsBefore = packReads.requests.length;
 
     // A poll with nothing in the queue: still waiting.
@@ -1474,7 +1494,7 @@ test.describe("M10-T9 no pack opens without a tap (D-076)", () => {
     await installClock(view);
 
     await openPick(view, run.draftId);
-    await confirmToWaiting(view);
+    await confirmToWaiting(view, run.draftId);
     await pickViaApi(upstreamOfFirst(run).page, run.draftId);
 
     const readsBefore = packReads.requests.length;
@@ -1531,7 +1551,7 @@ test.describe("M10-T9 no pack opens without a tap (D-076)", () => {
     await installClock(view);
 
     await openPick(view, run.draftId);
-    await confirmToWaiting(view);
+    await confirmToWaiting(view, run.draftId);
     await pickViaApi(upstreamOfFirst(run).page, run.draftId);
     // Another device of the same player opens pick 2 (plain GET /pack).
     const opened = await getPackViaApi(view, run.draftId);
@@ -1715,9 +1735,8 @@ test.describe("M10-T9 a poll at the zero (A-061, D-076)", () => {
       .poll(() => autopicks.length, { message: "POST /autopick, as at zero" })
       .toBe(1);
     expect(at(autopicks, 0).postDataJSON()).toEqual({ seatPickNo: 1 });
-    await expect(
-      view.getByText(AUTOPICKED_TEXT, { exact: true }),
-    ).toBeVisible();
+    // Nothing in the queue: the table (M10-T25-AC1).
+    await expectOnTable(view, run.draftId);
     await expect(view.getByRole("alert")).toHaveCount(0);
 
     await advance(view, fake, MORE_THAN_A_POLL_MS);
@@ -1803,9 +1822,8 @@ test.describe("M10-T9 a poll at the zero (A-061, D-076)", () => {
     ).toHaveLength(1);
 
     release.open();
-    await expect(
-      view.getByText(AUTOPICKED_TEXT, { exact: true }),
-    ).toBeVisible();
+    // Nothing in the queue: the table (M10-T25-AC1).
+    await expectOnTable(view, run.draftId);
 
     await advance(view, fake, MORE_THAN_A_POLL_MS);
     expect(autopicks, "one POST /autopick").toHaveLength(1);
@@ -1910,9 +1928,8 @@ test.describe("M10-T9 a peek between the deadline and the zero tick", () => {
       .poll(() => autopicks.length, { message: "POST /autopick, as at zero" })
       .toBe(1);
     expect(at(autopicks, 0).postDataJSON()).toEqual({ seatPickNo: 1 });
-    await expect(
-      view.getByText(AUTOPICKED_TEXT, { exact: true }),
-    ).toBeVisible();
+    // Nothing in the queue: the table (M10-T25-AC1).
+    await expectOnTable(view, run.draftId);
 
     await advance(view, fake, MORE_THAN_A_POLL_MS);
     expect(autopicks, "one POST /autopick").toHaveLength(1);
@@ -2085,7 +2102,7 @@ const TINY: DraftShape = {
   picksPerPass: 1,
 };
 
-const DONE_HEADING = /^Il draft è finito\.?$/;
+const DONE_HEADING = /^Il draft è finito!$/;
 
 function doneHeading(page: Page): Locator {
   return page.getByRole("heading", { name: DONE_HEADING });
@@ -2127,10 +2144,11 @@ async function seedOnePickFromTheEnd(
 }
 
 test.describe("M10-T9 the last pick of the draft", () => {
-  // M4-T4-AC4 and M4-T5 kept: after the last decision the page says at once
-  // that the draft is over, not «In attesa del prossimo pacchetto» until the
-  // next poll. The browser clock is paused, so no poll can fire.
-  test("M10-T9-AC25: after «Conferma» on the last pick of the draft «Il draft è finito» shows at once, without waiting for a poll (M4-T4-AC4, M4-T5)", async ({
+  // M4-T4-AC4 and M4-T5 kept, with M10-T25-AC2 (D-082): after the last
+  // decision the page goes at once to the own list (/d/<id>/pool), not to
+  // «In attesa del prossimo pacchetto» until the next poll. The browser
+  // clock is paused, so no poll can fire.
+  test("M10-T9-AC25: after «Conferma» on the last pick of the draft the page goes at once to /d/<id>/pool, without waiting for a poll (M4-T4-AC4, M4-T5, M10-T25-AC2)", async ({
     page,
     openContext,
   }) => {
@@ -2153,14 +2171,17 @@ test.describe("M10-T9 the last pick of the draft", () => {
     const picked = (await (await answered).json()) as { queued: number };
     expect(picked.queued).toBe(0);
 
-    await expect(doneHeading(view)).toBeVisible({ timeout: 3_000 });
+    await expect
+      .poll(() => pathnameOf(view.url()), { timeout: 3_000 })
+      .toBe(`/d/${run.draftId}/pool`);
     await expect(waitingHeading(view)).toHaveCount(0);
+    await expect(doneHeading(view)).toHaveCount(0);
     await expect(nextPackButton(view)).toHaveCount(0);
     await expect(timerBar(view)).toHaveCount(0);
     await view.screenshot({ path: "test-results/m10-t9-ac25-last-pick.png" });
   });
 
-  test("M10-T9-AC25: after a final autopick «Il draft è finito» shows at once, without waiting for a poll (M4-T4-AC4, M4-T5)", async ({
+  test("M10-T9-AC25: after a final autopick the page goes at once to /d/<id>/pool, without waiting for a poll (M4-T4-AC4, M4-T5, M10-T25-AC2)", async ({
     page,
     openContext,
   }) => {
@@ -2186,8 +2207,11 @@ test.describe("M10-T9 the last pick of the draft", () => {
     await advance(view, fake, 6 * SECOND_MS);
     await expect.poll(() => autopicks.length).toBe(1);
 
-    await expect(doneHeading(view)).toBeVisible({ timeout: 3_000 });
+    await expect
+      .poll(() => pathnameOf(view.url()), { timeout: 3_000 })
+      .toBe(`/d/${run.draftId}/pool`);
     await expect(waitingHeading(view)).toHaveCount(0);
+    await expect(doneHeading(view)).toHaveCount(0);
     await expect(nextPackButton(view)).toHaveCount(0);
   });
 });

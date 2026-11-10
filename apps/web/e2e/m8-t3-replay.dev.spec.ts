@@ -46,7 +46,7 @@ const PHONE_WIDTH = 390;
 // Seeding a draft with 2 packs and driving the screen takes a while.
 const TEST_TIMEOUT_MS = 120_000;
 
-const DONE_TEXT = /^Il draft è finito\.?$/;
+const DONE_TEXT = /^Il draft è finito!$/;
 const TAKEN_LABEL = "Presa";
 
 const CONFIG = { players: 2, packsPerPlayer: 2, packSize: 6, picksPerPass: 2 };

@@ -344,7 +344,7 @@ Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parall
 - ~~M4-T3-AC4: la barra mostra pacchetto e pick in corso, direzione, carte prese, carte rimaste e pacchetti in coda.~~ Superato da D-063, vedi M10-T13.
 - M4-T3-AC5: la pagina si aggiorna ogni 30 secondi e quando torna in primo piano.
 - M4-T3-AC6: a 390×844 la pagina non ha scroll orizzontale.
-- M4-T3-AC7: durante il draft un giocatore vede sul tavolo «Le mie carte (N)», con N = «carte prese», anche mentre aspetta un pacchetto; apre la stessa vista. Chi non gioca non lo vede. A draft finito resta «Le tue carte».
+- M4-T3-AC7: durante il draft un giocatore vede sul tavolo «Le mie carte (N)», con N = «carte prese», anche mentre aspetta un pacchetto; apre la stessa vista. Chi non gioca non lo vede. A draft finito resta «Le tue carte». A draft finito (M10-T25-AC4) non c'è la riga «Pick X di Y» e il centro dice «Il draft è finito!».
 - M4-T3-AC8: il tavolo ovale ha lo sfondo grigio antracite (non verde) con il simbolo planeswalker arancione al centro. Le scritte sul tavolo restano leggibili: contrasto almeno 4,5:1 con lo sfondo (D-054).
 
 ### M4-T4 Schermata del pick
@@ -354,7 +354,7 @@ Design: Requisiti > Schermata del pick; Import del cubo > Immagini. Dipende da: 
 - M4-T4-AC1: toccando una carta già selezionata della vista d'insieme la si vede da sola, a tutto schermo (D-061). Da lì le carte si scorrono una alla volta, con swipe e con frecce.
 - M4-T4-AC2: nella vista a carta singola la X «Chiudi la carta» (D-073, M10-T15-AC16) riporta alla griglia senza cambiare la selezione.
 - M4-T4-AC3: con pick 2 si selezionano esattamente 2 carte prima di confermare, con un tocco nella griglia o con «Seleziona»; una terza prende il posto della prima (A-053). Il pulsante di conferma è disattivato con un numero sbagliato.
-- M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo, nella vista d'insieme e senza selezione, o lo stato «in attesa». Con M10-T9 (D-059) il pacchetto successivo si apre con «Apri il prossimo pacchetto» (M10-T9-AC25).
+- M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo, nella vista d'insieme e senza selezione, o lo stato «in attesa». Con M10-T9 (D-059) il pacchetto successivo si apre con «Apri il prossimo pacchetto» (M10-T9-AC25). Con D-082 (M10-T25), senza pacchetti in coda l'app va al tavolo, o alla lista se il draft è finito.
 - M4-T4-AC5: una risposta 409 ricarica il pacchetto senza mostrare errori all'utente. Con D-076, se nella coda c'è un pacchetto non ancora aperto, la pagina mostra «Apri il prossimo pacchetto» (M10-T9-AC30).
 - M4-T4-AC6: le immagini vengono solo da `cards.scryfall.io`, senza tagli né sovrapposizioni (D-024).
 - M4-T4-AC7: nella schermata del pick un pulsante «Le mie carte (N)» mostra quante carte sono state scelte finora e le apre, ordinate per colore e costo come il pool (A-023, D-049).
@@ -720,13 +720,13 @@ Parte d: barra e pagina del pick
 
 - M10-T9-AC22: in alto nella pagina del pick c'è una barra arancio ambra, piena all'apertura e vuota alla scadenza, che si accorcia da destra verso sinistra, con il testo «Hai ancora X minuti» (X arrotondato per eccesso; «Hai ancora 1 minuto», A-062). `role="progressbar"`, `aria-label="Tempo per scegliere"`, `aria-valuemin="0"`, `aria-valuemax="15"`, `aria-valuenow` = minuti rimasti, `aria-valuetext` uguale al testo.
 - M10-T9-AC23: il tempo viene da `deadline` e `now` del server, non dall'orologio del telefono. Con il telefono avanti o indietro di un'ora, barra e numero non cambiano.
-- M10-T9-AC24: a zero la pagina mostra «Tempo scaduto: l'app sceglie per te…». Con una selezione completa non confermata manda quella con `POST /picks` (A-061); altrimenti chiama `POST /autopick` una volta sola. Con 200 mostra «L'app ha scelto per te.» o il pick confermato; con 409 `timer_not_expired` si riallinea con `deadline` e `now` e riprova al nuovo zero; con 409 `stale_pick` ricarica senza errori (M4-T4-AC5).
-- M10-T9-AC25: dopo «Conferma» (o dopo un autopick), se nella coda c'è un altro pacchetto, la pagina dice «Hai un altro pacchetto (N in coda).» con il pulsante «Apri il prossimo pacchetto» e non mostra le carte; il timer parte al tocco (D-059). Entrare nella pagina del pick dal tavolo o dalla home apre il pacchetto in testa. Cambia M4-T4-AC4.
+- M10-T9-AC24: a zero la pagina mostra «Tempo scaduto: l'app sceglie per te…». Con una selezione completa non confermata manda quella con `POST /picks` (A-061); altrimenti chiama `POST /autopick` una volta sola. Con 200 mostra «L'app ha scelto per te.» o il pick confermato; con 409 `timer_not_expired` si riallinea con `deadline` e `now` e riprova al nuovo zero; con 409 `stale_pick` ricarica senza errori (M4-T4-AC5). Con D-082 (M10-T25) «L'app ha scelto per te.» si vede solo con pacchetti in coda; senza, l'app va al tavolo.
+- M10-T9-AC25: dopo «Conferma» (o dopo un autopick), se nella coda c'è un altro pacchetto, la pagina dice «Hai un altro pacchetto (N in coda).» con il pulsante «Apri il prossimo pacchetto» e non mostra le carte; il timer parte al tocco (D-059). Entrare nella pagina del pick dal tavolo o dalla home apre il pacchetto in testa. Cambia M4-T4-AC4. Con D-082 (M10-T25), con 0 pacchetti in coda l'app va al tavolo.
 - M10-T9-AC26: con `prefers-reduced-motion: reduce` la barra non ha animazioni né transizioni. Il riempimento ambra ha contrasto almeno 3:1 con il fondo della barra; il testo almeno 4,5:1 con il suo sfondo.
-- M10-T9-AC27: a 390×844 non c'è scroll orizzontale. «Conferma» resta visibile e scoperto in tutte e due le viste (M4-T4-AC13), anche con la barra. Lo stato «in attesa» non ha la barra.
+- M10-T9-AC27: a 390×844 non c'è scroll orizzontale. «Conferma» resta visibile e scoperto in tutte e due le viste (M4-T4-AC13), anche con la barra. Lo stato «in attesa» non ha la barra. Con D-082 (M10-T25) la schermata «in attesa» si vede solo entrando direttamente nella pagina del pick.
 - M10-T9-AC28: `GET /table` dà, per ogni sedia con il pacchetto aperto, la scadenza (mai le carte). ~~Il dettaglio della sedia aggiunge «X min rimasti per scegliere» (D-060).~~ Con D-080 il tempo si vede solo con l'anello (M10-T23).
 - M10-T9-AC29 (manuale): sul suo telefono Alex controlla che la barra «bruci» in modo visibile e che il colore ambra vada bene.
-- M10-T9-AC30 (D-076): nessun pacchetto si apre senza un tocco. Dopo un 409 `stale_pick` e sulla schermata «in attesa», quando nella coda c'è un pacchetto la pagina mostra «Hai un altro pacchetto (N in coda).» con «Apri il prossimo pacchetto», senza carte e senza barra; il server non registra l'apertura (`open_pick_no` resta vuoto) finché non c'è il tocco. Il controllo ogni 30 s non apre pacchetti. Entrare con un link apre il pacchetto in testa (AC25). Cambia AC24 per `stale_pick`.
+- M10-T9-AC30 (D-076): nessun pacchetto si apre senza un tocco. Dopo un 409 `stale_pick` e sulla schermata «in attesa», quando nella coda c'è un pacchetto la pagina mostra «Hai un altro pacchetto (N in coda).» con «Apri il prossimo pacchetto», senza carte e senza barra; il server non registra l'apertura (`open_pick_no` resta vuoto) finché non c'è il tocco. Il controllo ogni 30 s non apre pacchetti. Entrare con un link apre il pacchetto in testa (AC25). Cambia AC24 per `stale_pick`. Con D-082 (M10-T25) la schermata «in attesa» si vede solo entrando direttamente.
 - M10-T9-AC31 (A-061, D-076): se un controllo (`?peek=1`) risponde `{pack: null}` mentre sullo schermo c'è un pacchetto con il timer allo zero o quasi, la pagina non perde la selezione: con una selezione completa la manda con `POST /picks`, altrimenti fa come allo zero (AC24). Mai due chiamate per lo stesso pick.
 
 
@@ -767,7 +767,7 @@ Design: D-062, A-054 (cambia M10-T3-AC5 e la creazione del gruppo in home di M2-
 
 Design: D-063, A-063 (cambiano M4-T3-AC4, A-011, A-017, M10-T10-AC4, AC5); Requisiti > Vista del tavolo, Barra informazioni; D-054. Dipende da: M4-T3, M10-T10, D-053. Test: e2e.
 
-- M10-T13-AC1 (la riga cambia con D-075, vedi M10-T19-AC1): sotto il tavolo, per chi gioca, c'è una sola riga sempre visibile: «Pacchetto 2 di 3 · Pick 5 di 15», con i valori di `GET /table`. Con pick 2 conta le scelte (A-011). Alla barriera e a draft finito vale «Pick M di M» (A-017). La riga si aggiorna con il tavolo. Chi non gioca non ha la riga.
+- M10-T13-AC1 (la riga cambia con D-075, vedi M10-T19-AC1): sotto il tavolo, per chi gioca, c'è una sola riga sempre visibile: «Pacchetto 2 di 3 · Pick 5 di 15», con i valori di `GET /table`. Con pick 2 conta le scelte (A-011). Alla barriera e a draft finito vale «Pick M di M» (A-017). La riga si aggiorna con il tavolo. Chi non gioca non ha la riga. A draft finito il centro dice «Il draft è finito!» (M10-T25-AC4).
 - M10-T13-AC2: la pagina non mostra più «Carte in mano», «Direzione», «verso <nome>» né «Carte prese». «Pacchetti in coda» compare solo nel dettaglio di un'altra sedia. Senza pacchetti da scegliere non ci sono «In attesa di un pacchetto» né «Scegli le carte», e la propria sedia è spenta. «Le mie carte (N)» resta (M4-T3-AC7).
 - M10-T13-AC3: accanto a ogni sedia con pacchetti in coda, verso il centro, c'è una pila con un dorso per pacchetto, al massimo 3 dorsi sovrapposti; oltre i 3 compare «+N», con N = pacchetti − 3 (1 → 1 dorso; 3 → 3 dorsi; 5 → 3 dorsi e «+2»). Con la coda vuota non si disegna niente. Il pacchetto in mano conta.
 - M10-T13-AC4: la pila è più vicina al centro del tavolo della sua sedia, e la sedia più vicina alla pila è la sua. A 390×844, con 8 giocatori, le pile non si sovrappongono tra loro, alle sedie né alle scritte al centro. Nessuno scroll orizzontale. «+N» ha contrasto almeno 4,5:1 con lo sfondo (D-054).
@@ -781,7 +781,7 @@ Design: D-063, A-063 (cambiano M4-T3-AC4, A-011, A-017, M10-T10-AC4, AC5); Requi
 
 Design: D-075 (cambia M10-T13-AC1). Dipende da: M10-T13. Test: e2e.
 
-- M10-T19-AC1: sotto il tavolo, per chi gioca, la riga dice solo «Pick k di M», con i valori di `GET /table` come in M10-T13-AC1 (pick 2, barriera, fine draft). Non c'è più «Pacchetto r di N» nella riga; al centro del tavolo resta «Pacchetto r di N» (o «Draft finito»). Chi non gioca non ha la riga.
+- M10-T19-AC1: sotto il tavolo, per chi gioca, la riga dice solo «Pick k di M», con i valori di `GET /table` come in M10-T13-AC1 (pick 2, barriera, fine draft). Non c'è più «Pacchetto r di N» nella riga; al centro del tavolo resta «Pacchetto r di N» (o «Draft finito»). Chi non gioca non ha la riga. A draft finito la riga non c'è (M10-T25-AC4).
 
 ### M10-T20 Elimina draft
 
@@ -818,7 +818,7 @@ D-079. Il resto di M10-T18 resta com'è.
 D-080. Dipende da M10-T9. Test: unit, e2e.
 
 - M10-T23-AC1: al tavolo, una sedia con un pacchetto aperto e il timer in corso (`deadline` di `/table`) ha attorno al cerchio un anello color ambra, lo stesso colore della barra del pick (`#c2610a`). La parte piena è il tempo che resta sui 15 minuti; si svuota con il tempo e a zero l'anello sparisce. Mentre l'anello ambra c'è, prende il posto dell'anello blu della sedia accesa (A-073).
-- M10-T23-AC2: le sedie senza pacchetto aperto non hanno anello.
+- M10-T23-AC2: le sedie senza pacchetto aperto non hanno anello. Il centro del draft finito dice «Il draft è finito!» (M10-T25-AC4).
 - M10-T23-AC3: sotto la sedia non c'è più il tempo d'attesa («ora», «3 h», «12 min»). Nel dettaglio della sedia non c'è più «X min rimasti per scegliere»; resta la riga del turno di M10-T10-AC2 («Tocca a Marco da 3 h (pacchetto arrivato …)»). Il nome accessibile della sedia non cambia (M10-T13-AC5).
 - M10-T23-AC4: l'anello è decorativo (`aria-hidden`). A 390×844 nessuno scroll orizzontale e nessuno spostamento delle sedie con o senza anello; l'anello segue l'ora del server (D-041) e si aggiorna senza richieste in più.
 
@@ -829,6 +829,15 @@ D-081. Superano M10-T18-AC2 e M10-T18-AC3. Test: e2e.
 - M10-T24-AC1: in «Le mie carte» non c'è più la riga dei pulsanti «Tutte», «Creature», …. Le righe dei controlli sono, in quest'ordine: «Raggruppa» (Colore / Tipo) e «Ordina» (A–Z / Costo); in alto restano titolo, X e «Vista».
 - M10-T24-AC2: si vedono sempre tutte le carte prese; «Raggruppa» e «Ordina» funzionano come in M10-T22 e M10-T18-AC4, nelle due viste.
 - M10-T24-AC3: a 390×844 nessuno scroll orizzontale; le carte partono più in alto di prima di una riga (almeno 44 px).
+
+### M10-T25 Dopo il pick, al tavolo o alla lista
+
+D-082. Dipende da M10-T9. Test: e2e.
+
+- M10-T25-AC1: dopo «Conferma» o un autopick, con 0 pacchetti in coda e il draft non finito, l'app va da sola alla pagina del draft (`/d/:id`, il tavolo), senza passare da «In attesa del prossimo pacchetto». Il tasto indietro del browser non riporta alla schermata vuota.
+- M10-T25-AC2: se con quel pick il draft finisce, l'app va da sola alla lista delle proprie carte (`/d/:id/pool`).
+- M10-T25-AC3: con pacchetti in coda resta «Apri il prossimo pacchetto» (D-076, M10-T9-AC30).
+- M10-T25-AC4: a draft finito (Alex, 10/11, «less is more»): il centro del tavolo dice «Il draft è finito!» (al posto di «Draft finito»), e la frase non compare in nessun altro punto: via «Il draft è finito.» sotto il tavolo, e la pagina del pick di un draft finito porta da sola al tavolo. Sotto il tavolo non c'è più la riga «Pick X di Y».
 
 ### M10-T14 Nome del draft
 
@@ -873,8 +882,8 @@ Parte b: «playgroup» ovunque (D-069, A-066)
 
 Parte c: indietro, chiudi e cornice (D-073, D-074)
 
-- M10-T15-AC14: ogni pagina sotto un'altra ha in alto a sinistra, prima del titolo, un solo link «← <pagina di arrivo>», con la stessa classe e lo stesso aspetto ovunque, alto almeno 44 px: «← Home» da `/g/<id>`, `/gruppi/nuovo`, `/impostazioni` e dalle pagine di errore; «← <nome del playgroup>» da `/d/<id>` e `/g/<id>/stats`; «← Tavolo» da pick, pool, mazzo, liste, partite e replay. La freccia è nascosta agli screen reader; il nome accessibile è «Torna alla home», «Torna al playgroup <nome>» o «Torna al tavolo» (A-069). Le pagine di errore sotto il tavolo (pick, pool, mazzo, partite, replay) portano a «← Tavolo»; le altre a «← Home». La pagina d'invito con sessione ha «← Home»; senza sessione nessuna freccia. La home non ha la freccia.
-- M10-T15-AC15: spariscono i link per tornare indietro in fondo o in mezzo alla pagina «Torna al tavolo», «Torna ai tuoi gruppi», «Torna al gruppo», «Torna alla home», «Vai al tavolo»: resta solo la freccia di AC14. Nella schermata del pick la freccia «← Tavolo» sostituisce «Torna al tavolo» in alto. Le azioni in avanti, come «Vai al tavolo» nella home (M10-T1-AC7), restano.
+- M10-T15-AC14: ogni pagina sotto un'altra ha in alto a sinistra, prima del titolo, un solo link «← <pagina di arrivo>», con la stessa classe e lo stesso aspetto ovunque, alto almeno 44 px: «← Home» da `/g/<id>`, `/gruppi/nuovo`, `/impostazioni` e dalle pagine di errore; «← <nome del playgroup>» da `/d/<id>` e `/g/<id>/stats`; «← Tavolo» da pick, pool, mazzo, liste, partite e replay. La freccia è nascosta agli screen reader; il nome accessibile è «Torna alla home», «Torna al playgroup <nome>» o «Torna al tavolo» (A-069). Le pagine di errore sotto il tavolo (pick, pool, mazzo, partite, replay) portano a «← Tavolo»; le altre a «← Home». La pagina d'invito con sessione ha «← Home»; senza sessione nessuna freccia. La home non ha la freccia. La pagina del pick di un draft finito ora porta al tavolo (M10-T25-AC4).
+- M10-T15-AC15: spariscono i link per tornare indietro in fondo o in mezzo alla pagina «Torna al tavolo», «Torna ai tuoi gruppi», «Torna al gruppo», «Torna alla home», «Vai al tavolo»: resta solo la freccia di AC14. Nella schermata del pick la freccia «← Tavolo» sostituisce «Torna al tavolo» in alto. Le azioni in avanti, come «Vai al tavolo» nella home (M10-T1-AC7), restano. La pagina del pick di un draft finito ora porta al tavolo (M10-T25-AC4).
 - M10-T15-AC16: i pannelli sopra la pagina (menu ☰, «Le mie carte», la carta a schermo intero del pick) si chiudono con la stessa X in alto a destra: stesso componente, almeno 44×44 px, nome accessibile «Chiudi …» («Chiudi il menu», «Chiudi le mie carte», «Chiudi la carta»). Esc chiude il pannello e il focus torna su chi l'ha aperto. Non c'è più un pulsante con il testo «Chiudi» né «Torna alla vista d'insieme».
 - M10-T15-AC17: con il viewport più largo di 480 px il contenuto dell'app sta in una colonna centrata larga al massimo 480 px, con bordo di 1 px nel colore dei divisori, angoli di 16 px e un'ombra leggera, su uno sfondo più scuro di quello della colonna. A 390×844 la colonna non ha bordo, angoli né ombra e occupa tutta la larghezza, senza scroll orizzontale; il contrasto dei testi resta almeno 4,5:1.
 

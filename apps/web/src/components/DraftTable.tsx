@@ -284,7 +284,7 @@ export function DraftTable({
           <PlaneswalkerSymbol className="table-symbol" />
           <span>
             {done
-              ? "Draft finito"
+              ? "Il draft è finito!"
               : `Pacchetto ${table.round} di ${table.totalRounds}`}
           </span>
         </div>
@@ -366,7 +366,7 @@ export function DraftTable({
           );
         })}
       </div>
-      {table.me !== null && <InfoLine info={table.me.info} />}
+      {table.me !== null && !done && <InfoLine info={table.me.info} />}
       {detailSeat !== undefined && detailSeat.seatNo !== mySeatNo && (
         <SeatDetail
           seat={detailSeat}
@@ -381,7 +381,6 @@ export function DraftTable({
         <>
           {done ? (
             <>
-              <p>Il draft è finito.</p>
               <Link href={`/d/${draftId}/pool`} className="button">
                 Le tue carte
               </Link>
@@ -414,7 +413,6 @@ export function DraftTable({
           )}
         </>
       )}
-      {table.me === null && done && <p>Il draft è finito.</p>}
       {/* M7-T4, M8-T3: every member reaches the matches, the standings
           and the replay (A-034). */}
       {done && (

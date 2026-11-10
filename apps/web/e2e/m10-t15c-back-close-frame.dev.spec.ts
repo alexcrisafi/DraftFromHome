@@ -35,8 +35,8 @@ import {
 //   (/d/<unknown>).
 //   «← <playgroup>»: /d/<id> and /g/<id>/stats (the name comes from
 //   GET /api/drafts/:id and GET /api/groups/:id/stats, DEV-017).
-//   «← Tavolo»: /d/<id>/pick (pack, waiting, done, not a player, load
-//   error), /pool, /pools, /deck, /matches, /replay, and their error states
+//   «← Tavolo»: /d/<id>/pick (pack, waiting, not a player, load error; a
+//   finished draft goes to the table, M10-T25-AC4), /pool, /pools, /deck, /matches, /replay, and their error states
 //   (403, 409, load error).
 //   No back link on the home, nor on /invite/<token> without a session.
 // - Old links (AC15): no link or button whose visible text is «Torna al
@@ -674,14 +674,9 @@ async function doneCases(
   });
   const toTable = tableBack(run.draftId);
   const d = `/d/${run.draftId}`;
+  // No pick case: the pick page of a finished draft goes to the table by
+  // itself (M10-T25-AC4).
   return [
-    {
-      label: "pick of a finished draft",
-      page,
-      path: `${d}/pick`,
-      ready: heading("Il draft è finito"),
-      back: toTable,
-    },
     {
       label: "pool",
       page,
@@ -956,7 +951,7 @@ test.describe("M10-T15 back link", () => {
     await expectBackLinks(seed.cases);
   });
 
-  test("M10-T15-AC14: «← Tavolo» on the pick, pool, pools, deck, matches and replay of a finished draft and on their load errors", async ({
+  test("M10-T15-AC14: «← Tavolo» on the pool, pools, deck, matches and replay of a finished draft and on their load errors (the pick goes to the table, M10-T25-AC4)", async ({
     page,
     openContext,
   }) => {
@@ -1068,7 +1063,7 @@ test.describe("M10-T15 old back links", () => {
     await expect(toTable).toHaveAttribute("href", `/d/${seed.draftId}`);
   });
 
-  test("M10-T15-AC15: no old back links on the pick, pool, pools, deck, matches and replay of a finished draft and on their load errors", async ({
+  test("M10-T15-AC15: no old back links on the pool, pools, deck, matches and replay of a finished draft and on their load errors (the pick goes to the table, M10-T25-AC4)", async ({
     page,
     openContext,
   }) => {
