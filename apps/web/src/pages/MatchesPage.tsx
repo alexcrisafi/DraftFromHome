@@ -253,10 +253,6 @@ function MatchesScreen({
       <section className="stack" aria-labelledby="matches-standings-title">
         <h2 id="matches-standings-title">Classifica</h2>
         <StandingsTable rows={live.standings} nameOf={nameOf} />
-        <p className="muted">
-          3 punti per la vittoria, 1 per il pareggio. A parità di punti conta la
-          percentuale di game vinte.
-        </p>
       </section>
       <section className="stack" aria-labelledby="matches-all-title">
         <h2 id="matches-all-title">Tutte le partite</h2>
