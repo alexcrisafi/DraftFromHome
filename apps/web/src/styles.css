@@ -538,6 +538,16 @@ select {
 .seat-avatar {
   position: relative;
   display: inline-flex;
+  /* Room for the timer ring, always, so nothing moves when it shows. */
+  padding: 6px;
+}
+
+.seat-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .seat .avatar {
@@ -550,6 +560,11 @@ select {
 .seat[data-lit="true"] .avatar {
   background: var(--color-primary);
   box-shadow: 0 0 0 3px var(--color-primary);
+}
+
+/* The amber ring replaces the blue one while it shows (A-073). */
+.seat[data-lit="true"][data-timer="true"] .avatar {
+  box-shadow: none;
 }
 
 /* The own seat opens nothing (D-063). Wider than the others, so a name up
@@ -587,31 +602,16 @@ div.seat {
   white-space: nowrap;
 }
 
-/* Name and wait stay readable over the rim of the oval. */
-.seat-name,
-.seat-wait {
+/* The name stays readable over the rim of the oval. */
+.seat-name {
   max-width: 100%;
   padding: 0 4px;
   border-radius: var(--radius-sm);
   background: rgba(245, 244, 240, 0.92);
 }
 
-.seat-wait:empty {
-  background: none;
-}
-
 .seat[data-lit="false"] .seat-name {
   color: var(--color-muted);
-}
-
-/* Always the same height, so lit and unlit seats line up. */
-.seat-wait {
-  min-height: 16px;
-  color: var(--color-primary-hover);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 16px;
-  white-space: nowrap;
 }
 
 .seat-detail {

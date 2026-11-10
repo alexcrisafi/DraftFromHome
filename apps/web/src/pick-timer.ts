@@ -37,3 +37,12 @@ export function remainingMs(
 // The full length of the bar, in minutes (PICK_TIMER_MS of the engine).
 export const TIMER_MAX_MINUTES = 15;
 export const TIMER_MAX_MS = TIMER_MAX_MINUTES * MINUTE_MS;
+
+// The filled part of the timer ring and bar, 0 to 1 (M10-T23, D-080):
+// leftMs over the full length, clamped. Not a number counts as empty.
+export function timerRatio(leftMs: number): number {
+  if (Number.isNaN(leftMs)) {
+    return 0;
+  }
+  return Math.min(1, Math.max(0, leftMs / TIMER_MAX_MS));
+}

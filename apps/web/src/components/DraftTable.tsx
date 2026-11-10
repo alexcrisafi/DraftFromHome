@@ -1,18 +1,25 @@
 // The oval table of a started draft (M4-T3; requirements: Vista del tavolo;
 // A-012, A-021, D-040, D-041). One seat per player around the oval: the
 // own seat at the bottom, named «Crispy (tu)», the others clockwise in seat
-// order. A seat is lit while its player has packs in the queue and then
-// always shows the wait («ora», «3 h», D-060), computed with the server
-// time, and a stack with one pack back per queued pack (D-063, A-063). A
-// tap on another seat opens its detail: whose turn it is, since when, when
-// the pack arrived in the user's time zone (A-055) and the packs in the
-// queue. The own seat is not interactive (D-063). Players also get the pick
-// line (D-075; the pack is at the centre) and the way to the pick screen.
-// At the end players get their pool and deck, the admin the lists of everyone (M6-T4, D-042),
-// every member the matches, the standings (M7-T4) and the replay (M8-T3).
+// order. A seat is lit while its player has packs in the queue and has a
+// stack with one pack back per queued pack (D-063, A-063); while its pack
+// is open, an amber ring around it empties with the pick timer (D-080).
+// A tap on another seat opens its detail: whose turn it is, since when,
+// when the pack arrived in the user's time zone (A-055) and the packs in
+// the queue. The own seat is not interactive (D-063). Players also get the
+// pick line (D-075; the pack is at the centre) and the way to the pick
+// screen. At the end players get their pool and deck, the admin the lists
+// of everyone (M6-T4, D-042), every member the matches, the standings
+// (M7-T4) and the replay (M8-T3).
 // While the draft runs a player also opens the cards picked so far (D-049).
 // The oval is anthracite with the planeswalker symbol at the centre (D-054).
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 import { Link } from "wouter";
 import {
   getTable,
@@ -22,7 +29,7 @@ import {
   type User,
 } from "../api";
 import { displayName } from "../names";
-import { minutesLeft } from "../pick-timer";
+import { remainingMs, timerRatio } from "../pick-timer";
 import { useExpireOnUnauthorized } from "../session";
 import {
   arrivalPhrase,
@@ -92,6 +99,45 @@ function seatState(wait: SeatWait | null, queueLength: number): string {
   return queueLength > 0 ? `${turn}, ${queuePhrase(queueLength)}` : turn;
 }
 
+// The amber ring around an avatar (M10-T23, D-080): full with 15 minutes
+// left, empties clockwise from 12 o'clock; nothing at zero or without a timer.
+function seatRing(
+  seat: TableSeat,
+  now: number,
+  startedAt: number,
+  perfNow: number,
+): ReactElement | null {
+  if (seat.deadline === null || seat.deadline <= now) {
+    return null;
+  }
+  const ratio = timerRatio(
+    remainingMs({ deadline: seat.deadline, now }, startedAt, perfNow),
+  );
+  if (ratio <= 0) {
+    return null;
+  }
+  return (
+    <svg
+      className="seat-ring"
+      viewBox="0 0 52 52"
+      aria-hidden="true"
+      data-testid="seat-timer-ring"
+    >
+      <circle
+        cx={26}
+        cy={26}
+        r={23.5}
+        fill="none"
+        stroke="#c2610a"
+        strokeWidth={4}
+        pathLength={100}
+        strokeDasharray={`${ratio * 100} 100`}
+        transform="rotate(-90 26 26)"
+      />
+    </svg>
+  );
+}
+
 // The packs queued at a seat, drawn towards the table centre (D-063,
 // A-063): one back per pack up to MAX_DRAWN_PACKS, then «+N». Nothing with
 // an empty queue. The seat's accessible name already says the number.
@@ -145,6 +191,10 @@ export function DraftTable({
   const [failed, setFailed] = useState(false);
   const [openSeat, setOpenSeat] = useState<number | null>(null);
   const [pickedOpen, setPickedOpen] = useState(false);
+  // The monotonic reading when the latest /table answer came, and the
+  // local one-second clock (M10-T23): never the phone's Date (D-041).
+  const [startedAt, setStartedAt] = useState(() => performance.now());
+  const [perfNow, setPerfNow] = useState(() => performance.now());
   const expireOn401 = useExpireOnUnauthorized();
   // Latest request wins (polling, D-041).
   const ticket = useRef(0);
@@ -154,6 +204,9 @@ export function DraftTable({
     getTable(draftId).then(
       (view) => {
         if (ticket.current === mine) {
+          const at = performance.now();
+          setStartedAt(at);
+          setPerfNow(at);
           setTable(view);
           setFailed(false);
         }
@@ -176,6 +229,20 @@ export function DraftTable({
 
   // D-041: every 30 seconds and back in the foreground, also after the end.
   usePolling(load, POLL_INTERVAL_MS);
+
+  // Ticks only while some seat has a running timer.
+  const ticking =
+    table !== null &&
+    table.seats.some(
+      (seat) => seat.deadline !== null && seat.deadline > table.now,
+    );
+  useEffect(() => {
+    if (!ticking) {
+      return;
+    }
+    const id = setInterval(() => setPerfNow(performance.now()), 1000);
+    return () => clearInterval(id);
+  }, [ticking, startedAt]);
 
   if (table === null) {
     return failed ? (
@@ -234,12 +301,14 @@ export function DraftTable({
             top: `${position.topPercent}%`,
           };
           // The own seat is a group named by its aria-label: its visible
-          // name and wait are hidden, so a screen reader reads them once.
+          // name is hidden, so a screen reader reads them once.
           const ownHidden = isMe ? true : undefined;
+          const ring = seatRing(seat, table.now, startedAt, perfNow);
           const content = (
             <>
               <span className="seat-avatar">
                 <Avatar name={name} />
+                {ring}
               </span>
               <span className="seat-name" aria-hidden={ownHidden}>
                 <span className="seat-name-text">{name}</span>
@@ -249,9 +318,6 @@ export function DraftTable({
                     <span className="seat-you">(tu)</span>
                   </>
                 )}
-              </span>
-              <span className="seat-wait" aria-hidden={ownHidden}>
-                {wait?.text}
               </span>
               <PackStack
                 seatNo={seat.seatNo}
@@ -269,6 +335,7 @@ export function DraftTable({
               className="seat"
               data-seat={seat.seatNo}
               data-lit={seat.lit ? "true" : "false"}
+              data-timer={ring === null ? "false" : "true"}
               aria-label={label}
               style={style}
             >
@@ -281,6 +348,7 @@ export function DraftTable({
               className="seat"
               data-seat={seat.seatNo}
               data-lit={seat.lit ? "true" : "false"}
+              data-timer={ring === null ? "false" : "true"}
               aria-expanded={expanded}
               aria-controls={expanded ? SEAT_DETAIL_ID : undefined}
               aria-label={label}
@@ -376,18 +444,15 @@ function SeatDetail({
   timeZone: string;
 }) {
   const wait = waitOf(seat, now);
-  // D-059: the time left of the open pack, only while there is some.
-  const minutes = seat.deadline === null ? 0 : minutesLeft(seat.deadline - now);
   return (
     <div id={SEAT_DETAIL_ID} className="seat-detail stack-tight">
       <p className="list-title">{name}</p>
       {wait === null ? (
         <p className="muted">Nessun pacchetto da scegliere.</p>
       ) : (
-        // One line per fact of the turn; M10-T9 adds the time left (D-059).
+        // The turn line; the time left is only the ring (D-080).
         <p>{turnText(name, wait, now, timeZone)}</p>
       )}
-      {minutes > 0 && <p>{`${String(minutes)} min rimasti per scegliere`}</p>}
       <p className="muted">{`Pacchetti in coda: ${seat.queueLength}`}</p>
     </div>
   );

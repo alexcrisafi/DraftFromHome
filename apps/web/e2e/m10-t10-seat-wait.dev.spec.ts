@@ -20,9 +20,6 @@ import {
 //   inside the element with aria-label «Tavolo» (M4-T3). Another player's
 //   seat is a <button>; the own seat is not interactive and has no detail
 //   (D-063, M10-T13-AC7).
-// - Under a lit seat only the wait, without «da»: «ora» under a minute, then
-//   «N min», «N h», «N g», rounded down, computed with `now` of GET /table
-//   (server time, D-041). An unlit seat shows no wait.
 // - Tapping another seat opens its detail, the element named by the seat's
 //   aria-controls. Lit seat: «Tocca a <nome> da 3 h (pacchetto arrivato alle
 //   14:32).», another day in the user's time zone «… (pacchetto arrivato il
@@ -54,8 +51,6 @@ test.use({ timezoneId: "Europe/Rome" });
 
 // The age of a lit seat that the test does not set.
 const DEFAULT_AGE_MS = 4 * HOUR_MS;
-
-const WAIT_TEXT = /^(ora|\d+ (min|h|g))$/;
 
 function tableOf(page: Page): Locator {
   return page.locator('[aria-label="Tavolo"]');
@@ -150,82 +145,8 @@ async function seedThreePlayers(
 
 // ---- AC1 ------------------------------------------------------------------
 
-test.describe("M10-T10 wait under the seats", () => {
-  test("M10-T10-AC1: a lit seat shows only the wait, «ora», «N min», «N h», «N g», rounded down, with the server time; an unlit seat shows none", async ({
-    page,
-    openContext,
-  }) => {
-    const run = await seedThreePlayers(page, openContext, "m10t10_ac1");
-    const viewer = playerAt(run, 0);
-    const view = viewer.page;
-    const clock: ServerClock = { now: SERVER_NOW, ages: new Map() };
-    await fakeServerClock(view, clock);
-
-    const cases: [age: number, text: string][] = [
-      [10 * SECOND_MS, "ora"],
-      [59 * SECOND_MS, "ora"],
-      [60 * SECOND_MS, "1 min"],
-      [119 * SECOND_MS, "1 min"],
-      [5 * MINUTE_MS, "5 min"],
-      [59 * MINUTE_MS + 59 * SECOND_MS, "59 min"],
-      [60 * MINUTE_MS, "1 h"],
-      [3 * HOUR_MS, "3 h"],
-      [23 * HOUR_MS + 59 * MINUTE_MS, "23 h"],
-      [24 * HOUR_MS, "1 g"],
-      [47 * HOUR_MS, "1 g"],
-      [2 * DAY_MS, "2 g"],
-    ];
-    const seatNos = run.players.map((player) => player.seatNo);
-
-    // Three lit seats at a time: one page load per batch.
-    for (let start = 0; start < cases.length; start += seatNos.length) {
-      const batch = cases.slice(start, start + seatNos.length);
-      clock.ages = new Map(
-        batch.map(([age], i) => [seatNos[i] ?? -1, age] as [number, number]),
-      );
-      await openTable(view, run.draftId);
-      for (const [i, [age, text]] of batch.entries()) {
-        const player = playerAt(run, i);
-        const seat = seatOf(view, player.seatNo);
-        await expect(seat).toHaveAttribute("data-lit", "true");
-        // Always visible, exactly the wait, without «da» (D-060).
-        const wait = seat.getByText(text, { exact: true });
-        await expect(wait, `age ${age} ms`).toBeVisible();
-        await expect(seat.getByText(WAIT_TEXT)).toHaveCount(1);
-        await expect(seat).not.toContainText(/\bda\b/);
-        // Under the seat: below the name.
-        const name = seat.getByText(nameOf(player), { exact: true });
-        const nameBox = await name.boundingBox();
-        const waitBox = await wait.boundingBox();
-        if (nameBox === null || waitBox === null) {
-          throw new Error("wait or name without a box");
-        }
-        expect(waitBox.y + waitBox.height / 2).toBeGreaterThan(
-          nameBox.y + nameBox.height / 2,
-        );
-      }
-    }
-
-    // An unlit seat shows no wait.
-    const picker = playerAt(run, 1);
-    await pickViaApi(picker.page, run.draftId);
-    clock.ages = new Map(seatNos.map((seatNo) => [seatNo, 3 * HOUR_MS]));
-    await openTable(view, run.draftId);
-    const unlit = seatOf(view, picker.seatNo);
-    await expect(unlit).toHaveAttribute("data-lit", "false");
-    await expect(
-      unlit.getByText(nameOf(picker), { exact: true }),
-    ).toBeVisible();
-    await expect(unlit.getByText(WAIT_TEXT)).toHaveCount(0);
-    await expect(
-      seatOf(view, viewer.seatNo).getByText("3 h", { exact: true }),
-    ).toBeVisible();
-    await view.screenshot({
-      path: "test-results/m10-t10-ac1-waits.png",
-      fullPage: true,
-    });
-  });
-});
+// M10-T10-AC1 (the wait under a lit seat) is struck by D-080: see
+// m10-t23-seat-timer-ring.
 
 // ---- AC2 / AC3 ------------------------------------------------------------
 

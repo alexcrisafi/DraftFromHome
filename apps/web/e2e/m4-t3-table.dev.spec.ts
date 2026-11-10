@@ -9,7 +9,6 @@ import {
   test,
   type RunningDraft,
   type SeededPlayer,
-  type TableBody,
 } from "./fixtures";
 
 // Acceptance tests for M4-T3, Playwright project "dev": the oval table and
@@ -26,9 +25,6 @@ import {
 //   global name, else username). The DOM text holds the full name; CSS may
 //   cut it. Another player's seat is a <button>; the own seat is not
 //   interactive (D-063, M10-T13-AC7).
-// - A lit seat always shows its wait, without «da» (D-060, M10-T10-AC1):
-//   «ora», «5 min», «3 h», «2 g», computed with the server time (`now` of
-//   GET /table, D-041). An unlit seat shows no wait.
 // - The own seat sits at the bottom and its name reads «<nome> (tu)», with
 //   «(tu)» in its own element (D-063, M10-T13-AC6); the other seats follow
 //   in seat order, clockwise (D-041).
@@ -45,8 +41,6 @@ import {
 //   foreground (D-041).
 
 const PHONE_WIDTH = 390;
-const HOUR_MS = 3_600_000;
-const MINUTE_MS = 60_000;
 const POLL_MS = 30_000;
 const INFO_LINE = /^Pick \d+ di \d+$/;
 
@@ -64,10 +58,6 @@ function seatsOf(page: Page): Locator {
 
 function seatOf(page: Page, seatNo: number): Locator {
   return tableOf(page).locator(`[data-seat="${seatNo}"]`);
-}
-
-function waitTextOf(seat: Locator): Locator {
-  return seat.getByText(/^(ora|\d+ (min|h|g))$/);
 }
 
 // The info line of a player (D-063, M10-T13-AC1, D-075).
@@ -351,96 +341,8 @@ test.describe("M4-T3 lit seats", () => {
 
 // ---- AC3 ------------------------------------------------------------------
 
-test.describe("M4-T3 wait times", () => {
-  test("M4-T3-AC3: every lit seat always shows how long the player has been waiting, unlit seats show none", async ({
-    page,
-    openContext,
-  }) => {
-    const run = await seedRunningDraft({
-      page,
-      openContext,
-      prefix: "m4t3_ac3",
-      players: 3,
-      packsPerPlayer: 2,
-      packSize: 5,
-      picksPerPass: 1,
-    });
-    const picker = playerAt(run, 0);
-    const view = playerAt(run, 2).page;
-
-    await pickViaApi(picker.page, run.draftId);
-    await openTable(view, run.draftId);
-    for (const player of run.players) {
-      const seat = seatOf(view, player.seatNo);
-      if (player.seatNo === picker.seatNo) {
-        await expect(seat).toHaveAttribute("data-lit", "false");
-        await expect(waitTextOf(seat)).toHaveCount(0);
-      } else {
-        await expect(seat).toHaveAttribute("data-lit", "true");
-        // Always visible: no tap needed (A-012).
-        await expect(waitTextOf(seat)).toBeVisible();
-      }
-    }
-
-    // Tapping a seat toggles its detail (A-012).
-    const tapped = seatOf(view, picker.seatNo);
-    await expect(tapped).toHaveAttribute("aria-expanded", "false");
-    await tapped.click();
-    await expect(tapped).toHaveAttribute("aria-expanded", "true");
-    await tapped.click();
-    await expect(tapped).toHaveAttribute("aria-expanded", "false");
-  });
-
-  test("M4-T3-AC3: the wait is computed with the server time («3 h», «5 min»)", async ({
-    page,
-    openContext,
-  }) => {
-    const run = await seedRunningDraft({
-      page,
-      openContext,
-      prefix: "m4t3_ac3_time",
-      players: 3,
-      packsPerPlayer: 2,
-      packSize: 5,
-      picksPerPass: 1,
-    });
-    const view = playerAt(run, 0).page;
-    const threeHours = playerAt(run, 0).seatNo;
-    const fiveMinutes = playerAt(run, 1).seatNo;
-    const justNow = playerAt(run, 2).seatNo;
-
-    // The server answers as if the packs arrived 3 h, 5 min and 10 s ago.
-    await view.route("**/api/drafts/*/table", async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as TableBody;
-      const ages = new Map<number, number>([
-        [threeHours, 3 * HOUR_MS],
-        [fiveMinutes, 5 * MINUTE_MS],
-        [justNow, 10_000],
-      ]);
-      const seats = body.seats.map((seat) => {
-        const age = ages.get(seat.seatNo);
-        return age === undefined || seat.headArrivedAt === null
-          ? seat
-          : { ...seat, headArrivedAt: body.now - age };
-      });
-      await route.fulfill({ response, json: { ...body, seats } });
-    });
-
-    await openTable(view, run.draftId);
-    await expect(
-      seatOf(view, threeHours).getByText("3 h", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      seatOf(view, fiveMinutes).getByText("5 min", { exact: true }),
-    ).toBeVisible();
-    await expect(waitTextOf(seatOf(view, justNow))).toBeVisible();
-    await view.screenshot({
-      path: "test-results/m4-t3-ac3-waits.png",
-      fullPage: true,
-    });
-  });
-});
+// M4-T3-AC3 (the wait under a lit seat) is struck by D-080: see
+// m10-t23-seat-timer-ring.
 
 // ---- AC4 ------------------------------------------------------------------
 

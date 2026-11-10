@@ -6,7 +6,7 @@
 // second, with or without prefers-reduced-motion.
 import {
   TIMER_MAX_MINUTES,
-  TIMER_MAX_MS,
+  timerRatio,
   minutesLeft,
   timerText,
 } from "../pick-timer";
@@ -14,7 +14,7 @@ import {
 export function PickTimerBar({ leftMs }: { leftMs: number }) {
   const minutes = minutesLeft(leftMs);
   const text = timerText(minutes);
-  const ratio = Math.min(1, Math.max(0, leftMs / TIMER_MAX_MS));
+  const ratio = timerRatio(leftMs);
   return (
     <div className="pick-timer">
       <div

@@ -13,7 +13,7 @@ import {
 } from "./fixtures";
 
 // Acceptance tests for M10-T9 part d, Playwright project "dev": the timer
-// bar and the pick page (M10-T9-AC22 to AC28; D-059, D-060, A-061, A-062).
+// bar and the pick page (M10-T9-AC22 to AC27, AC30, AC31; D-059, A-061, A-062).
 // AC29 is manual (Alex, on his phone). The drafts are seeded through the API
 // (fixtures.ts): no request leaves localhost.
 //
@@ -46,8 +46,6 @@ import {
 //   pacchetto (N in coda).» and the button «Apri il prossimo pacchetto»; no
 //   cards, no bar, no GET /pack until the tap (polling off). With queued = 0
 //   the waiting state «In attesa del prossimo pacchetto», without the bar.
-// - Table, detail of another seat: «X min rimasti per scegliere» from the
-//   seat's `deadline` of GET /table and `now`, only when X > 0.
 //
 // Time: GET /pack is rewritten with page.route so the pack has the time
 // left the test needs; the browser clock is installed (page.clock) and
@@ -662,6 +660,10 @@ async function expectOnlyPeeks(
     `${what}: every GET /pack is a peek`,
   ).toEqual(seen.requests.slice(from).map(() => "?peek=1"));
 }
+
+type TableSeatWithDeadline = TableBody["seats"][number] & {
+  deadline: number | null;
+};
 
 // The deadline GET /table gives for a seat (M10-T9-AC28), from the server:
 // page.request is not routed by page.route. null: the seat's head pack is
@@ -2385,90 +2387,6 @@ test.describe("M10-T9 layout at 390×844", () => {
 
 // ---- AC28 -------------------------------------------------------------------
 
-type TableSeatWithDeadline = TableBody["seats"][number] & {
-  deadline: number | null;
-};
-
-// Rewrites GET /table: `now` is fixed, and every seat gets the deadline of
-// `deadlines` (null when the map has none).
-async function fakeTableDeadlines(
-  page: Page,
-  now: number,
-  deadlines: Map<number, number | null>,
-): Promise<void> {
-  await routeOn(page, "**/api/drafts/*/table", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as TableBody;
-    const seats: TableSeatWithDeadline[] = body.seats.map((seat) => ({
-      ...seat,
-      deadline: deadlines.get(seat.seatNo) ?? null,
-    }));
-    await route.fulfill({ response, json: { ...body, now, seats } });
-  });
-}
-
-// Opens the table and waits for its (rewritten) GET /table answers.
-async function openTable(page: Page, draftId: string): Promise<void> {
-  await settleAfter(page, `/api/drafts/${draftId}/table`, async () => {
-    await page.goto(`/d/${draftId}`);
-  });
-}
-
-async function openSeatDetail(page: Page, seatNo: number): Promise<Locator> {
-  const seat = page.locator(`[aria-label="Tavolo"] [data-seat="${seatNo}"]`);
-  await expect(seat).toBeVisible();
-  await seat.click();
-  await expect(seat).toHaveAttribute("aria-expanded", "true");
-  const id = await seat.getAttribute("aria-controls");
-  if (id === null || id === "") {
-    throw new Error(`seat ${seatNo} has no aria-controls`);
-  }
-  const detail = page.locator(`[id="${id}"]`);
-  await expect(detail).toBeVisible();
-  return detail;
-}
-
-test.describe("M10-T9 deadline on the table", () => {
-  test("M10-T9-AC28: the detail of a seat with its pack open adds «X min rimasti per scegliere» from deadline and now of GET /table; nothing without a deadline or after it", async ({
-    page,
-    openContext,
-  }) => {
-    const run = await seed(page, openContext, "m10t9d_ac28", {
-      ...THREE,
-      packsPerPlayer: 2,
-    });
-    const view = playerAt(run, 0).page;
-    const second = playerAt(run, 1);
-    const third = playerAt(run, 2);
-    const now = Date.UTC(2026, 10, 10, 15, 0, 0);
-    const deadlines = new Map<number, number | null>([
-      [second.seatNo, now + 7 * MINUTE_MS],
-      [third.seatNo, null],
-    ]);
-    await fakeTableDeadlines(view, now, deadlines);
-
-    await openTable(view, run.draftId);
-    let detail = await openSeatDetail(view, second.seatNo);
-    await expect(
-      detail.getByText("7 min rimasti per scegliere", { exact: false }),
-    ).toBeVisible();
-    await view.screenshot({ path: "test-results/m10-t9-ac28-detail.png" });
-
-    detail = await openSeatDetail(view, third.seatNo);
-    await expect(detail).not.toContainText("rimasti per scegliere");
-
-    // One minute left; then the deadline reached.
-    deadlines.set(second.seatNo, now + MINUTE_MS);
-    await openTable(view, run.draftId);
-    detail = await openSeatDetail(view, second.seatNo);
-    await expect(
-      detail.getByText("1 min rimasti per scegliere", { exact: false }),
-    ).toBeVisible();
-
-    deadlines.set(second.seatNo, now);
-    await openTable(view, run.draftId);
-    detail = await openSeatDetail(view, second.seatNo);
-    await expect(detail).toBeVisible();
-    await expect(detail).not.toContainText("rimasti per scegliere");
-  });
-});
+// The UI part of M10-T9-AC28 («X min rimasti per scegliere» in the seat
+// detail) is struck by D-080: see m10-t23-seat-timer-ring. The deadline of
+// GET /table stays covered by the worker integration tests.

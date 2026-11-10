@@ -340,7 +340,7 @@ Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parall
 
 - M4-T3-AC1: il tavolo è ovale, con una sedia per giocatore e il nome sotto ogni sedia.
 - M4-T3-AC2: la sedia è accesa se il giocatore ha pacchetti in coda, spenta altrimenti.
-- M4-T3-AC3: sotto ogni sedia accesa si vede sempre da quanto tempo il giocatore deve scegliere, per esempio «3 h» (A-012, formato di D-060: M10-T10-AC1).
+- ~~M4-T3-AC3: sotto ogni sedia accesa si vede sempre da quanto tempo il giocatore deve scegliere, per esempio «3 h» (A-012, formato di D-060: M10-T10-AC1).~~ Superato da D-080, vedi M10-T23.
 - ~~M4-T3-AC4: la barra mostra pacchetto e pick in corso, direzione, carte prese, carte rimaste e pacchetti in coda.~~ Superato da D-063, vedi M10-T13.
 - M4-T3-AC5: la pagina si aggiorna ogni 30 secondi e quando torna in primo piano.
 - M4-T3-AC6: a 390×844 la pagina non ha scroll orizzontale.
@@ -724,7 +724,7 @@ Parte d: barra e pagina del pick
 - M10-T9-AC25: dopo «Conferma» (o dopo un autopick), se nella coda c'è un altro pacchetto, la pagina dice «Hai un altro pacchetto (N in coda).» con il pulsante «Apri il prossimo pacchetto» e non mostra le carte; il timer parte al tocco (D-059). Entrare nella pagina del pick dal tavolo o dalla home apre il pacchetto in testa. Cambia M4-T4-AC4.
 - M10-T9-AC26: con `prefers-reduced-motion: reduce` la barra non ha animazioni né transizioni. Il riempimento ambra ha contrasto almeno 3:1 con il fondo della barra; il testo almeno 4,5:1 con il suo sfondo.
 - M10-T9-AC27: a 390×844 non c'è scroll orizzontale. «Conferma» resta visibile e scoperto in tutte e due le viste (M4-T4-AC13), anche con la barra. Lo stato «in attesa» non ha la barra.
-- M10-T9-AC28: `GET /table` dà, per ogni sedia con il pacchetto aperto, la scadenza (mai le carte). Il dettaglio della sedia aggiunge «X min rimasti per scegliere» (D-060).
+- M10-T9-AC28: `GET /table` dà, per ogni sedia con il pacchetto aperto, la scadenza (mai le carte). ~~Il dettaglio della sedia aggiunge «X min rimasti per scegliere» (D-060).~~ Con D-080 il tempo si vede solo con l'anello (M10-T23).
 - M10-T9-AC29 (manuale): sul suo telefono Alex controlla che la barra «bruci» in modo visibile e che il colore ambra vada bene.
 - M10-T9-AC30 (D-076): nessun pacchetto si apre senza un tocco. Dopo un 409 `stale_pick` e sulla schermata «in attesa», quando nella coda c'è un pacchetto la pagina mostra «Hai un altro pacchetto (N in coda).» con «Apri il prossimo pacchetto», senza carte e senza barra; il server non registra l'apertura (`open_pick_no` resta vuoto) finché non c'è il tocco. Il controllo ogni 30 s non apre pacchetti. Entrare con un link apre il pacchetto in testa (AC25). Cambia AC24 per `stale_pick`.
 - M10-T9-AC31 (A-061, D-076): se un controllo (`?peek=1`) risponde `{pack: null}` mentre sullo schermo c'è un pacchetto con il timer allo zero o quasi, la pagina non perde la selezione: con una selezione completa la manda con `POST /picks`, altrimenti fa come allo zero (AC24). Mai due chiamate per lo stesso pick.
@@ -734,7 +734,7 @@ Parte d: barra e pagina del pick
 
 Design: D-060 (cambia A-012), A-055; Requisiti > Vista del tavolo; tempi d'attesa (D-041). Dipende da: M4-T3, D-053. Test: e2e.
 
-- M10-T10-AC1: sotto ogni sedia accesa si vede sempre solo il tempo d'attesa, senza «da»: «ora» sotto il minuto, poi «N min», «N h», «N g», arrotondati per difetto (59 s → «ora», 60 s → «1 min», 60 min → «1 h», 24 h → «1 g»). Si calcola con l'ora del server. Una sedia spenta non mostra il tempo.
+- ~~M10-T10-AC1: sotto ogni sedia accesa si vede sempre solo il tempo d'attesa, senza «da»: «ora» sotto il minuto, poi «N min», «N h», «N g», arrotondati per difetto (59 s → «ora», 60 s → «1 min», 60 min → «1 h», 24 h → «1 g»). Si calcola con l'ora del server. Una sedia spenta non mostra il tempo.~~ Superato da D-080, vedi M10-T23.
 - M10-T10-AC2: toccando una sedia accesa, il dettaglio dice «Tocca a Marco da 3 h (pacchetto arrivato alle 14:32).». L'ora è nel fuso dell'utente. Se il pacchetto è arrivato in un altro giorno: «… (pacchetto arrivato il 7 nov alle 14:32).» (A-055).
 - M10-T10-AC3: sotto il minuto il dettaglio dice «Tocca a Marco: pacchetto appena arrivato.».
 - M10-T10-AC4: su una sedia spenta resta «Nessun pacchetto da scegliere.». (La propria sedia non ha più dettaglio: D-063, M10-T13-AC7.)
@@ -817,9 +817,9 @@ D-079. Il resto di M10-T18 resta com'è.
 
 D-080. Dipende da M10-T9. Test: unit, e2e.
 
-- M10-T23-AC1: al tavolo, una sedia con un pacchetto aperto e il timer in corso (`deadline` di `/table`) ha attorno al cerchio un anello color ambra, lo stesso colore della barra del pick (`#c2610a`). La parte piena è il tempo che resta sui 15 minuti; si svuota con il tempo e a zero l'anello sparisce.
+- M10-T23-AC1: al tavolo, una sedia con un pacchetto aperto e il timer in corso (`deadline` di `/table`) ha attorno al cerchio un anello color ambra, lo stesso colore della barra del pick (`#c2610a`). La parte piena è il tempo che resta sui 15 minuti; si svuota con il tempo e a zero l'anello sparisce. Mentre l'anello ambra c'è, prende il posto dell'anello blu della sedia accesa (A-073).
 - M10-T23-AC2: le sedie senza pacchetto aperto non hanno anello.
-- M10-T23-AC3: sotto la sedia non c'è più il tempo d'attesa («ora», «3 h», «12 min»). Nel dettaglio della sedia non c'è più «X min rimasti per scegliere»; resta «di turno da …». Il nome accessibile della sedia non cambia (M10-T13-AC5).
+- M10-T23-AC3: sotto la sedia non c'è più il tempo d'attesa («ora», «3 h», «12 min»). Nel dettaglio della sedia non c'è più «X min rimasti per scegliere»; resta la riga del turno di M10-T10-AC2 («Tocca a Marco da 3 h (pacchetto arrivato …)»). Il nome accessibile della sedia non cambia (M10-T13-AC5).
 - M10-T23-AC4: l'anello è decorativo (`aria-hidden`). A 390×844 nessuno scroll orizzontale e nessuno spostamento delle sedie con o senza anello; l'anello segue l'ora del server (D-041) e si aggiorna senza richieste in più.
 
 ### M10-T24 Via il filtro «Tipo» da «Le mie carte»

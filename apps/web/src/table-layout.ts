@@ -40,11 +40,11 @@ export function seatPositions(
 export const TABLE_HEIGHT_PER_WIDTH = 7 / 6;
 
 // The boxes the stack placement keeps apart, in px (styles.css): a seat
-// (.seat, its empty wait line included) and the widest stack, three pack
-// backs (.seat-packs) with the «+N» badge sticking out of their top-right
-// corner (.pack-more, A-063).
+// (.seat, the avatar with room for the ring included) and the widest
+// stack, three pack backs (.seat-packs) with the «+N» badge sticking out
+// of their top-right corner (.pack-more, A-063).
 export const SEAT_BOX_WIDTH_PX = 84;
-export const SEAT_BOX_HEIGHT_PX = 82;
+export const SEAT_BOX_HEIGHT_PX = 76;
 export const STACK_WIDTH_PX = 24;
 export const STACK_HEIGHT_PX = 19;
 // How far «+N» sticks out of the backs, up and to the right (.pack-more,
