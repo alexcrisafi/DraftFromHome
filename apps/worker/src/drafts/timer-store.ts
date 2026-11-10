@@ -58,3 +58,25 @@ export async function openPack(
   }
   return timerOf(row.open_pick_no, row.opened_at, seatPickNo, now);
 }
+
+// The open timers of a draft by seat: open_pick_no and opened_at of every
+// seat that has them (GET /table, M10-T9-AC28).
+export async function listOpenTimers(
+  db: D1Database,
+  draftId: string,
+): Promise<Map<number, { openPickNo: number; openedAt: number }>> {
+  const { results } = await db
+    .prepare(
+      `SELECT seat_no, open_pick_no, opened_at FROM draft_players
+       WHERE draft_id = ?1 AND seat_no IS NOT NULL
+         AND open_pick_no IS NOT NULL AND opened_at IS NOT NULL`,
+    )
+    .bind(draftId)
+    .all<{ seat_no: number; open_pick_no: number; opened_at: number }>();
+  return new Map(
+    results.map((row) => [
+      row.seat_no,
+      { openPickNo: row.open_pick_no, openedAt: row.opened_at },
+    ]),
+  );
+}

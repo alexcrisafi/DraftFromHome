@@ -527,7 +527,11 @@ test.describe("D-053 the pick screen opens on the overview", () => {
     await confirmButton(view).click();
     await sent;
 
-    // The next pack: the overview again, nothing selected.
+    // D-059 (M10-T9-AC25): the next pack opens with «Apri il prossimo
+    // pacchetto». Then the overview again, nothing selected.
+    const nextPack = button(view, "Apri il prossimo pacchetto");
+    await expect(nextPack).toBeVisible();
+    await nextPack.click();
     await expect(headerText(view, 1, 2)).toBeVisible();
     const next = await packCards(view, run.draftId);
     expect(next).toHaveLength(4);

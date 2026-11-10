@@ -142,7 +142,15 @@ function myInfo(table: TableBody): InfoBarView {
 }
 
 async function openTable(page: Page, draftId: string): Promise<void> {
+  // The names come with the player list, after the table: wait for it too,
+  // so a slow (rewritten) list under load does not leave «Sedia N».
+  const players = page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      new URL(response.url()).pathname === `/api/drafts/${draftId}/players`,
+  );
   await page.goto(`/d/${draftId}`);
+  await players;
   await expect(seatsOf(page).first()).toBeVisible();
 }
 

@@ -22,6 +22,7 @@ import {
   type User,
 } from "../api";
 import { displayName } from "../names";
+import { minutesLeft } from "../pick-timer";
 import { useExpireOnUnauthorized } from "../session";
 import {
   arrivalPhrase,
@@ -375,6 +376,8 @@ function SeatDetail({
   timeZone: string;
 }) {
   const wait = waitOf(seat, now);
+  // D-059: the time left of the open pack, only while there is some.
+  const minutes = seat.deadline === null ? 0 : minutesLeft(seat.deadline - now);
   return (
     <div id={SEAT_DETAIL_ID} className="seat-detail stack-tight">
       <p className="list-title">{name}</p>
@@ -384,6 +387,7 @@ function SeatDetail({
         // One line per fact of the turn; M10-T9 adds the time left (D-059).
         <p>{turnText(name, wait, now, timeZone)}</p>
       )}
+      {minutes > 0 && <p>{`${String(minutes)} min rimasti per scegliere`}</p>}
       <p className="muted">{`Pacchetti in coda: ${seat.queueLength}`}</p>
     </div>
   );

@@ -18,7 +18,7 @@ import { runAutopick, type AutopickResult } from "../drafts/autopick";
 import { engineErrorResponse } from "../drafts/engine-http";
 import { commitPick } from "../drafts/picks-store";
 import { loadPlay, pickedBody, seatPackBody } from "../drafts/play";
-import { openPack } from "../drafts/timer-store";
+import { listOpenTimers, openPack, timerOf } from "../drafts/timer-store";
 import { guardStartedDraft, requireSeat } from "../drafts/guard";
 import { newMatchRows } from "../matches/schedule";
 import { autopickNotices, committedPickNotices } from "../notify/draft-events";
@@ -58,7 +58,23 @@ async function getTable(c: UserContext): Promise<Response> {
     }
     me = { seatNo, info: info.value };
   }
-  return c.json({ ...tableView(state.value), me, now: Date.now() });
+  // The deadline of every seat with its head pack open; never cards.
+  const now = Date.now();
+  const timers = await listOpenTimers(c.env.DB, draft.id);
+  const table = tableView(state.value);
+  const seats = table.seats.map((seat) => {
+    const timer = timers.get(seat.seatNo);
+    const view = packView(state.value, seat.seatNo);
+    const deadline =
+      timer !== undefined && view.ok
+        ? timerOf(timer.openPickNo, timer.openedAt, view.value.seatPickNo, now)
+        : { state: "closed" as const };
+    return {
+      ...seat,
+      deadline: deadline.state === "closed" ? null : deadline.deadline,
+    };
+  });
+  return c.json({ ...table, seats, me, now });
 }
 
 // The answer to a failed autopick on POST /autopick.

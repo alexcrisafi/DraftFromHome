@@ -44,8 +44,10 @@ import {
 //   «Vista d'insieme», «Una carta alla volta» and «Selezionata» are gone;
 // - «Conferma», in both views, is enabled only with exactly n cards
 //   selected. It sends POST /picks {seatPickNo, cardIdxs}. After it the
-//   screen shows the next pack (new pick number, overview, nothing selected)
-//   or «In attesa del prossimo pacchetto»;
+//   screen shows «Hai un altro pacchetto (N in coda).» with «Apri il
+//   prossimo pacchetto», which opens the next pack (new pick number,
+//   overview, nothing selected), or «In attesa del prossimo pacchetto»
+//   (D-059, M10-T9-AC25);
 // - a 409 answer reloads the pack silently: no role="alert";
 // - the page reloads the pack when it returns to the foreground (D-041);
 // - images only from cards.scryfall.io (imageUrl of the API), object-fit:
@@ -57,6 +59,9 @@ const CARD_RATIO = CARD_IMAGE_WIDTH / CARD_IMAGE_HEIGHT;
 const RATIO_TOLERANCE = 0.03;
 const SWIPE_PX = 150;
 const WAITING_TEXT = "In attesa del prossimo pacchetto";
+// D-059 (M10-T9-AC25): after a confirm with a pack in the queue.
+const NEXT_PACK_TEXT_ONE = "Hai un altro pacchetto (1 in coda).";
+const NEXT_PACK_BUTTON = "Apri il prossimo pacchetto";
 
 function pathnameOf(url: string): string {
   return new URL(url).pathname;
@@ -629,7 +634,10 @@ test.describe("M4-T4 selection", () => {
 // ---- AC4 ------------------------------------------------------------------
 
 test.describe("M4-T4 after the confirm", () => {
-  test("M4-T4-AC4: after the confirm the next pack in the queue appears in the overview, with the new pick number and no selection", async ({
+  // D-059 (M10-T9-AC25): the next pack no longer opens by itself after the
+  // confirm. The page says «Hai un altro pacchetto (N in coda).» and the pack
+  // opens with «Apri il prossimo pacchetto».
+  test("M4-T4-AC4: after the confirm the next pack in the queue opens with «Apri il prossimo pacchetto», in the overview, with the new pick number and no selection", async ({
     page,
     openContext,
   }) => {
@@ -656,6 +664,13 @@ test.describe("M4-T4 after the confirm", () => {
     const sent = picksRequest(view, run.draftId);
     await confirmButton(view).click();
     await sent;
+
+    // D-059: no cards before the tap, then the next pack.
+    await expect(
+      view.getByText(NEXT_PACK_TEXT_ONE, { exact: true }),
+    ).toBeVisible();
+    await expect(visibleCardImages(view)).toHaveCount(0);
+    await button(view, NEXT_PACK_BUTTON).click();
 
     // The next pack: pick 2, the overview of its 4 cards, nothing selected.
     await expect(headerText(view, 1, 2)).toBeVisible();
@@ -754,7 +769,10 @@ test.describe("M4-T4 stale pick", () => {
     );
     await confirmButton(tabB).click();
     expect((await sentB).status()).toBe(200);
-    await expect(headerText(tabB, 1, 2)).toBeVisible();
+    // D-059 (M10-T9-AC25): the next pack waits behind its button.
+    await expect(
+      tabB.getByText(NEXT_PACK_TEXT_ONE, { exact: true }),
+    ).toBeVisible();
 
     // Tab A still shows pick 1 and confirms: 409, then a silent reload.
     await expect(headerText(tabA, 1, 1)).toBeVisible();

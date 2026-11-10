@@ -1309,7 +1309,7 @@ html:has(dialog[open]) {
   /* Height of the single view outside the card: header, back link, pick head, card
      controls and confirm bar. The card shrinks by this much on short
      screens so «Seleziona» and «Conferma» stay on screen. */
-  --pick-single-reserve: 380px;
+  --pick-single-reserve: 392px;
 }
 
 /* Full width; on short screens smaller, so the controls stay on screen. */
@@ -1726,4 +1726,37 @@ html:has(dialog[open]) {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: var(--color-primary-text);
+}
+
+/* M10-T9: the pick timer bar. Amber on the frame grey: 3.3:1. */
+.pick-timer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.pick-timer-track {
+  flex: 1;
+  min-width: 64px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-frame-bg);
+  overflow: hidden;
+}
+
+.pick-timer-fill {
+  height: 100%;
+  background: #c2610a;
+  border-radius: var(--radius-full);
+}
+
+.pick-timer-text {
+  margin: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
+  /* One tight line, so the bar stays short. */
+  line-height: 1.1;
+  font-size: var(--font-sm);
+  color: var(--color-text);
 }

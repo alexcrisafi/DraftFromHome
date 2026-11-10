@@ -9,7 +9,10 @@
 // views. A 409 reloads the pack
 // silently. The page reloads the pack every 30 seconds and back in the
 // foreground. «Le mie carte (N)» opens the cards picked so far over the pack
-// (D-049).
+// (D-049). M10-T9 (D-059): the pack in hand has a 15-minute timer, shown by
+// a burning bar. At zero the page sends the complete selection (A-061) or
+// asks for an autopick. After a pick the next pack opens only with «Apri il
+// prossimo pacchetto».
 import {
   useCallback,
   useEffect,
@@ -24,8 +27,10 @@ import {
   getDraft,
   getPack,
   isApiError,
+  postAutopick,
   postPick,
   type PackResponse,
+  type PickedResponse,
   type User,
 } from "../api";
 import { HomeBackLink, TableBackLink } from "../components/BackLink";
@@ -33,7 +38,9 @@ import { CardImage } from "../components/CardImage";
 import { CloseButton } from "../components/CloseButton";
 import { LoginGate } from "../components/LoginGate";
 import { MyCardsButton, PickedCardsDialog } from "../components/PickedCards";
+import { PickTimerBar } from "../components/PickTimerBar";
 import { nextSelection } from "../pick-selection";
+import { remainingMs } from "../pick-timer";
 import { useExpireOnUnauthorized } from "../session";
 import { POLL_INTERVAL_MS, usePolling } from "../use-polling";
 
@@ -42,10 +49,17 @@ export const SWIPE_THRESHOLD_PX = 50;
 
 type PackBody = Extract<PackResponse, { seatPickNo: number }>;
 
+// The text after an autopick (D-059).
+const AUTOPICKED_TEXT = "L'app ha scelto per te.";
+
 type Screen =
   | { kind: "loading" }
-  | { kind: "pack"; body: PackBody }
-  | { kind: "waiting" }
+  // `startedAt`: performance.now() when the answer came (M10-T9-AC23).
+  | { kind: "pack"; body: PackBody; startedAt: number }
+  // After a pick or an autopick: `queued` packs wait behind a button.
+  | { kind: "picked"; queued: number; autopicked: boolean }
+  // `note`: the autopick text, kept when the last pick left nothing to open.
+  | { kind: "waiting"; note: string | null }
   | { kind: "done" }
   | { kind: "not_player" }
   | { kind: "not_found" }
@@ -113,22 +127,60 @@ function PickScreen({ draftId }: { draftId: string }) {
 
   // Without a pack: the draft is over, or the next pack is on its way.
   const showNoPack = useCallback(
-    (current: number) => {
+    (current: number, note: string | null = null) => {
       getDraft(draftId).then(
         (draft) => {
           if (ticket.current === current) {
-            setScreen({ kind: draft.status === "done" ? "done" : "waiting" });
+            setScreen(
+              draft.status === "done"
+                ? { kind: "done" }
+                : { kind: "waiting", note },
+            );
           }
         },
         (reason: unknown) => {
           if (ticket.current === current && !handleError(reason)) {
-            setScreen({ kind: "waiting" });
+            setScreen({ kind: "waiting", note });
           }
         },
       );
     },
     [draftId, handleError],
   );
+
+  // After «Conferma» or an autopick (D-059): with packs in the queue the
+  // next one waits behind a button; without, the waiting state.
+  const showPicked = useCallback(
+    (body: PickedResponse) => {
+      ticket.current += 1;
+      if (body.queued === 0) {
+        // Nothing left to open: the draft may be over (M4-T4-AC4).
+        showNoPack(
+          ticket.current,
+          body.picked.autopicked ? AUTOPICKED_TEXT : null,
+        );
+        return;
+      }
+      setScreen({
+        kind: "picked",
+        queued: body.queued,
+        autopicked: body.picked.autopicked,
+      });
+    },
+    [showNoPack],
+  );
+
+  const realign = useCallback((deadline: number, now: number) => {
+    setScreen((previous) =>
+      previous.kind === "pack"
+        ? {
+            kind: "pack",
+            body: { ...previous.body, deadline, now },
+            startedAt: performance.now(),
+          }
+        : previous,
+    );
+  }, []);
 
   const load = useCallback(() => {
     const current = ++ticket.current;
@@ -138,10 +190,15 @@ function PickScreen({ draftId }: { draftId: string }) {
           return;
         }
         if (body.pack === null) {
+          if (body.picked !== undefined) {
+            // The pack was expired: the server picked for the player.
+            showPicked(body);
+            return;
+          }
           showNoPack(current);
           return;
         }
-        setScreen({ kind: "pack", body });
+        setScreen({ kind: "pack", body, startedAt: performance.now() });
       },
       (reason: unknown) => {
         if (ticket.current !== current || handleError(reason)) {
@@ -153,7 +210,7 @@ function PickScreen({ draftId }: { draftId: string }) {
         );
       },
     );
-  }, [draftId, handleError, showNoPack]);
+  }, [draftId, handleError, showNoPack, showPicked]);
 
   useEffect(() => {
     load();
@@ -163,7 +220,9 @@ function PickScreen({ draftId }: { draftId: string }) {
     screen.kind === "done" ||
     screen.kind === "not_found" ||
     screen.kind === "not_player";
-  usePolling(load, POLL_INTERVAL_MS, !final);
+  // No poll opens the next pack behind the user's back (D-059).
+  const nextPackWaits = screen.kind === "picked" && screen.queued > 0;
+  usePolling(load, POLL_INTERVAL_MS, !final && !nextPackWaits);
 
   switch (screen.kind) {
     case "loading":
@@ -200,16 +259,26 @@ function PickScreen({ draftId }: { draftId: string }) {
           <h1>Il draft è finito</h1>
         </section>
       );
+    case "picked":
+      if (screen.queued > 0) {
+        return (
+          <section className="stack">
+            <TableBackLink draftId={draftId} />
+            {screen.autopicked && <p>{AUTOPICKED_TEXT}</p>}
+            <p>{`Hai un altro pacchetto (${String(screen.queued)} in coda).`}</p>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={load}
+            >
+              Apri il prossimo pacchetto
+            </button>
+          </section>
+        );
+      }
+      return <WaitingView draftId={draftId} note={null} />;
     case "waiting":
-      return (
-        <section className="stack">
-          <TableBackLink draftId={draftId} />
-          <h1>In attesa del prossimo pacchetto</h1>
-          <p className="muted">
-            Il pacchetto arriva quando chi ti precede ha scelto.
-          </p>
-        </section>
-      );
+      return <WaitingView draftId={draftId} note={screen.note} />;
     case "pack":
       // A new pick starts on the overview, with nothing selected (D-053).
       return (
@@ -217,6 +286,9 @@ function PickScreen({ draftId }: { draftId: string }) {
           key={screen.body.seatPickNo}
           draftId={draftId}
           body={screen.body}
+          startedAt={screen.startedAt}
+          onPicked={showPicked}
+          onRealign={realign}
           onReload={load}
           onError={handleError}
         />
@@ -224,14 +296,39 @@ function PickScreen({ draftId }: { draftId: string }) {
   }
 }
 
+function WaitingView({
+  draftId,
+  note,
+}: {
+  draftId: string;
+  note: string | null;
+}) {
+  return (
+    <section className="stack">
+      <TableBackLink draftId={draftId} />
+      {note !== null && <p>{note}</p>}
+      <h1>In attesa del prossimo pacchetto</h1>
+      <p className="muted">
+        Il pacchetto arriva quando chi ti precede ha scelto.
+      </p>
+    </section>
+  );
+}
+
 function PackView({
   draftId,
   body,
+  startedAt,
+  onPicked,
+  onRealign,
   onReload,
   onError,
 }: {
   draftId: string;
   body: PackBody;
+  startedAt: number;
+  onPicked: (body: PickedResponse) => void;
+  onRealign: (deadline: number, now: number) => void;
   onReload: () => void;
   onError: (reason: unknown) => boolean;
 }) {
@@ -253,6 +350,74 @@ function PackView({
   const gridButtons = useRef(new Map<number, HTMLButtonElement>());
   const revealCard = useRef<number | null>(null);
   const hintId = useId();
+
+  // The time left, from the server clock and the monotonic time since the
+  // answer; ticks once a second (M10-T9-AC22, AC23).
+  const [perfNow, setPerfNow] = useState(() => performance.now());
+  useEffect(() => {
+    const timer = setInterval(() => setPerfNow(performance.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const leftMs = remainingMs(
+    { deadline: body.deadline, now: body.now },
+    startedAt,
+    Math.max(perfNow, startedAt),
+  );
+
+  // Sends the complete selection (A-061) or asks for the autopick.
+  function expireNow(): void {
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    const done = (answer: PickedResponse): void => {
+      setBusy(false);
+      onPicked(answer);
+    };
+    const failed = (reason: unknown): void => {
+      setBusy(false);
+      if (onError(reason)) {
+        return;
+      }
+      if (reason instanceof ApiError && reason.code === "timer_not_expired") {
+        const { deadline, now } = reason.details;
+        if (typeof deadline === "number" && typeof now === "number") {
+          onRealign(deadline, now);
+          return;
+        }
+      }
+      if (reason instanceof ApiError && RELOAD_CODES.has(reason.code)) {
+        onReload();
+      }
+      // Other errors: the next poll asks the server, which autopicks.
+    };
+    if (selected.length === needed) {
+      postPick(draftId, { seatPickNo, cardIdxs: [...selected] }).then(
+        done,
+        failed,
+      );
+    } else {
+      postAutopick(draftId, { seatPickNo }).then(done, failed);
+    }
+  }
+
+  // The zero is handled once per alignment with the server.
+  const zeroHandled = useRef(false);
+  const expireRef = useRef(expireNow);
+  useEffect(() => {
+    expireRef.current = expireNow;
+  });
+  useEffect(() => {
+    zeroHandled.current = false;
+  }, [startedAt]);
+  useEffect(() => {
+    if (leftMs > 0 || zeroHandled.current) {
+      return;
+    }
+    zeroHandled.current = true;
+    expireRef.current();
+  }, [leftMs]);
 
   const at = Math.min(index, total - 1);
   const card = cards[at];
@@ -342,10 +507,10 @@ function PackView({
     setBusy(true);
     setMessage(null);
     postPick(draftId, { seatPickNo, cardIdxs: [...selected] }).then(
-      () => {
+      (answer) => {
         setBusy(false);
-        // D-059: the answer has no cards, the next pack is read from /pack.
-        onReload();
+        // D-059: the answer has no cards, the next pack waits for its button.
+        onPicked(answer);
       },
       (reason: unknown) => {
         setBusy(false);
@@ -405,6 +570,8 @@ function PackView({
             compact
           />
         </div>
+        {/* Below the back link, which stays at the top (M10-T15-AC15). */}
+        <PickTimerBar leftMs={leftMs} />
         <div className="pick-head-row">
           <h1 className="pick-title">{`Pacchetto ${pack.round} · Pick ${pack.pickNo}`}</h1>
           {!overview && (

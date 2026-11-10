@@ -330,7 +330,7 @@ Le API sono REST e JSON, nello stesso Worker dell'app. Il draft è asincrono, qu
 | `PATCH /api/drafts/:id` | Admin | Cambia la configurazione prima dell'avvio. |
 | `POST /api/drafts/:id/join` | Membro | Si iscrive al draft. `DELETE` sullo stesso percorso ritira l'iscrizione prima dell'avvio. |
 | `POST /api/drafts/:id/start` | Admin | Controlla configurazione e iscritti, crea `seed` e sedie, avvia il draft. |
-| `GET /api/drafts/:id/table` | Membro | Sedie, code, tempi d'attesa e barra informazioni. Solo numeri, nessun nome di carta. |
+| `GET /api/drafts/:id/table` | Membro | Sedie, code, tempi d'attesa e barra informazioni. Per ogni sedia con un pacchetto aperto, la scadenza del timer (`deadline`, D-060, M10-T9-AC28). Solo numeri, nessun nome di carta. |
 | `GET /api/drafts/:id/pack` | Giocatore | Il pacchetto in testa alla propria coda e il `seat_pick_no` atteso. La prima lettura apre il pacchetto e fa partire il timer di 15 minuti: `openedAt`, `deadline`, `now` (D-059, DEV-015). |
 | `POST /api/drafts/:id/picks` | Giocatore | Registra il pick: `seat_pick_no` e `card_idx`. Risponde `{pack: null, picked, queued}`: il pacchetto successivo si apre solo con `GET /pack` (D-059). |
 | `GET /api/drafts/:id/pool` | Giocatore | Le proprie carte. Con `.txt` dà la lista in testo, una carta per riga. |

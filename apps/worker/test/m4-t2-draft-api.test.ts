@@ -116,7 +116,10 @@ type PackBody =
       };
     };
 
-type TableBody = TableView & {
+// D-059 (M10-T9-AC28): every seat of /table also has the deadline of its
+// open pack, null when no timer is open.
+type TableBody = Omit<TableView, "seats"> & {
+  seats: (TableView["seats"][number] & { deadline: number | null })[];
   me: { seatNo: number; info: InfoBar } | null;
   now: number;
 };
@@ -302,13 +305,20 @@ function expectedPicked(state: DraftState, seatNo: number, seatPickNo: number) {
   };
 }
 
-// /table without `now`.
+// /table without `now`. D-059 (M10-T9-AC28): each seat also has `deadline`,
+// the value in `deadlines` for a seat with its pack open, null otherwise.
 function expectedTable(
   state: DraftState,
   seatNo: number | null,
+  deadlines: ReadonlyMap<number, number> = new Map(),
 ): Omit<TableBody, "now"> {
+  const view = tableView(state);
   return {
-    ...tableView(state),
+    ...view,
+    seats: view.seats.map((seat) => ({
+      ...seat,
+      deadline: deadlines.get(seat.seatNo) ?? null,
+    })),
     me:
       seatNo === null
         ? null

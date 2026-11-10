@@ -379,6 +379,9 @@ export type TableSeat = {
   lit: boolean;
   // Arrival of the head pack (server time, ms), null when unlit.
   headArrivedAt: number | null;
+  // Deadline of the open head pack (server time, ms), null without one
+  // (M10-T9-AC28).
+  deadline: number | null;
 };
 
 // The info bar of the caller's seat (A-011, A-017).
@@ -431,7 +434,9 @@ export type PackCard = {
 // GET /api/drafts/:id/pack and POST /api/drafts/:id/picks (D-040). `pickNo`
 // counts decisions (A-011).
 export type PackResponse =
-  | { pack: null }
+  | { pack: null; picked?: undefined }
+  // An expired pack was autopicked by GET /pack: answers like a pick.
+  | PickedResponse
   | {
       seatPickNo: number;
       pack: {
@@ -452,6 +457,19 @@ export type PickedResponse = {
   picked: { seatPickNo: number; autopicked: boolean };
   queued: number;
 };
+
+export type AutopickInput = { seatPickNo: number };
+
+export function postAutopick(
+  draftId: string,
+  input: AutopickInput,
+): Promise<PickedResponse> {
+  return request<PickedResponse>(
+    "POST",
+    `/api/drafts/${segment(draftId)}/autopick`,
+    input,
+  );
+}
 
 export type PickInput = { seatPickNo: number; cardIdxs: number[] };
 

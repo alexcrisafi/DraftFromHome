@@ -25,7 +25,8 @@ import {
 // finito» at the end. With packs in the queue the player opens the pick
 // screen through the link, selects the first n cards (n = picks_per_pass):
 // one tap on each card in the overview, which stays (D-061); then it
-// confirms, and goes on until the screen says «In attesa del prossimo
+// confirms, opens the next pack with «Apri il prossimo pacchetto» (D-059,
+// M10-T9-AC25), and goes on until the screen says «In attesa del prossimo
 // pacchetto» or «Il draft è finito»;
 // then back to the table. The loop ends when every table shows the end.
 //
@@ -135,6 +136,9 @@ const pickWaiting = (page: Page) =>
 const pickDone = (page: Page) => page.getByRole("heading", { name: DONE_TEXT });
 const confirmButton = (page: Page) =>
   page.getByRole("button", { name: "Conferma", exact: true });
+// D-059 (M10-T9-AC25): after a confirm with packs in the queue.
+const nextPackButton = (page: Page) =>
+  page.getByRole("button", { name: "Apri il prossimo pacchetto", exact: true });
 
 function selectedText(page: Page, k: number, n: number): Locator {
   return page.getByText(new RegExp(`Selezionate ${k} di ${n}(?!\\d)`)).first();
@@ -246,11 +250,15 @@ async function playVisit(
     );
     made.push({ seatPickNo: body.seatPickNo, cardIdxs: [...body.cardIdxs] });
 
-    // After the confirm: the next pack (nothing selected), the wait or the
-    // end; never the old pack with n cards selected.
+    // After the confirm: «Apri il prossimo pacchetto» (D-059, M10-T9-AC25),
+    // the wait or the end; never the old pack with n cards selected.
     await expect(
-      selectedText(page, 0, n).or(pickWaiting(page)).or(pickDone(page)).first(),
+      nextPackButton(page).or(pickWaiting(page)).or(pickDone(page)).first(),
     ).toBeVisible();
+    if (await nextPackButton(page).isVisible()) {
+      await nextPackButton(page).click();
+      await expect(selectedText(page, 0, n)).toBeVisible();
+    }
   }
 
   await backToTableLink(page).click();
