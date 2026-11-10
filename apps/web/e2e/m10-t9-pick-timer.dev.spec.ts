@@ -514,21 +514,26 @@ function fakeTimerWithLeft(leftMs: number): FakeTimer {
   return { serverNow, deadline: serverNow + leftMs, override: undefined };
 }
 
-// Pages with routes of this spec. After each test their routes are removed
-// before the contexts close, waiting for the handlers still running: a
-// route.fetch() in flight at the end of a test (a poll, a reload) must not
-// fail the test with «Response has been disposed», and a request must never
-// fall through to the network guard's route while a handler of this spec
-// still answers it («Route is already handled»).
-const routedPages = new Set<Page>();
+// Routes of this spec at the end of a test. They are never removed: a
+// page.unroute*() while the page still sends requests that fall through to
+// the network guard makes Playwright hand the same request to the guard a
+// second time, and its route.continue() throws «Route is already handled!».
+// Instead, after each test every handler still running is awaited (a
+// route.fetch() in flight must not fail the test with «Response has been
+// disposed» when the context closes), and from then on the handlers only
+// fall back, so every later request goes straight to the guard.
+let closing = false;
+const running = new Set<Promise<void>>();
+
+test.beforeEach(() => {
+  closing = false;
+});
 
 test.afterEach(async () => {
-  for (const routed of routedPages) {
-    if (!routed.isClosed()) {
-      await routed.unrouteAll({ behavior: "wait" });
-    }
+  closing = true;
+  while (running.size > 0) {
+    await Promise.allSettled([...running]);
   }
-  routedPages.clear();
 });
 
 async function routeOn(
@@ -536,8 +541,19 @@ async function routeOn(
   url: string | ((url: URL) => boolean),
   handler: (route: Route) => Promise<void>,
 ): Promise<void> {
-  routedPages.add(page);
-  await page.route(url, handler);
+  await page.route(url, async (route) => {
+    if (closing) {
+      await route.fallback();
+      return;
+    }
+    const run = handler(route);
+    running.add(run);
+    try {
+      await run;
+    } finally {
+      running.delete(run);
+    }
+  });
 }
 
 // GET /pack with or without a query (?peek=1, D-076). A string glob must
@@ -1556,6 +1572,503 @@ test.describe("M10-T9 no pack opens without a tap (D-076)", () => {
       "the link opens the pack: no peek",
     ).toBe("");
     expect(await seatDeadline(view, run.draftId, player.seatNo)).not.toBeNull();
+  });
+});
+
+// ---- AC31 -------------------------------------------------------------------
+
+// The 30 s poll (D-041), the first one 30 s after the page mounts.
+const POLL_MS = 30 * SECOND_MS;
+
+// What a peek of the real server answers when the head pack is past its
+// deadline (D-076): no pack, the packs waiting, the head pack included.
+const EXPIRED_PEEK = { pack: null, queued: 1 };
+
+// Answers the next GET /pack?peek=1 with `body`, once; the other reads go
+// on to fakePackTimer (registered before, so it runs after this route).
+// Resolves when the answer has been given.
+async function answerNextPeek(page: Page, body: unknown): Promise<Gate> {
+  const served = gate();
+  let used = false;
+  await routeOn(page, isPackUrl, async (route) => {
+    const request = route.request();
+    if (used || request.method() !== "GET" || searchOf(request) !== "?peek=1") {
+      await route.fallback();
+      return;
+    }
+    used = true;
+    await route.fulfill({ json: body });
+    served.open();
+  });
+  return served;
+}
+
+// Runs a few tasks of the page (MessageChannel, which page.clock does not
+// fake), so the page has used an answer it already received before the
+// test moves the clock again.
+async function flushPageTasks(page: Page): Promise<void> {
+  await page.evaluate(`(async () => {
+    for (let i = 0; i < 10; i += 1) {
+      await new Promise((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => resolve(undefined);
+        channel.port2.postMessage(null);
+      });
+    }
+  })()`);
+}
+
+// Moves the clock past the first poll, whose peek gets EXPIRED_PEEK, and
+// waits until the page has the answer.
+async function pollAnsweredExpired(
+  page: Page,
+  draftId: string,
+  fake: FakeTimer,
+  peek: Gate,
+  ms: number,
+): Promise<void> {
+  await settleAfter(page, `/api/drafts/${draftId}/pack`, async () => {
+    await advance(page, fake, ms);
+  });
+  await peek.opened;
+  await flushPageTasks(page);
+}
+
+test.describe("M10-T9 a poll at the zero (A-061, D-076)", () => {
+  test("M10-T9-AC31: the poll answers {pack: null} 2 s before the local zero, with a complete selection: exactly one POST /picks with the selected card and no POST /autopick", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9f_pk_sel", SMALL);
+    const view = playerAt(run, 0).page;
+    // The local zero comes 2 s after the first poll.
+    const fake = fakeTimerWithLeft(POLL_MS + 2 * SECOND_MS);
+    await fakePackTimer(view, fake);
+    const peek = await answerNextPeek(view, EXPIRED_PEEK);
+    const picks = watchRequests(view, run.draftId, "POST", "/picks");
+    const autopicks = watchRequests(view, run.draftId, "POST", "/autopick");
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    const chosenName = await gridItem(view, 2)
+      .locator("img")
+      .getAttribute("alt");
+    await selectFromGrid(view, 2);
+    expect(picks.requests).toHaveLength(0);
+
+    // The poll reaches the server just after its deadline: {pack: null}.
+    await pollAnsweredExpired(view, run.draftId, fake, peek, POLL_MS);
+
+    // Past the local zero: the selection was sent, once.
+    await advance(view, fake, 5 * SECOND_MS);
+    await expect
+      .poll(() => picks.requests.length, {
+        message: "the complete selection is sent with POST /picks",
+      })
+      .toBe(1);
+    const body = at(picks.requests, 0).postDataJSON() as {
+      seatPickNo: number;
+      cardIdxs: number[];
+    };
+    expect(body.seatPickNo).toBe(1);
+    expect(body.cardIdxs).toHaveLength(1);
+    await expect(view.getByRole("alert")).toHaveCount(0);
+
+    // The card picked is the one selected.
+    const pool = (await (
+      await view.request.get(`/api/drafts/${run.draftId}/pool`)
+    ).json()) as { cards: { cardIdx: number; name: string }[] };
+    expect(pool.cards.map((card) => card.name)).toEqual([chosenName]);
+    expect(pool.cards.map((card) => card.cardIdx)).toEqual(body.cardIdxs);
+
+    // Never a second call, also after more polls.
+    await advance(view, fake, MORE_THAN_A_POLL_MS);
+    expect(picks.requests, "one POST /picks").toHaveLength(1);
+    expect(autopicks.requests, "no POST /autopick").toHaveLength(0);
+  });
+
+  test("M10-T9-AC31: the poll answers {pack: null} 2 s before the local zero, without a selection: exactly one POST /autopick and no POST /picks", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9f_pk_auto", SMALL);
+    const view = playerAt(run, 0).page;
+    const fake = fakeTimerWithLeft(POLL_MS + 2 * SECOND_MS);
+    await fakePackTimer(view, fake);
+    const peek = await answerNextPeek(view, EXPIRED_PEEK);
+    const picks = watchRequests(view, run.draftId, "POST", "/picks");
+    const autopicks = await routeAutopick(view, async (_call, route) => {
+      fake.override = { pack: null };
+      await route.fulfill({ json: pickedBody(1, true, 0) });
+    });
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    expect(autopicks).toHaveLength(0);
+
+    await pollAnsweredExpired(view, run.draftId, fake, peek, POLL_MS);
+
+    await advance(view, fake, 5 * SECOND_MS);
+    await expect
+      .poll(() => autopicks.length, { message: "POST /autopick, as at zero" })
+      .toBe(1);
+    expect(at(autopicks, 0).postDataJSON()).toEqual({ seatPickNo: 1 });
+    await expect(
+      view.getByText(AUTOPICKED_TEXT, { exact: true }),
+    ).toBeVisible();
+    await expect(view.getByRole("alert")).toHaveCount(0);
+
+    await advance(view, fake, MORE_THAN_A_POLL_MS);
+    expect(autopicks, "one POST /autopick").toHaveLength(1);
+    expect(picks.requests, "no POST /picks").toHaveLength(0);
+  });
+
+  test("M10-T9-AC31: the local zero already sent the complete selection and POST /picks is in flight when the poll answers {pack: null}: still exactly one call", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9f_fly_p", SMALL);
+    const view = playerAt(run, 0).page;
+    // The local zero 5 s before the first poll.
+    const fake = fakeTimerWithLeft(POLL_MS - 5 * SECOND_MS);
+    await fakePackTimer(view, fake);
+    const peek = await answerNextPeek(view, EXPIRED_PEEK);
+    const autopicks = watchRequests(view, run.draftId, "POST", "/autopick");
+    const release = gate();
+    const sent: Request[] = [];
+    await routeOn(view, "**/api/drafts/*/picks", async (route) => {
+      sent.push(route.request());
+      await release.opened;
+      await route.continue();
+    });
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await selectFromGrid(view, 0);
+
+    // The local zero: the selection goes out and waits for its answer.
+    await advance(view, fake, POLL_MS - 4 * SECOND_MS);
+    await expect.poll(() => sent.length).toBe(1);
+
+    // The poll answers {pack: null} while POST /picks is in flight.
+    await pollAnsweredExpired(view, run.draftId, fake, peek, 5 * SECOND_MS);
+    await advance(view, fake, 5 * SECOND_MS);
+    expect(sent, "no second call while the first is in flight").toHaveLength(1);
+
+    const answered = view.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        pathnameOf(response.url()) === `/api/drafts/${run.draftId}/picks`,
+    );
+    release.open();
+    expect((await answered).status()).toBe(200);
+    await flushPageTasks(view);
+
+    await advance(view, fake, MORE_THAN_A_POLL_MS);
+    expect(sent, "one POST /picks").toHaveLength(1);
+    expect(autopicks.requests, "no POST /autopick").toHaveLength(0);
+    await expect(view.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("M10-T9-AC31: the local zero already asked for the autopick and it is in flight when the poll answers {pack: null}: still exactly one call", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9f_fly_a", SMALL);
+    const view = playerAt(run, 0).page;
+    const fake = fakeTimerWithLeft(POLL_MS - 5 * SECOND_MS);
+    await fakePackTimer(view, fake);
+    const peek = await answerNextPeek(view, EXPIRED_PEEK);
+    const picks = watchRequests(view, run.draftId, "POST", "/picks");
+    const release = gate();
+    const autopicks = await routeAutopick(view, async (_call, route) => {
+      await release.opened;
+      fake.override = { pack: null };
+      await route.fulfill({ json: pickedBody(1, true, 0) });
+    });
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+
+    await advance(view, fake, POLL_MS - 4 * SECOND_MS);
+    await expect.poll(() => autopicks.length).toBe(1);
+
+    await pollAnsweredExpired(view, run.draftId, fake, peek, 5 * SECOND_MS);
+    await advance(view, fake, 5 * SECOND_MS);
+    expect(
+      autopicks,
+      "no second call while the first is in flight",
+    ).toHaveLength(1);
+
+    release.open();
+    await expect(
+      view.getByText(AUTOPICKED_TEXT, { exact: true }),
+    ).toBeVisible();
+
+    await advance(view, fake, MORE_THAN_A_POLL_MS);
+    expect(autopicks, "one POST /autopick").toHaveLength(1);
+    expect(picks.requests, "no POST /picks").toHaveLength(0);
+    await expect(view.getByRole("alert")).toHaveCount(0);
+  });
+});
+
+// The deadline between two ticks of the page's 1 s timer (from the mount):
+// 4.5 s left at the opening, the tick at 4 s still shows 0.5 s, the next
+// tick (the local zero) comes at 5 s. At 4.8 s the deadline has passed by
+// 300 ms and the zero has not fired yet.
+const BETWEEN_TICKS_LEFT_MS = 4_500;
+const AFTER_DEADLINE_MS = 4_800;
+
+// Moves the clock to `AFTER_DEADLINE_MS`, then a return to the foreground
+// (visibilitychange) sends a peek, answered with EXPIRED_PEEK.
+async function peekJustAfterDeadline(
+  page: Page,
+  draftId: string,
+  fake: FakeTimer,
+  peek: Gate,
+): Promise<void> {
+  await advance(page, fake, AFTER_DEADLINE_MS);
+  await settleAfter(page, `/api/drafts/${draftId}/pack`, async () => {
+    await returnToForeground(page);
+  });
+  await peek.opened;
+  await flushPageTasks(page);
+}
+
+test.describe("M10-T9 a peek between the deadline and the zero tick", () => {
+  test("M10-T9-AC31: a peek {pack: null} 300 ms after the deadline, before the next 1 s tick, with a complete selection: exactly one POST /picks with the selected card and no POST /autopick", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9f_tick_s", SMALL);
+    const view = playerAt(run, 0).page;
+    const fake = fakeTimerWithLeft(BETWEEN_TICKS_LEFT_MS);
+    await fakePackTimer(view, fake);
+    const peek = await answerNextPeek(view, EXPIRED_PEEK);
+    const picks = watchRequests(view, run.draftId, "POST", "/picks");
+    const autopicks = watchRequests(view, run.draftId, "POST", "/autopick");
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    const chosenName = await gridItem(view, 1)
+      .locator("img")
+      .getAttribute("alt");
+    await selectFromGrid(view, 1);
+
+    await peekJustAfterDeadline(view, run.draftId, fake, peek);
+
+    // Past the next tick: the selection was sent, once.
+    await advance(view, fake, 5 * SECOND_MS);
+    await expect
+      .poll(() => picks.requests.length, {
+        message: "the complete selection is sent with POST /picks",
+      })
+      .toBe(1);
+    const body = at(picks.requests, 0).postDataJSON() as {
+      seatPickNo: number;
+      cardIdxs: number[];
+    };
+    expect(body.seatPickNo).toBe(1);
+    expect(body.cardIdxs).toHaveLength(1);
+    const pool = (await (
+      await view.request.get(`/api/drafts/${run.draftId}/pool`)
+    ).json()) as { cards: { cardIdx: number; name: string }[] };
+    expect(pool.cards.map((card) => card.name)).toEqual([chosenName]);
+    expect(pool.cards.map((card) => card.cardIdx)).toEqual(body.cardIdxs);
+
+    // Still one call after another poll.
+    await advance(view, fake, MORE_THAN_A_POLL_MS);
+    expect(picks.requests, "one POST /picks").toHaveLength(1);
+    expect(autopicks.requests, "no POST /autopick").toHaveLength(0);
+    await expect(view.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("M10-T9-AC31: a peek {pack: null} 300 ms after the deadline, before the next 1 s tick, without a selection: exactly one POST /autopick and no POST /picks", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9f_tick_a", SMALL);
+    const view = playerAt(run, 0).page;
+    const fake = fakeTimerWithLeft(BETWEEN_TICKS_LEFT_MS);
+    await fakePackTimer(view, fake);
+    const peek = await answerNextPeek(view, EXPIRED_PEEK);
+    const picks = watchRequests(view, run.draftId, "POST", "/picks");
+    const autopicks = await routeAutopick(view, async (_call, route) => {
+      fake.override = { pack: null };
+      await route.fulfill({ json: pickedBody(1, true, 0) });
+    });
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+
+    await peekJustAfterDeadline(view, run.draftId, fake, peek);
+
+    await advance(view, fake, 5 * SECOND_MS);
+    await expect
+      .poll(() => autopicks.length, { message: "POST /autopick, as at zero" })
+      .toBe(1);
+    expect(at(autopicks, 0).postDataJSON()).toEqual({ seatPickNo: 1 });
+    await expect(
+      view.getByText(AUTOPICKED_TEXT, { exact: true }),
+    ).toBeVisible();
+
+    await advance(view, fake, MORE_THAN_A_POLL_MS);
+    expect(autopicks, "one POST /autopick").toHaveLength(1);
+    expect(picks.requests, "no POST /picks").toHaveLength(0);
+    await expect(view.getByRole("alert")).toHaveCount(0);
+  });
+});
+
+// The zero call failed or was stale; the server has picked meanwhile (by
+// its cron or another device): every GET /pack and peek now finds the head
+// pack gone and one pack waiting.
+const PICKED_ELSEWHERE = { pack: null, queued: 1 };
+
+// Holds the next GET /pack?peek=1 once armed, until `release` opens; then
+// it goes on to fakePackTimer. `arrived` opens when it is held.
+type HeldPeek = { arm: () => void; arrived: Gate; release: Gate };
+
+async function holdNextPeek(page: Page): Promise<HeldPeek> {
+  const arrived = gate();
+  const release = gate();
+  let armed = false;
+  await routeOn(page, isPackUrl, async (route) => {
+    const request = route.request();
+    if (
+      !armed ||
+      request.method() !== "GET" ||
+      searchOf(request) !== "?peek=1"
+    ) {
+      await route.fallback();
+      return;
+    }
+    armed = false;
+    arrived.open();
+    await release.opened;
+    await route.fallback();
+  });
+  return {
+    arm: () => {
+      armed = true;
+    },
+    arrived,
+    release,
+  };
+}
+
+test.describe("M10-T9 after a failed call at the zero", () => {
+  test("M10-T9-AC24 M10-T9-AC31: the zero POST /autopick answers 500, the server picks meanwhile: the next 30 s poll shows «Hai un altro pacchetto (1 in coda).», with no extra POST", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9f_500_a", SMALL);
+    const view = playerAt(run, 0).page;
+    const fake = fakeTimerWithLeft(5 * SECOND_MS);
+    await fakePackTimer(view, fake);
+    const picks = watchRequests(view, run.draftId, "POST", "/picks");
+    const autopicks = await routeAutopick(view, async (_call, route) => {
+      fake.override = PICKED_ELSEWHERE;
+      await route.fulfill({ status: 500, json: { error: "internal" } });
+    });
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await advance(view, fake, 6 * SECOND_MS);
+    await expect.poll(() => autopicks.length).toBe(1);
+    await expect(view.getByText(EXPIRED_TEXT).first()).toBeVisible();
+
+    // The next poll (30 s after the page opened) sees the pick made.
+    await settleAfter(view, `/api/drafts/${run.draftId}/pack`, async () => {
+      await advance(view, fake, POLL_MS - 6 * SECOND_MS + SECOND_MS);
+    });
+    await flushPageTasks(view);
+    await expectNextPackState(view, 1);
+
+    // No new call, also after more polls.
+    await advance(view, fake, MORE_THAN_A_POLL_MS);
+    await expectNextPackState(view, 1);
+    expect(autopicks, "one POST /autopick").toHaveLength(1);
+    expect(picks.requests, "no POST /picks").toHaveLength(0);
+  });
+
+  test("M10-T9-AC24 M10-T9-AC31: with a complete selection the zero POST /picks answers 500, the server picks meanwhile: the next 30 s poll shows «Hai un altro pacchetto (1 in coda).», with no extra POST", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9f_500_p", SMALL);
+    const view = playerAt(run, 0).page;
+    const fake = fakeTimerWithLeft(5 * SECOND_MS);
+    await fakePackTimer(view, fake);
+    const autopicks = watchRequests(view, run.draftId, "POST", "/autopick");
+    const sent: Request[] = [];
+    await routeOn(view, "**/api/drafts/*/picks", async (route) => {
+      sent.push(route.request());
+      fake.override = PICKED_ELSEWHERE;
+      await route.fulfill({ status: 500, json: { error: "internal" } });
+    });
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await selectFromGrid(view, 0);
+    await advance(view, fake, 6 * SECOND_MS);
+    await expect.poll(() => sent.length).toBe(1);
+    const body = at(sent, 0).postDataJSON() as {
+      seatPickNo: number;
+      cardIdxs: number[];
+    };
+    expect(body.seatPickNo).toBe(1);
+    expect(body.cardIdxs).toHaveLength(1);
+
+    await settleAfter(view, `/api/drafts/${run.draftId}/pack`, async () => {
+      await advance(view, fake, POLL_MS - 6 * SECOND_MS + SECOND_MS);
+    });
+    await flushPageTasks(view);
+    await expectNextPackState(view, 1);
+
+    await advance(view, fake, MORE_THAN_A_POLL_MS);
+    await expectNextPackState(view, 1);
+    expect(sent, "one POST /picks").toHaveLength(1);
+    expect(autopicks.requests, "no POST /autopick").toHaveLength(0);
+  });
+
+  test("M10-T9-AC24 M10-T9-AC31: the reload after a 409 stale_pick at the zero is still in flight when the 30 s poll answers {pack: null}: the page ends on «Apri il prossimo pacchetto», not stuck on «Tempo scaduto»", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9f_stale_p", SMALL);
+    const view = playerAt(run, 0).page;
+    // The local zero 5 s before the first poll.
+    const fake = fakeTimerWithLeft(POLL_MS - 5 * SECOND_MS);
+    await fakePackTimer(view, fake);
+    const held = await holdNextPeek(view);
+    const picks = watchRequests(view, run.draftId, "POST", "/picks");
+    const autopicks = await routeAutopick(view, async (_call, route) => {
+      // Picked elsewhere: from now on the reads find the head pack gone.
+      fake.override = PICKED_ELSEWHERE;
+      held.arm();
+      await route.fulfill({ status: 409, json: { error: "stale_pick" } });
+    });
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await advance(view, fake, POLL_MS - 4 * SECOND_MS);
+    await expect.poll(() => autopicks.length).toBe(1);
+    // The reload (a peek) is on its way and held.
+    await held.arrived.opened;
+
+    // The 30 s poll answers first: {pack: null, queued: 1}.
+    await settleAfter(view, `/api/drafts/${run.draftId}/pack`, async () => {
+      await advance(view, fake, 5 * SECOND_MS);
+      held.release.open();
+    });
+    await flushPageTasks(view);
+    await expectNextPackState(view, 1);
+    await expect(view.getByRole("alert")).toHaveCount(0);
+
+    await advance(view, fake, MORE_THAN_A_POLL_MS);
+    await expectNextPackState(view, 1);
+    expect(autopicks, "one POST /autopick").toHaveLength(1);
+    expect(picks.requests, "no POST /picks").toHaveLength(0);
   });
 });
 

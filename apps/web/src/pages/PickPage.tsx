@@ -20,6 +20,7 @@ import {
   useId,
   useRef,
   useState,
+  type MutableRefObject,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useLocation } from "wouter";
@@ -69,6 +70,12 @@ type Screen =
   | { kind: "not_found" }
   | { kind: "error" };
 
+// M10-T9-AC31: a poll without a pack, this close before the local zero, is
+// ignored: the zero still has to deliver its call.
+const PEEK_ZERO_GRACE_MS = 5000;
+
+type ZeroState = { inFlight: boolean; settled: boolean; fire: () => void };
+
 // 409 codes after which the current pack is out of date (D-040).
 const RELOAD_CODES: ReadonlySet<string> = new Set(["stale_pick", "no_pack"]);
 
@@ -93,6 +100,17 @@ export function PickPage({
 
 function PickScreen({ draftId }: { draftId: string }) {
   const [screen, setScreen] = useState<Screen>({ kind: "loading" });
+  const screenRef = useRef(screen);
+  useEffect(() => {
+    screenRef.current = screen;
+  });
+  // The call made at the zero (M10-T9-AC31): in flight, settled (answered
+  // or failed) for this pick, and the way to fire it now.
+  const zero = useRef<ZeroState>({
+    inFlight: false,
+    settled: false,
+    fire: () => undefined,
+  });
   const [, setLocation] = useLocation();
   const expireOn401 = useExpireOnUnauthorized();
   // Latest request wins: an answer is used only when nothing newer came.
@@ -189,14 +207,44 @@ function PickScreen({ draftId }: { draftId: string }) {
   // `peek`: read only (poll, foreground, reload); without it the answer may
   // open the head pack (page entry, «Apri il prossimo pacchetto»).
   const load = useCallback(
-    (peek: boolean) => {
-      const current = ++ticket.current;
+    (peek: boolean, keepNearZero = false) => {
+      // A poll takes no ticket until its answer is used: an ignored poll must
+      // not make a newer or in-flight load stale.
+      let current = keepNearZero ? ticket.current : ++ticket.current;
       (peek ? peekPack : getPack)(draftId).then(
         (body) => {
           if (ticket.current !== current) {
             return;
           }
           if (body.pack === null) {
+            // M10-T9-AC31: before the zero fires, or while its call is in
+            // flight, the pack stays: the zero sends the selection or the
+            // autopick. Once the call has settled, the answer applies.
+            const shown = screenRef.current;
+            if (
+              keepNearZero &&
+              body.picked === undefined &&
+              shown.kind === "pack"
+            ) {
+              const left = remainingMs(
+                { deadline: shown.body.deadline, now: shown.body.now },
+                shown.startedAt,
+                Math.max(performance.now(), shown.startedAt),
+              );
+              if (
+                zero.current.inFlight ||
+                (left <= PEEK_ZERO_GRACE_MS && !zero.current.settled)
+              ) {
+                if (left <= 0) {
+                  // Do not wait for the next tick of the clock.
+                  zero.current.fire();
+                }
+                return;
+              }
+            }
+            if (keepNearZero) {
+              current = ++ticket.current;
+            }
             if (body.picked !== undefined) {
               // The pack was expired: the server picked for the player.
               showPicked(body);
@@ -214,6 +262,9 @@ function PickScreen({ draftId }: { draftId: string }) {
             }
             showNoPack(current);
             return;
+          }
+          if (keepNearZero) {
+            current = ++ticket.current;
           }
           setScreen({ kind: "pack", body, startedAt: performance.now() });
         },
@@ -243,7 +294,11 @@ function PickScreen({ draftId }: { draftId: string }) {
   // opens a pack (D-076).
   const nextPackWaits =
     screen.kind === "picked" && screen.queued > 0 && !screen.peeked;
-  usePolling(() => load(true), POLL_INTERVAL_MS, !final && !nextPackWaits);
+  usePolling(
+    () => load(true, true),
+    POLL_INTERVAL_MS,
+    !final && !nextPackWaits,
+  );
 
   switch (screen.kind) {
     case "loading":
@@ -311,6 +366,7 @@ function PickScreen({ draftId }: { draftId: string }) {
           onPicked={showPicked}
           onRealign={realign}
           onReload={() => load(true)}
+          zero={zero}
           onError={handleError}
         />
       );
@@ -343,6 +399,7 @@ function PackView({
   onPicked,
   onRealign,
   onReload,
+  zero,
   onError,
 }: {
   draftId: string;
@@ -351,6 +408,7 @@ function PackView({
   onPicked: (body: PickedResponse) => void;
   onRealign: (deadline: number, now: number) => void;
   onReload: () => void;
+  zero: MutableRefObject<ZeroState>;
   onError: (reason: unknown) => boolean;
 }) {
   const { seatPickNo, pack } = body;
@@ -392,11 +450,16 @@ function PackView({
     }
     setBusy(true);
     setMessage(null);
+    zero.current.inFlight = true;
     const done = (answer: PickedResponse): void => {
+      zero.current.inFlight = false;
+      zero.current.settled = true;
       setBusy(false);
       onPicked(answer);
     };
     const failed = (reason: unknown): void => {
+      zero.current.inFlight = false;
+      zero.current.settled = true;
       setBusy(false);
       if (onError(reason)) {
         return;
@@ -431,14 +494,23 @@ function PackView({
   });
   useEffect(() => {
     zeroHandled.current = false;
-  }, [startedAt]);
-  useEffect(() => {
-    if (leftMs > 0 || zeroHandled.current) {
+    zero.current.settled = false;
+  }, [startedAt, zero]);
+  const fireZero = useCallback(() => {
+    if (zeroHandled.current) {
       return;
     }
     zeroHandled.current = true;
     expireRef.current();
-  }, [leftMs]);
+  }, []);
+  useEffect(() => {
+    zero.current.fire = fireZero;
+  }, [zero, fireZero]);
+  useEffect(() => {
+    if (leftMs <= 0) {
+      fireZero();
+    }
+  }, [leftMs, fireZero]);
 
   const at = Math.min(index, total - 1);
   const card = cards[at];

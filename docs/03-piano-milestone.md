@@ -727,6 +727,7 @@ Parte d: barra e pagina del pick
 - M10-T9-AC28: `GET /table` dà, per ogni sedia con il pacchetto aperto, la scadenza (mai le carte). Il dettaglio della sedia aggiunge «X min rimasti per scegliere» (D-060).
 - M10-T9-AC29 (manuale): sul suo telefono Alex controlla che la barra «bruci» in modo visibile e che il colore ambra vada bene.
 - M10-T9-AC30 (D-076): nessun pacchetto si apre senza un tocco. Dopo un 409 `stale_pick` e sulla schermata «in attesa», quando nella coda c'è un pacchetto la pagina mostra «Hai un altro pacchetto (N in coda).» con «Apri il prossimo pacchetto», senza carte e senza barra; il server non registra l'apertura (`open_pick_no` resta vuoto) finché non c'è il tocco. Il controllo ogni 30 s non apre pacchetti. Entrare con un link apre il pacchetto in testa (AC25). Cambia AC24 per `stale_pick`.
+- M10-T9-AC31 (A-061, D-076): se un controllo (`?peek=1`) risponde `{pack: null}` mentre sullo schermo c'è un pacchetto con il timer allo zero o quasi, la pagina non perde la selezione: con una selezione completa la manda con `POST /picks`, altrimenti fa come allo zero (AC24). Mai due chiamate per lo stesso pick.
 
 
 ### M10-T10 Testo dell'attesa sulle sedie
@@ -781,6 +782,36 @@ Design: D-063, A-063 (cambiano M4-T3-AC4, A-011, A-017, M10-T10-AC4, AC5); Requi
 Design: D-075 (cambia M10-T13-AC1). Dipende da: M10-T13. Test: e2e.
 
 - M10-T19-AC1: sotto il tavolo, per chi gioca, la riga dice solo «Pick k di M», con i valori di `GET /table` come in M10-T13-AC1 (pick 2, barriera, fine draft). Non c'è più «Pacchetto r di N» nella riga; al centro del tavolo resta «Pacchetto r di N» (o «Draft finito»). Chi non gioca non ha la riga.
+
+### M10-T20 Elimina draft
+
+D-077. Dipende da M10-T9 (timer e autopick: un draft eliminato non deve più ricevere autopick né promemoria).
+
+- M10-T20-AC1: nella pagina del draft l'admin vede «Elimina draft», in ogni stato. Gli altri membri e i giocatori non lo vedono, e il server risponde 403 a chi non è admin.
+- M10-T20-AC2: il tocco apre una finestra modale con il titolo «Eliminare il draft X?», la frase «Spariscono per tutti i pick e le carte prese. Non si può annullare.», un campo «Scrivi delete per confermare», «Annulla» ed «Elimina». «Elimina» è disattivato finché il campo non contiene esattamente `delete`. Esc e «Annulla» chiudono senza eliminare.
+- M10-T20-AC3: con la conferma il server cancella il draft e tutti i suoi dati (giocatori, pacchetti, pick, timer, copia del cubo) in un solo `batch`. Dopo, ogni API del draft risponde 404, e il draft non compare più nella home, nel menu, nel gruppo e nelle statistiche.
+- M10-T20-AC4: il canale del gruppo riceve «Il draft **X** è stato eliminato.», con `allowed_mentions` esplicito e senza menzioni. Se il webhook non funziona, l'eliminazione resta valida.
+- M10-T20-AC5: il cron non fa autopick né promemoria su un draft eliminato. Una richiesta in volo su un draft appena eliminato (pick, autopick) risponde 404 senza errori nel server.
+- M10-T20-AC6: dopo l'eliminazione l'app torna alla pagina del gruppo. A 390×844 la finestra non ha scroll orizzontale, i pulsanti sono almeno 44 px e «Elimina» ha il colore di un'azione distruttiva.
+
+### M10-T21 Avatar Discord
+
+D-078.
+
+- M10-T21-AC1: sulle sedie del tavolo, nella lista dei giocatori del draft e nei membri del playgroup, chi ha un avatar Discord lo vede al posto dell'iniziale, nello stesso cerchio e con la stessa misura. L'URL è quello della CDN di Discord per `discord_id` e `avatar`, in formato piccolo (al massimo 128 px).
+- M10-T21-AC2: senza avatar (`avatar` nullo), o se l'immagine non si carica, si vede l'iniziale come oggi. Nessuna icona di immagine rotta.
+- M10-T21-AC3: l'immagine è decorativa (`alt=""`): il nome accessibile della sedia non cambia (M10-T10-AC5, M10-T13-AC5).
+- M10-T21-AC4: nei test nessuna richiesta alla CDN vera: le immagini passano dal fake. A 390×844 nessuno spostamento del layout tra iniziale e immagine.
+
+### M10-T22 Tendina «Raggruppa» in «Le mie carte»
+
+D-079. Il resto di M10-T18 resta com'è.
+
+- M10-T22-AC1: in «Le mie carte» c'è una tendina nativa (`<select>`) con l'etichetta «Raggruppa» e due scelte, «Colore» e «Tipo»; all'apertura è scelto «Colore». Vista Immagini / Lista, filtro «Tipo» e «Ordina: A–Z / Costo» non cambiano.
+- M10-T22-AC2: con «Colore» le sezioni sono quelle di oggi (A-023).
+- M10-T22-AC3: con «Tipo» le carte stanno in sezioni, in quest'ordine e solo se non vuote: Creature, Planeswalker, Istantanei, Stregonerie, Artefatti, Incantesimi, Battaglie, Terre; senza tipi riconosciuti, «Altro» in fondo. Una carta con più tipi compare una volta sola, nella prima sezione dell'elenco che la riguarda («Artifact Creature» in Creature). Dentro la sezione l'ordine è quello di oggi senza «Ordina» (A-023), oppure A–Z o Costo se scelti.
+- M10-T22-AC4: raggruppa, filtro e ordina si combinano; la scelta vale nelle due viste e resta cambiando vista. Chiudere la finestra torna a «Colore» (A-068).
+- M10-T22-AC5: a 390×844 nessuno scroll orizzontale, la tendina è alta almeno 44 px, titoli delle sezioni con contrasto almeno 4,5:1.
 
 ### M10-T14 Nome del draft
 
