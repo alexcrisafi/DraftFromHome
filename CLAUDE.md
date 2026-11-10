@@ -17,6 +17,7 @@ Se il codice e il design non sono d'accordo, vale il design. L'unica eccezione �
 ## Regole fisse
 
 - Tutto in locale. Non eseguire mai `wrangler deploy`, `git push` o comandi che creano risorse su account reali.
+- Unica eccezione: la sessione principale può lanciare `scripts/deploy.sh --yes` quando Alex lo chiede esplicitamente in quel momento (anche da remoto). Mai i subagent, mai di propria iniziativa, e solo dopo `npm run check` e i test e2e completi verdi.
 - Nei test, nessuna chiamata a servizi reali. Usare solo i fake e le fixture (`EXTERNALS=fake`).
 - Nessun segreto reale nel repository. I segreti locali stanno in `.dev.vars`, che git ignora.
 - Un task alla volta. Non fare lavoro che non appartiene al task corrente.
@@ -70,7 +71,7 @@ Quando ti fermi, scrivi ad Alex un riepilogo breve: cosa è fatto, cosa blocca, 
 | `npm run test:e2e` | Test end-to-end, viewport 390×844 |
 | `npm run db:reset` | Ricrea il D1 locale |
 | `npm run ac:coverage` | Controlla che ogni AC dei task `done` abbia un test |
-| `scripts/deploy.sh [commit]` | Deploy su Cloudflare (solo Alex, mai gli agenti): build in un worktree, migrazioni D1 con conferma, deploy, controllo di `/api/health` |
+| `scripts/deploy.sh [--yes] [commit]` | Deploy su Cloudflare (Alex, oppure la sessione principale su sua richiesta esplicita): build in un worktree, migrazioni D1 con conferma (`--yes` conferma da solo), deploy, controllo di `/api/health`, annuncio su Discord |
 
 I comandi esistono dopo la milestone M0.
 

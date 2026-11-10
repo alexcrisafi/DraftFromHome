@@ -1,11 +1,29 @@
 #!/usr/bin/env bash
 # Deploys a commit of DraftFromHome to Cloudflare. Run by Alex only, never by
-# the agents (CLAUDE.md). Usage: scripts/deploy.sh [commit]  (default: HEAD)
+# the main session when Alex asks for it (CLAUDE.md).
+# Usage: scripts/deploy.sh [--yes] [commit]  (default: HEAD). --yes answers
+# «s» to the migration and announcement questions.
 #
 # Steps: build the commit in a clean worktree, apply pending D1 migrations
 # (after a confirmation), deploy the Worker, check /api/health, announce the
 # new tasks in the Discord updates channel (after a confirmation), clean up.
 set -euo pipefail
+
+YES=0
+if [ "${1:-}" = "--yes" ]; then
+  YES=1
+  shift
+fi
+
+# A yes/no question; --yes answers «s».
+confirm() {
+  if [ "$YES" = 1 ]; then
+    echo "$1 s (--yes)"
+    return 0
+  fi
+  read -r -p "$1 [s/N] " answer
+  [ "$answer" = "s" ] || [ "$answer" = "S" ]
+}
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 COMMIT="$(git -C "$REPO" rev-parse --short "${1:-HEAD}")"
@@ -35,8 +53,7 @@ echo "$pending"
 if echo "$pending" | grep -q "No migrations to apply"; then
   echo "Nessuna migrazione da applicare."
 else
-  read -r -p "Applico le migrazioni sopra? [s/N] " answer
-  if [ "$answer" = "s" ] || [ "$answer" = "S" ]; then
+  if confirm "Applico le migrazioni sopra?"; then
     npx wrangler d1 migrations apply DB --remote
   else
     echo "Deploy annullato: prima servono le migrazioni."
@@ -86,8 +103,7 @@ fi
 MESSAGE="$(printf '**Nuova versione di DraftFromHome**\n%s' "$CHANGES")"
 echo "==> Annuncio su Discord:"
 echo "$MESSAGE"
-read -r -p "Lo pubblico? [s/N] " answer
-if [ "$answer" = "s" ] || [ "$answer" = "S" ]; then
+if confirm "Lo pubblico?"; then
   # No mentions ever: allowed_mentions is explicit (design, Regole).
   payload="$(MESSAGE="$MESSAGE" python3 -c '
 import json, os
