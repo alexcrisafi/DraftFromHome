@@ -17,6 +17,10 @@ export function myDraftStateText(draft: MyDraft): string {
         : `In attesa di ${displayName(state.from)}`;
     case "lobby":
       return "Iscritto: in attesa dell'avvio";
+    case "matches":
+      return state.pending === 1 && state.opponent !== null
+        ? `Partita da giocare contro ${displayName(state.opponent)}`
+        : `Partite da giocare: ${String(state.pending)}`;
     case "deck":
       return "Draft finito";
   }
@@ -32,6 +36,8 @@ export function myDraftHref(draft: MyDraft): string {
     case "waiting":
     case "lobby":
       return base;
+    case "matches":
+      return `${base}/matches`;
     case "deck":
       return `${base}/deck`;
   }

@@ -18,6 +18,7 @@ export type HomeState =
   | { kind: "pick"; packs: number }
   | { kind: "waiting"; from: HomeHolder | null }
   | { kind: "lobby" }
+  | { kind: "matches"; pending: number; opponent: HomeHolder | null }
   | { kind: "deck" };
 
 export type HomeDraft = {
@@ -51,8 +52,11 @@ LEFT JOIN decks k ON k.draft_id = dp.draft_id AND k.user_id = dp.user_id
 WHERE dp.user_id = ?1
   AND (d.status = 'lobby'
     OR (d.status = 'running' AND dp.seat_no IS NOT NULL)
-    OR (d.status = 'done' AND dp.seat_no IS NOT NULL AND k.draft_id IS NULL
-      AND d.finished_at >= ?2))`;
+    OR (d.status = 'done' AND dp.seat_no IS NOT NULL
+      AND ((k.draft_id IS NULL AND d.finished_at >= ?2)
+        OR EXISTS (SELECT 1 FROM matches pm
+          WHERE pm.draft_id = d.id AND pm.status = 'pending'
+            AND (pm.home_user_id = ?1 OR pm.away_user_id = ?1)))))`;
 
 // Decisions taken from each pack of the caller's running drafts: the
 // highest pick_no of the pack (decision number inside the pack).
@@ -69,11 +73,23 @@ FROM draft_players dp
 JOIN users u ON u.id = dp.user_id
 WHERE dp.draft_id IN ${RUNNING_IDS} AND dp.seat_no IS NOT NULL`;
 
+// The caller's matches without a result in done drafts (M10-T32, D-090),
+// with the opponent. Found by draft_players.user_id, then matches by draft_id.
+const MATCHES_SQL = `SELECT m.draft_id, u.username, u.display_name
+FROM draft_players me
+JOIN drafts d ON d.id = me.draft_id AND d.status = 'done'
+JOIN matches m ON m.draft_id = me.draft_id AND m.status = 'pending'
+  AND (m.home_user_id = ?1 OR m.away_user_id = ?1)
+JOIN users u ON u.id = CASE WHEN m.home_user_id = ?1
+  THEN m.away_user_id ELSE m.home_user_id END
+WHERE me.user_id = ?1`;
+
 // Every statement of the batch, in order; exported for the query plan test.
 export const HOME_STATEMENTS: Readonly<Record<string, string>> = {
   drafts: DRAFTS_SQL,
   packs: PACKS_SQL,
   seats: SEATS_SQL,
+  matches: MATCHES_SQL,
 };
 
 // ---- Rows ----------------------------------------------------------------------
@@ -108,6 +124,12 @@ type SeatRow = {
   display_name: string | null;
 };
 
+type MatchRow = {
+  draft_id: string;
+  username: string;
+  display_name: string | null;
+};
+
 // D1 results are untyped; each statement's columns are fixed by its SQL
 // above, so the cast is safe.
 function rows<T>(result: D1Result | undefined): T[] {
@@ -119,7 +141,8 @@ const KIND_ORDER: Readonly<Record<HomeState["kind"], number>> = {
   pick: 0,
   waiting: 1,
   lobby: 2,
-  deck: 3,
+  matches: 3,
+  deck: 4,
 };
 
 function runningState(
@@ -158,12 +181,20 @@ function stateOf(
   row: DraftRow,
   packs: readonly PackCount[],
   holders: ReadonlyMap<number, HomeHolder>,
+  pending: readonly HomeHolder[],
 ): HomeState | undefined {
   switch (row.status) {
     case "lobby":
       return { kind: "lobby" };
     case "done":
-      return { kind: "deck" };
+      // A done draft without matches rows counts as having none.
+      return pending.length > 0
+        ? {
+            kind: "matches",
+            pending: pending.length,
+            opponent: pending.length === 1 ? (pending[0] ?? null) : null,
+          }
+        : { kind: "deck" };
     case "running":
       return runningState(row, packs, holders);
   }
@@ -176,11 +207,20 @@ export async function listHomeDrafts(
   userId: string,
   since: number,
 ): Promise<HomeDraft[]> {
-  const [draftsResult, packsResult, seatsResult] = await db.batch([
-    db.prepare(DRAFTS_SQL).bind(userId, since),
-    db.prepare(PACKS_SQL).bind(userId),
-    db.prepare(SEATS_SQL).bind(userId),
-  ]);
+  const [draftsResult, packsResult, seatsResult, matchesResult] =
+    await db.batch([
+      db.prepare(DRAFTS_SQL).bind(userId, since),
+      db.prepare(PACKS_SQL).bind(userId),
+      db.prepare(SEATS_SQL).bind(userId),
+      db.prepare(MATCHES_SQL).bind(userId),
+    ]);
+
+  const pendingOf = new Map<string, HomeHolder[]>();
+  for (const row of rows<MatchRow>(matchesResult)) {
+    const list = pendingOf.get(row.draft_id) ?? [];
+    list.push({ username: row.username, displayName: row.display_name });
+    pendingOf.set(row.draft_id, list);
+  }
 
   const packsOf = new Map<string, PackCount[]>();
   for (const row of rows<PackRow>(packsResult)) {
@@ -208,6 +248,7 @@ export async function listHomeDrafts(
       row,
       packsOf.get(row.id) ?? [],
       holdersOf.get(row.id) ?? new Map<number, HomeHolder>(),
+      pendingOf.get(row.id) ?? [],
     );
     if (state === undefined) {
       continue;

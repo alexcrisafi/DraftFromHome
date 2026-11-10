@@ -104,7 +104,11 @@ function MyDrafts() {
   }, [expireOn401]);
 
   useEffect(reload, [reload]);
-  const active = drafts?.some((draft) => draft.state.kind !== "deck") ?? false;
+  // Matches last weeks: they do not need the 60 s polling.
+  const active =
+    drafts?.some(
+      (draft) => draft.state.kind !== "deck" && draft.state.kind !== "matches",
+    ) ?? false;
   // The 60 s interval only with an active draft; the foreground refresh
   // always (AC8), so a new draft shows up on the return to the app.
   usePolling(reload, HOME_POLL_INTERVAL_MS, active, { foregroundAlways: true });
@@ -150,6 +154,12 @@ function DraftAction({ draft }: { draft: MyDraft }) {
       return (
         <Link href={href} className="button">
           Apri il draft
+        </Link>
+      );
+    case "matches":
+      return (
+        <Link href={href} className="button">
+          Partite
         </Link>
       );
     case "deck":

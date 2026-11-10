@@ -468,7 +468,13 @@ describe("M10-T1 GET /api/me/drafts: packs", () => {
       const item = await homeItem(caller, draftId);
       if (table.status === "done") {
         expect(item.status, step).toBe("done");
-        expect(item.state, step).toStrictEqual({ kind: "deck" });
+        // A real finish creates the matches, so the caller has matches to
+        // play (D-090, M10-T32): 2 for 3 players.
+        expect(item.state, step).toStrictEqual({
+          kind: "matches",
+          pending: 2,
+          opponent: null,
+        });
         return false;
       }
       const queue = table.me?.info.packsInQueue;

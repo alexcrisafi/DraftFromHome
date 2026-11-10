@@ -220,6 +220,11 @@ export type MyDraftState =
       from: { username: string; displayName: string | null } | null;
     }
   | { kind: "lobby" }
+  | {
+      kind: "matches";
+      pending: number;
+      opponent: { username: string; displayName: string | null } | null;
+    }
   | { kind: "deck" };
 
 export type MyDraft = {

@@ -899,6 +899,15 @@ D-092 (cambia la pagina di M7-T4). Dipende da: M7-T4. Test: e2e.
 - M10-T34-AC3: «Classifica» viene dopo la lista delle partite. Non c'è la frase sul punteggio.
 - M10-T34-AC4: a 390×844 nessuno scroll orizzontale; pulsanti alti almeno 44 px.
 
+### M10-T32 Partite da giocare in home
+
+D-090. Dipende da: M10-T1, M7-T1. Test: int, e2e.
+
+- M10-T32-AC1: `GET /api/me/drafts` dà, per un draft finito in cui l'utente ha partite senza risultato, il nuovo stato `{kind: "matches", pending: N, opponent}`: `opponent` è il nome dell'avversario se N è 1, altrimenti `null`. Senza partite da giocare lo stato resta `deck`.
+- M10-T32-AC2: in home quel draft dice «Partita da giocare contro Marco» (N = 1) oppure «Partite da giocare: 2», e porta a «Partite» (`/d/:id/matches`).
+- M10-T32-AC3: una partita con risultato (anche «non giocata») non conta. Quando l'ultima partita dell'utente ha un risultato, la home torna a «Draft finito» verso il mazzo.
+- M10-T32-AC4: il nome dell'avversario passa da `displayName` come gli altri nomi; nessun dato di altri draft o gruppi.
+
 ### M10-T14 Nome del draft
 
 Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messaggi nel canale; DEV-016. Dipende da: M3-T2, M10-T1, M10-T3, M10-T8. Test: unit, int, e2e.

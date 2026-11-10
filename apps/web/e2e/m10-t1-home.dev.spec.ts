@@ -2,8 +2,10 @@ import type { Locator, Page } from "@playwright/test";
 import {
   displayNameOf,
   expect,
+  getMatchesViaApi,
   groupOf,
   pickViaApi,
+  reportResultViaApi,
   returnToForeground,
   seedDoneDraft,
   seedLobbyDraft,
@@ -150,6 +152,15 @@ test.describe("M10-T1 home with the user's drafts", () => {
 
     // C: finished, no deck saved.
     const runC = await seedDoneDraft({ page, openContext, group });
+    // M10-T32 (D-090): a match still to play would read «Partita da
+    // giocare…»; with its result the draft reads «Draft finito».
+    for (const match of await getMatchesViaApi(viewer.page, runC.draftId)) {
+      await reportResultViaApi(viewer.page, match.id, {
+        gamesHome: 2,
+        gamesAway: 0,
+        gamesDraw: 0,
+      });
+    }
 
     const groupName = await groupNameOf(viewer.page, runA.groupId);
     const home = viewer.page;
