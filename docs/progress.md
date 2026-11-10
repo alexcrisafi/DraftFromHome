@@ -84,6 +84,6 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M10-T31 | Tavolo: solo avatar, fumetto al tocco, via lo stato | done | 9341b2f | D-089, A-075, A-076. Sedie senza nome; tocco su un avatar apre un fumetto (nome e turno, «Tu» per sé) che si chiude da solo dopo 4 s; via il dettaglio sotto il tavolo e il chip dello stato col tavolo. |
 | M10-T32 | Partite da giocare in home | todo | | D-090. |
 | M10-T33 | Via il menu ☰ | todo | | D-091. |
-| M10-T34 | «Partite»: una lista sola | done | | D-092. Una lista per turno, «Tu» in grassetto nelle proprie partite, «Classifica» in fondo. |
+| M10-T34 | «Partite»: una lista sola | done | c9305a2 | D-092. Una lista per turno, «Tu» in grassetto nelle proprie partite, «Classifica» in fondo. |
 | M10-T35 | Risultati e classifica su Discord | todo | | D-093. |
 | M10-T36 | Promemoria partite martedì e sabato | todo | | D-094, A-077. |
