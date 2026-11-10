@@ -187,9 +187,6 @@ function DeckScreen({
       <section className="stack">
         <TableBackLink draftId={draftId} />
         <h1>Il tuo mazzo</h1>
-        <p className="muted">
-          Tocca «Side» per mettere una carta nel main, «Main» per toglierla.
-        </p>
       </section>
       <section className="stack" aria-labelledby="deck-cards-title">
         <h2 id="deck-cards-title">Carte</h2>
