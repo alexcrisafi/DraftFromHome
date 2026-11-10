@@ -23,8 +23,10 @@
   },
   // Hourly reminders (design: Promemoria e fascia notturna; D-044). Cron
   // expressions are in UTC; the night check uses each player's time zone.
+  // DEV-015: the second cron, every 5 minutes, autopicks the packs whose
+  // 15-minute timer ran out (D-059); `scheduled` dispatches on the cron.
   "triggers": {
-    "crons": ["0 * * * *"],
+    "crons": ["0 * * * *", "*/5 * * * *"],
   },
   // Secrets are not declared here: their types are in src/env.d.ts.
   "d1_databases": [

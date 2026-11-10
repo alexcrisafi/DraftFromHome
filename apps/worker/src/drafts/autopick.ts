@@ -7,15 +7,22 @@ import {
   autopickChoice,
   replay,
   type AutopickCard,
+  PICK_TIMER_MS,
   type DraftState,
 } from "@mtg-draft/engine";
 import { and, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { cubeCards, draftPlayers } from "../db/schema";
+import { errorName } from "../background";
+import { MAX_AUTOPICKS_PER_RUN } from "../config";
+import { cubeCards, draftPlayers, drafts } from "../db/schema";
+import type { ExternalFetch } from "../externals";
 import { newMatchRows } from "../matches/schedule";
+import type { Sleep } from "../discord/webhook-client";
+import { autopickNotices } from "../notify/draft-events";
+import { discordDraftEvents } from "../notify/draft-notifier";
+import { listDraftPlayers, type Draft, type DraftPlayer } from "./store";
 import { commitPick } from "./picks-store";
 import { loadPlay } from "./play";
-import type { Draft, DraftPlayer } from "./store";
 import { timerOf } from "./timer-store";
 
 // Indices per query: D1 allows 100 bound parameters, one goes to the draft
@@ -152,4 +159,119 @@ export async function runAutopick(
   return committed === "conflict"
     ? { status: "conflict" }
     : { status: "ok", state: outcome.value.state };
+}
+
+export type AutopickRunDeps = {
+  externalFetch: ExternalFetch;
+  // The wait before a 429 retry; default realSleep.
+  sleep?: Sleep;
+};
+
+type ExpiredTimer = {
+  draft_id: string;
+  seat_no: number;
+  open_pick_no: number;
+  opened_at: number;
+};
+
+// Clears a timer whose pack was already picked: no pick, no message.
+async function clearTimer(db: D1Database, timer: ExpiredTimer): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE draft_players SET opened_at = NULL
+       WHERE draft_id = ?1 AND seat_no = ?2 AND opened_at = ?3`,
+    )
+    .bind(timer.draft_id, timer.seat_no, timer.opened_at)
+    .run();
+}
+
+// The rows looked at per run: a wider window than the attempts, so the
+// timers of a draft that keeps failing cannot fill it and starve the others
+// (M10-T9-AC19). Still one LIMIT on the partial index of open timers.
+const AUTOPICK_WINDOW = MAX_AUTOPICKS_PER_RUN * 4;
+
+// The 5-minute cron (M10-T9-AC19, DEV-015): autopicks the oldest expired
+// timers of running drafts, with or without a Discord channel. Only real
+// attempts count against MAX_AUTOPICKS_PER_RUN; a stale timer is cleared for
+// free. The selection reads only the partial index of open timers. After an
+// error on a draft its other timers are skipped for the run. Errors are
+// logged by code and do not stop the other drafts; the notices are sent and
+// awaited within the run.
+export async function runAutopicks(
+  env: Env,
+  deps: AutopickRunDeps,
+  now: number,
+): Promise<void> {
+  const { results } = await env.DB.prepare(
+    `SELECT dp.draft_id, dp.seat_no, dp.open_pick_no, dp.opened_at
+     FROM draft_players dp
+     JOIN drafts d ON d.id = dp.draft_id AND d.status = 'running'
+     WHERE dp.opened_at IS NOT NULL AND dp.opened_at <= ?1
+     ORDER BY dp.opened_at
+     LIMIT ?2`,
+  )
+    .bind(now - PICK_TIMER_MS, AUTOPICK_WINDOW)
+    .all<ExpiredTimer>();
+  const events = discordDraftEvents(() => deps.externalFetch, deps.sleep)(env);
+  // The draft and its players, read once per draft.
+  const loaded = new Map<
+    string,
+    { draft: Draft; players: DraftPlayer[] } | undefined
+  >();
+  const failed = new Set<string>();
+  let attempts = 0;
+  for (const timer of results) {
+    if (failed.has(timer.draft_id)) {
+      continue;
+    }
+    try {
+      if (!loaded.has(timer.draft_id)) {
+        const [draft] = await drizzle(env.DB)
+          .select()
+          .from(drafts)
+          .where(eq(drafts.id, timer.draft_id));
+        loaded.set(
+          timer.draft_id,
+          draft === undefined
+            ? undefined
+            : { draft, players: await listDraftPlayers(env.DB, draft.id) },
+        );
+      }
+      const entry = loaded.get(timer.draft_id);
+      if (entry === undefined) {
+        continue;
+      }
+      if (attempts >= MAX_AUTOPICKS_PER_RUN) {
+        break;
+      }
+      attempts += 1;
+      const { draft, players } = entry;
+      const decision = {
+        seatNo: timer.seat_no,
+        seatPickNo: timer.open_pick_no,
+      };
+      const result = await runAutopick(
+        env.DB,
+        draft,
+        players,
+        decision.seatNo,
+        decision.seatPickNo,
+        now,
+      );
+      if (result.status === "ok") {
+        await events(draft, () => autopickNotices(env.DB, draft, decision));
+      } else if (
+        result.status === "stale" ||
+        result.status === "no_pack" ||
+        result.status === "done"
+      ) {
+        await clearTimer(env.DB, timer);
+        // A cleared stale timer is not a real attempt.
+        attempts -= 1;
+      }
+    } catch (err) {
+      failed.add(timer.draft_id);
+      console.error(`autopick failed: ${errorName(err)}`);
+    }
+  }
 }

@@ -26,7 +26,7 @@ Scelta: Cloudflare Workers con D1 e Cron Triggers. Il piano è gratuito, non va 
 Perché Cloudflare:
 
 - Il carico è minimo: un gruppo di amici fa poche centinaia di richieste al giorno.
-- Il cron orario manda i promemoria. Su Vercel Hobby il cron gira solo una volta al giorno.
+- Il cron orario manda i promemoria; un secondo cron ogni 5 minuti fa l'autopick (DEV-015). Su Vercel Hobby il cron gira solo una volta al giorno.
 - Il database non va in pausa e non scade.
 - Lo stesso Worker serve l'app web come file statici e le API.
 
@@ -178,6 +178,12 @@ Il Cron Trigger gira ogni ora, al minuto 0 (`0 * * * *`):
 3. Se sono passate almeno 4 ore, calcolare l'ora locale del giocatore con `Intl.DateTimeFormat` e `users.timezone`.
 4. Se l'ora locale è tra le 00:00 e le 07:59, saltare la sedia. Il cron delle 08:00 locali la prende.
 5. Mandare un solo messaggio per draft, con le menzioni delle sedie scelte.
+
+Una sedia con il pacchetto in testa già aperto non riceve promemoria (A-060). Il testo è «Hey @a, devi aprire il pacchetto nel draft X!», al plurale «dovete» con più ritardatari.
+
+### Timer e autopick (D-059, DEV-015)
+
+La prima `GET /pack` apre il pacchetto in testa (`draft_players.open_pick_no`, `opened_at`) e fa partire 15 minuti. Allo zero l'app sceglie al posto del giocatore con `autopickChoice` del motore (elo di CubeCobra, bonus colore, creature, poi magie, poi terre, poi il seed). L'autopick parte in tre modi: `POST /autopick` dalla pagina del pick, `GET /pack` con il timer scaduto, e un secondo Cron Trigger ogni 5 minuti (`*/5 * * * *`) per chi ha chiuso l'app. Il cron legge l'indice parziale sui timer aperti, fa al massimo `MAX_AUTOPICKS_PER_RUN` autopick per giro e un draft che dà errore non blocca gli altri. L'indice UNIQUE dei pick garantisce una sola scelta anche in gara. Il canale riceve «Tempo scaduto per X nel draft Y: l'app ha scelto al suo posto.».
 6. Aggiornare `last_reminder_at` per quelle sedie.
 
 Fuso orario: il browser legge `Intl.DateTimeFormat().resolvedOptions().timeZone` a ogni login e lo manda al server. Workers supporta l'API `Intl`. Un test nella milestone 0 conferma che i fusi IANA funzionano.

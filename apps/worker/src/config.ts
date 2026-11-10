@@ -137,6 +137,14 @@ export const REMINDER_AFTER_MS = 4 * 60 * 60 * 1000;
 // left over are still due at the next run, oldest wait first.
 export const MAX_REMINDER_MESSAGES_PER_RUN = 12;
 
+// Cap of autopicks per run of the 5-minute cron (M10-T9-AC19, DEV-015): each
+// one is a replay plus a commit and a message; the oldest timers go first.
+// Budget per run on the free plan: the selection plus about 10-11 D1 queries
+// per autopick, 4 x 11 + 1 = 45 of 50; at most 12 fetches per autopick
+// (3 messages x 4 tries), against the 50 subrequests (the Discord ones
+// only happen with a channel).
+export const MAX_AUTOPICKS_PER_RUN = 4;
+
 // A-001, A-042 (provisional): the draft messages (start, pick, round, done)
 // mention the whole table, so they are silent for everyone or for nobody.
 // They go out with SUPPRESS_NOTIFICATIONS when it is night (local

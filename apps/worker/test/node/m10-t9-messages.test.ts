@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAutopickMessage,
+  buildReminderMessage,
   safeName,
   silentAtNight,
   type MsgDraft,
@@ -122,5 +123,84 @@ describe("M10-T9 «tempo scaduto» message", () => {
     // draft id in the link.
     const withoutLink = message.content.replace(link(), "");
     expect(withoutLink).not.toMatch(/\d/);
+  });
+});
+
+// ---- M10-T9 part c: the reminder text (M10-T9-AC21; D-059, A-060) ----------
+//
+// Contract (M10-T9c plan): buildReminderMessage(draft, discordIds) keeps its
+// signature. One mentioned id: «Hey <@a>, devi aprire il pacchetto nel draft
+// **X**!»; more: «Hey <@a> <@b>, dovete aprire il pacchetto nel draft
+// **X**!»; then " " and the draft link, as the other messages. The ids are
+// mentioned once each, in the given order; allowed_mentions.users is exactly
+// them. Without a draft name the bold part is left out, as in every other
+// message («… nel draft!»).
+
+const ID_A = "100000000000000001";
+const ID_B = "100000000000000002";
+const ID_C = "100000000000000003";
+
+describe("M10-T9 reminder message", () => {
+  it("M10-T9-AC21: one late player: «Hey <@id>, devi aprire il pacchetto nel draft **X**!» with the link", () => {
+    expect(
+      wire(buildReminderMessage(draft("Cubo di Natale"), [ID_A])),
+    ).toStrictEqual({
+      content: `Hey <@${ID_A}>, devi aprire il pacchetto nel draft **Cubo di Natale**! ${link()}`,
+      allowed_mentions: { parse: [], users: [ID_A] },
+    });
+  });
+
+  it("M10-T9-AC21: several late players: «Hey <@a> <@b>, dovete aprire il pacchetto nel draft **X**!», one message", () => {
+    expect(
+      wire(buildReminderMessage(draft("Cubo di Natale"), [ID_A, ID_B])),
+    ).toStrictEqual({
+      content: `Hey <@${ID_A}> <@${ID_B}>, dovete aprire il pacchetto nel draft **Cubo di Natale**! ${link()}`,
+      allowed_mentions: { parse: [], users: [ID_A, ID_B] },
+    });
+    expect(
+      buildReminderMessage(draft("Cubo"), [ID_A, ID_B, ID_C]).content,
+    ).toBe(
+      `Hey <@${ID_A}> <@${ID_B}> <@${ID_C}>, dovete aprire il pacchetto nel draft **Cubo**! ${link()}`,
+    );
+  });
+
+  it("M10-T9-AC21: a repeated id is one player: mentioned once, singular", () => {
+    const message = buildReminderMessage(draft("Cubo"), [ID_A, ID_A]);
+    expect(message.content).toBe(
+      `Hey <@${ID_A}>, devi aprire il pacchetto nel draft **Cubo**! ${link()}`,
+    );
+    expect(message.allowed_mentions).toStrictEqual({
+      parse: [],
+      users: [ID_A],
+    });
+  });
+
+  it("M10-T9-AC21: the draft name is made harmless, and left out without a name", () => {
+    const hostile = "Cubo <@123456789012345678> @everyone **x**";
+    const named = buildReminderMessage(draft(hostile), [ID_A]);
+    expect(named.content).toBe(
+      `Hey <@${ID_A}>, devi aprire il pacchetto nel draft **${safeName(hostile)}**! ${link()}`,
+    );
+    expect(mentionLike(named.content)).toEqual([`<@${ID_A}>`]);
+    expect(named.allowed_mentions).toStrictEqual({ parse: [], users: [ID_A] });
+    expect(buildReminderMessage(draft(null), [ID_A, ID_B]).content).toBe(
+      `Hey <@${ID_A}> <@${ID_B}>, dovete aprire il pacchetto nel draft! ${link()}`,
+    );
+  });
+
+  it("M10-T9-AC21: with 8 players and a very long name it fits Discord and keeps the link", () => {
+    const ids = Array.from(
+      { length: 8 },
+      (_, i) => `10000000000000000${String(i + 1)}`,
+    );
+    const message = buildReminderMessage(draft("Cubo ".repeat(60)), ids);
+    expect(message.content.length).toBeLessThanOrEqual(MAX_CONTENT);
+    expect(message.content).toContain(link());
+    expect(
+      message.content.startsWith(
+        `Hey ${ids.map((id) => `<@${id}>`).join(" ")}, dovete aprire il pacchetto nel draft **`,
+      ),
+    ).toBe(true);
+    expect(message.allowed_mentions).toStrictEqual({ parse: [], users: ids });
   });
 });

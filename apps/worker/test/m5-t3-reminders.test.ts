@@ -19,6 +19,7 @@ import {
 import {
   HOUR,
   MINUTE,
+  expectReminderText,
   lastReminders,
   loadRunReminders,
   localHourIn,
@@ -104,7 +105,9 @@ function expectReminder(
   draftId: string,
   discordIds: readonly string[],
 ): void {
-  expect(message.content).toContain("promemoria");
+  // D-059, A-060 (M10-T9-AC21): the reminder asks to open the pack; it was
+  // «promemoria: avete pacchetti in attesa …».
+  expectReminderText(message.content, new Set(discordIds).size);
   expectChannelMessage(message, draftId, discordIds);
 }
 

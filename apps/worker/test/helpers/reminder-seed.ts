@@ -290,3 +290,34 @@ export async function groupChannelRow(
     .bind(groupId)
     .first<GroupChannelRow>();
 }
+
+// ---- Reminder text (M10-T9-AC21, D-059, A-060) -------------------------------
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// The reminder text of D-059 (A-060): «Hey <@a>, devi aprire il pacchetto
+// nel draft **X**!» with one late seat, «Hey <@a> <@b>, dovete …» with more,
+// then the draft link. The mentioned ids themselves are checked by
+// expectChannelMessage; here only their number and the wording. `draftName`
+// is the bold name as the message shows it (undefined: any name, or none).
+export function expectReminderText(
+  content: string,
+  mentionCount: number,
+  draftName?: string,
+): void {
+  const verb = mentionCount === 1 ? "devi" : "dovete";
+  const mentions = Array.from({ length: mentionCount }, () => "<@\\d+>").join(
+    " ",
+  );
+  const name =
+    draftName === undefined
+      ? "(?: \\*\\*[^\\n]+\\*\\*)?"
+      : ` \\*\\*${escapeRegExp(draftName)}\\*\\*`;
+  expect(content).toMatch(
+    new RegExp(
+      `^Hey ${mentions}, ${verb} aprire il pacchetto nel draft${name}! \\[Apri il draft\\]\\(https?://[^)\\s]+/d/[^)\\s]+\\)$`,
+    ),
+  );
+}

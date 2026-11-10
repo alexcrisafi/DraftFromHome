@@ -158,8 +158,9 @@ export function buildReminderMessage(
   const users = uniqueIds(discordIds);
   return message(
     line(
-      mentions(users),
-      `promemoria: avete pacchetti in attesa nel draft${boldName(draft)}.`,
+      users.length === 1
+        ? `Hey ${mentions(users)}, devi aprire il pacchetto nel draft${boldName(draft)}!`
+        : `Hey ${mentions(users)}, dovete aprire il pacchetto nel draft${boldName(draft)}!`,
       draftLink(draft),
     ),
     users,

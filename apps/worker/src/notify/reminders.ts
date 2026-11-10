@@ -57,6 +57,9 @@ export type ReminderSeat = {
   discordId: string;
   timeZone: string;
   lastReminderAt: number | null;
+  // The pack the seat opened and when (D-059); null when none is open.
+  openPickNo: number | null;
+  openedAt: number | null;
   // When the seat last picked in this draft; null if it never picked.
   lastPickAt: number | null;
 };
@@ -81,6 +84,12 @@ export function dueSeats(
   return seats.flatMap((seat) => {
     const head = state.seats[seat.seatNo]?.queue[0];
     if (head === undefined) {
+      return [];
+    }
+    // An open head pack has its own timer and the autopick cron (D-059,
+    // A-060): no reminder, even if the timer already ran out.
+    const seatPickNo = (state.seats[seat.seatNo]?.decisions ?? 0) + 1;
+    if (seat.openedAt !== null && seat.openPickNo === seatPickNo) {
       return [];
     }
     const waitStart = waitStartOf(head.arrivedAt, seat);
@@ -175,6 +184,8 @@ async function loadRunningDrafts(db: D1Database) {
         discordId: users.discordId,
         timeZone: users.timezone,
         lastReminderAt: draftPlayers.lastReminderAt,
+        openPickNo: draftPlayers.openPickNo,
+        openedAt: draftPlayers.openedAt,
       })
       .from(draftPlayers)
       .innerJoin(users, eq(users.id, draftPlayers.userId))

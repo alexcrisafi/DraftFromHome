@@ -12,6 +12,7 @@ import {
 } from "./helpers/discord-channel";
 import {
   HOUR,
+  expectReminderText,
   lastReminders,
   loadRunReminders,
   localHourIn,
@@ -122,7 +123,9 @@ describe("M10-T4 reminders for the laggards only", () => {
     const webhookId = await linkChannel(at(group.players, 0), group.groupId);
 
     const first = only(await runAndRead(webhookId, NOW), "run at NOW");
-    expect(first.content).toContain("promemoria");
+    // D-059, A-060 (M10-T9-AC21): the reminder asks to open the pack; it was
+    // «promemoria: avete pacchetti in attesa …».
+    expectReminderText(first.content, 1);
     expectChannelMessage(first, draft.draftId, idsOf(group, [2]));
     expect(await lastReminders(draft.draftId)).toEqual([null, null, NOW, null]);
 

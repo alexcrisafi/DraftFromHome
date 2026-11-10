@@ -21,6 +21,7 @@ import {
 } from "./helpers/discord-channel";
 import {
   HOUR,
+  expectReminderText,
   groupChannelRow,
   loadRunReminders,
   seedReminderDraft,
@@ -298,7 +299,9 @@ describe("M5-T4 rate limit", () => {
       await newMessagesSince(f.webhookId, before),
       "messages stored by the Discord fake",
     );
-    expect(message.content).toContain("promemoria");
+    // D-059, A-060 (M10-T9-AC21): the reminder asks to open the pack; it was
+    // «promemoria: avete pacchetti in attesa …».
+    expectReminderText(message.content, f.group.players.length);
     expectChannelMessage(
       message,
       f.draft.draftId,
