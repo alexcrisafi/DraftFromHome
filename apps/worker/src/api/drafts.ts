@@ -25,9 +25,11 @@ import {
   type Draft,
   type DraftPatch,
 } from "../drafts/store";
+import { deleteDraftBatch } from "../drafts/delete-store";
 import { configFor, isStartedDraft, toDraftView } from "../drafts/view";
 import type { ExternalFetch } from "../externals";
 import { findMemberGroup } from "../groups/store";
+import { notifyDraftDeleted } from "../notify/draft-deleted-notice";
 import { notifyRegistrationsOpen } from "../notify/registrations-notice";
 import { parseJsonBody } from "./json-body";
 
@@ -237,6 +239,39 @@ async function patchDraft(
   return c.json(toDraftView(updated, found, joined, groupName));
 }
 
+// DELETE /drafts/:id (M10-T20, D-077, DEV-019). Checks, in order: membership
+// (404), admin (403). Any status; no body. A parallel delete that won gives
+// 404 and no message. The message goes out in the background.
+async function deleteDraft(
+  c: UserContext,
+  notice: NoticeDeps,
+): Promise<Response> {
+  const draft = await findDraftForMember(
+    c.env.DB,
+    c.req.param("id") ?? "",
+    c.var.user.id,
+  );
+  if (draft === undefined) {
+    return notFound(c);
+  }
+  if (draft.adminUserId !== c.var.user.id) {
+    return c.json({ error: "forbidden" }, 403);
+  }
+  const outcome = await deleteDraftBatch(c.env.DB, draft.id, draft.adminUserId);
+  if (!outcome.deleted) {
+    return notFound(c);
+  }
+  runInBackground(c, "draft deleted notice", () =>
+    notifyDraftDeleted(
+      c.env,
+      { fetch: notice.externalFetchFor(c.env), sleep: notice.sleep },
+      draft,
+      outcome.timeZones,
+    ),
+  );
+  return c.body(null, 204);
+}
+
 // Routes under /api; the session check is done by the parent router.
 export function draftRoutes(
   externalFetchFor: (env: Env) => ExternalFetch,
@@ -246,5 +281,6 @@ export function draftRoutes(
   return new Hono<UserEnv>()
     .post("/groups/:id/drafts", postDraft)
     .get("/drafts/:id", getDraft)
-    .patch("/drafts/:id", (c) => patchDraft(c, notice));
+    .patch("/drafts/:id", (c) => patchDraft(c, notice))
+    .delete("/drafts/:id", (c) => deleteDraft(c, notice));
 }

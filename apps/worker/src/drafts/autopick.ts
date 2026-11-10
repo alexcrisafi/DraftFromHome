@@ -22,7 +22,7 @@ import { autopickNotices } from "../notify/draft-events";
 import { discordDraftEvents } from "../notify/draft-notifier";
 import { listDraftPlayers, type Draft, type DraftPlayer } from "./store";
 import { commitPick } from "./picks-store";
-import { loadPlay } from "./play";
+import { DraftGoneError, loadPlay } from "./play";
 import { timerOf } from "./timer-store";
 
 // Indices per query: D1 allows 100 bound parameters, one goes to the draft
@@ -36,7 +36,8 @@ export type AutopickResult =
   | { status: "not_opened" }
   | { status: "stale" }
   | { status: "no_pack" }
-  | { status: "done" };
+  | { status: "done" }
+  | { status: "gone" };
 
 function parseColors(json: string): string[] {
   const value: unknown = JSON.parse(json);
@@ -98,7 +99,15 @@ export async function runAutopick(
     .where(
       and(eq(draftPlayers.draftId, draft.id), eq(draftPlayers.seatNo, seatNo)),
     );
-  const input = await loadPlay(db, draft);
+  let input;
+  try {
+    input = await loadPlay(db, draft);
+  } catch (err) {
+    if (err instanceof DraftGoneError) {
+      return { status: "gone" };
+    }
+    throw err;
+  }
   const replayed = replay(input);
   if (!replayed.ok) {
     throw new Error(`engine error ${replayed.error.code}`);
@@ -156,9 +165,9 @@ export async function runAutopick(
     now,
     matchRows,
   );
-  return committed === "conflict"
-    ? { status: "conflict" }
-    : { status: "ok", state: outcome.value.state };
+  return committed === "ok"
+    ? { status: "ok", state: outcome.value.state }
+    : { status: committed };
 }
 
 export type AutopickRunDeps = {

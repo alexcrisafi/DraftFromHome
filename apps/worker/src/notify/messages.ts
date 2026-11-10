@@ -219,6 +219,12 @@ export function buildDraftDoneMessage(draft: MsgDraft): WebhookMessage {
   );
 }
 
+// The admin deleted the draft (M10-T20, D-077). No link: the draft is gone.
+// No mentions.
+export function buildDraftDeletedMessage(draft: MsgDraft): WebhookMessage {
+  return message(`Il draft${boldName(draft)} è stato eliminato.`, []);
+}
+
 // The message with SUPPRESS_NOTIFICATIONS when it is night (00:00–07:59
 // local) for any player of the draft, or for all of them, per `rule`
 // (A-001, A-042). A message for the whole table is silent for everyone or

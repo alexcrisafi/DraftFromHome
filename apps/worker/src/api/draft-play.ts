@@ -89,6 +89,8 @@ function autopickFailure(
   result: Exclude<AutopickResult, { status: "ok" }>,
 ): Response {
   switch (result.status) {
+    case "gone":
+      return c.json({ error: "not_found" }, 404);
     case "conflict":
     case "stale":
       return c.json({ error: "stale_pick", code: "STALE_PICK" }, 409);
@@ -177,6 +179,9 @@ async function packResponse(
     if (result.status === "ok") {
       notifyAutopick(c, events, draft, seatNo, seatPickNo);
       return c.json(pickedBody(result.state, seatNo, seatPickNo, true));
+    }
+    if (result.status === "gone") {
+      return c.json({ error: "not_found" }, 404);
     }
     // Another decision won: answer as after a pick, the next pack stays
     // closed.
@@ -281,9 +286,11 @@ function postPicks(events: DraftEventsFactory) {
       (draft.packsPerPlayer * draft.packSize) / draft.picksPerPass;
     const matchRows =
       body.data.seatPickNo === seatDecisions ? newMatchRows(players) : [];
-    if (
-      (await commitPick(c.env.DB, draft, rows, now, matchRows)) === "conflict"
-    ) {
+    const committed = await commitPick(c.env.DB, draft, rows, now, matchRows);
+    if (committed === "gone") {
+      return c.json({ error: "not_found" }, 404);
+    }
+    if (committed === "conflict") {
       return c.json({ error: "stale_pick", code: "STALE_PICK" }, 409);
     }
     // Step 6: the notice of the decision, from its place in the log read

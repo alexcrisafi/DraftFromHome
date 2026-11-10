@@ -167,7 +167,7 @@ Il server manda i messaggi con `POST /webhooks/{webhook.id}/{webhook.token}?wait
 - `allowed_mentions.users` limita le menzioni ai giocatori scelti. Così un nome di carta o di draft non può menzionare altre persone.
 - `content` accetta al massimo 2000 caratteri.
 
-Tipi di messaggio (D-051, D-058): iscrizioni aperte, draft iniziato, pick completato da tutti, promemoria, nuovo round, draft finito. «Iscrizioni aperte» menziona i membri del gruppo tranne l'admin (A-049, al massimo 50, A-050). Inizio, pick e round menzionano tutti i giocatori; la fine nessuno (A-036); i promemoria solo i ritardatari.
+Tipi di messaggio (D-051, D-058): iscrizioni aperte, draft iniziato, pick completato da tutti, promemoria, nuovo round, draft finito, draft eliminato (D-077, senza link e senza menzioni). «Iscrizioni aperte» menziona i membri del gruppo tranne l'admin (A-049, al massimo 50, A-050). Inizio, pick e round menzionano tutti i giocatori; la fine nessuno (A-036); i promemoria solo i ritardatari.
 
 ### Promemoria e fascia notturna
 
@@ -328,6 +328,7 @@ Le API sono REST e JSON, nello stesso Worker dell'app. Il draft è asincrono, qu
 | `POST /api/groups/:id/drafts` | Membro | Crea un draft in `setup`. Chi lo crea è l'admin. |
 | `POST /api/drafts/:id/import` | Admin | Riceve la lista del cubo dal browser, poi completa con Scryfall un lotto di 75 carte a ogni chiamata. Si può ripetere fino all'avvio. |
 | `PATCH /api/drafts/:id` | Admin | Cambia la configurazione prima dell'avvio. |
+| `DELETE /api/drafts/:id` | Admin | Elimina il draft in ogni stato, senza recupero (D-077, DEV-019). `204`; `403` a un membro non admin, `404` a chi non è membro o se il draft non c'è. |
 | `POST /api/drafts/:id/join` | Membro | Si iscrive al draft. `DELETE` sullo stesso percorso ritira l'iscrizione prima dell'avvio. |
 | `POST /api/drafts/:id/start` | Admin | Controlla configurazione e iscritti, crea `seed` e sedie, avvia il draft. |
 | `GET /api/drafts/:id/table` | Membro | Sedie, code, tempi d'attesa e barra informazioni. Per ogni sedia con un pacchetto aperto, la scadenza del timer (`deadline`, D-060, M10-T9-AC28). Solo numeri, nessun nome di carta. |
@@ -359,6 +360,7 @@ Il server controlla ogni permesso. Il client mostra solo i dati che il server ma
 | Inserire un risultato | No | Solo nelle proprie partite, una volta | Sempre, anche per cambiarlo |
 | Collegare il canale del gruppo | Solo il proprietario del gruppo, se Discord gli dà il permesso; gli altri vedono stato e link (D-055) | Come membro | Come membro |
 | Cambiare il nome del gruppo | Solo il proprietario del gruppo (D-068) | Come membro | Come membro |
+| Eliminare il draft (D-077) | No | No | Sì, in ogni stato |
 
 Se l'admin gioca e il draft non è in `done`, `/pools` risponde `403`.
 

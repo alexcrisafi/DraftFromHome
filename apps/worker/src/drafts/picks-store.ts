@@ -116,22 +116,23 @@ export async function cardViews(
   });
 }
 
-// True when `error`, or one of its causes, is a UNIQUE constraint violation.
-function isUniqueViolation(error: unknown): boolean {
+// True when `error`, or one of its causes, has `text` in its message.
+function hasErrorText(error: unknown, text: string): boolean {
   for (let e: unknown = error; e instanceof Error; e = e.cause) {
-    if (e.message.includes("UNIQUE constraint failed")) {
+    if (e.message.includes(text)) {
       return true;
     }
   }
   return false;
 }
 
-export type CommitResult = "ok" | "conflict";
+export type CommitResult = "ok" | "conflict" | "gone";
 
 // Writes the rows of one decision in a single batch (design step 4). The same
 // batch sets the draft to done when the log holds every card of the draft,
 // counted in SQL, so the last of two racing picks still flips it (D-040).
-// A UNIQUE violation rolls the whole batch back: "conflict" (step 5).
+// A UNIQUE violation rolls the whole batch back: "conflict" (step 5). A
+// FOREIGN KEY failure means the draft was deleted meanwhile: "gone" (M10-T20).
 // `matchRows`, given with the last decision of a seat, are inserted after the
 // done update and only if the draft is done, so the pick that ends the draft
 // creates the matches (step 7, D-043).
@@ -185,8 +186,11 @@ export async function commitPick(
         : []),
     ]);
   } catch (error) {
-    if (isUniqueViolation(error)) {
+    if (hasErrorText(error, "UNIQUE constraint failed")) {
       return "conflict";
+    }
+    if (hasErrorText(error, "FOREIGN KEY constraint failed")) {
+      return "gone";
     }
     throw error;
   }
