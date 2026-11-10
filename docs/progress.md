@@ -76,7 +76,7 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M10-T23 | Anello del timer al tavolo | done | 5e739a2 | D-080, A-073. Anello ambra attorno alla sedia col pacchetto aperto, al posto dell'anello blu; via il tempo sotto la sedia e «X min rimasti» nel dettaglio. Superati M4-T3-AC3, M10-T10-AC1 e metà di M10-T9-AC28. |
 | M10-T24 | Via il filtro «Tipo» da «Le mie carte» | done | 3eca6b7 | D-081. Restano «Raggruppa» e «Ordina»; le carte salgono di 52 px. Superati M10-T18-AC2 e AC3. |
 | M10-T25 | Dopo il pick, al tavolo o alla lista | done | cb25f2a | D-082. Coda vuota: al tavolo; ultimo pick: alla lista; al tavolo «Il draft è finito!» e niente «Pick X di Y». |
-| M10-T26 | Timer proporzionale alle carte rimaste | todo | | D-083, dopo M10-T25. |
+| M10-T26 | Timer proporzionale alle carte rimaste | done | | D-083, A-078, DEV-021. 1 min per carta (max 15); la scelta obbligata la fa il server appena il pacchetto è primo in coda; barra e anello sul tempo del pacchetto. Migrazione 0007 (`deadline_at`). |
 | M10-T27 | Controlli di «Le mie carte» nella lista a draft finito | todo | | D-084. |
 | M10-T28 | Mazzo con schede Main / Side e quantità | todo | | D-085. |
 | M10-T29 | Replay solo a torneo finito | todo | | D-086. |

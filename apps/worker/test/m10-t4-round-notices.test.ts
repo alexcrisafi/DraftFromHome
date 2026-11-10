@@ -547,10 +547,17 @@ describe("M10-T4 pick done by everyone", () => {
 
     expect(await pickAndRead(f, 1), "seat 1, second decision").toEqual([]);
     expect(await pickAndRead(f, 2), "seat 2, second decision").toEqual([]);
-    const second = only(await pickAndRead(f, 0), "pick 2 of the decisions");
+    // M10-T26-AC2 (A-078): the decision that completes pick 2 leaves only
+    // 2-card packs, which the server picks at once: «pick 2», then the
+    // round message of those forced picks, in this order.
+    const sent = await pickAndRead(f, 0);
+    expect(sent.map(kindOf), "pick 2 of the decisions").toEqual([
+      "pick 2/1",
+      "round 2",
+    ]);
     // «pick 2», not «pick 4» (the cards 3–4).
-    expectPickDone(second, f, 2, 1);
-    expect(decisionsOf(await currentState(f))).toEqual([2, 2, 2]);
+    expectPickDone(at(sent, 0), f, 2, 1);
+    expect(decisionsOf(await currentState(f))).toEqual([3, 3, 3]);
   });
 });
 
@@ -785,11 +792,19 @@ describe("M10-T4 each message once", () => {
         (config.players * config.packsPerPlayer * config.packSize) /
         config.picksPerPass;
 
-      for (let k = 0; k < total; k += 1) {
+      // M10-T26-AC2: the last decision of every pack is forced and made by
+      // the server, so fewer calls than decisions play the whole draft.
+      let calls = 0;
+      while ((await currentState(f)).status !== "done") {
+        expect(calls, `${tag}: calls`).toBeLessThan(total);
         const seatNo = lastReadySeat(await currentState(f));
         const res = await postPick(f, seatNo);
-        expect(res.status, `${tag}: decision ${String(k + 1)}`).toBe(200);
+        calls += 1;
+        expect(res.status, `${tag}: call ${String(calls)}`).toBe(200);
       }
+      expect(calls, `${tag}: manual decisions`).toBe(
+        total - config.players * config.packsPerPlayer,
+      );
 
       expect(await draftStatus(f.draftId), tag).toBe("done");
       const sent = await newMessagesSince(hook, before);

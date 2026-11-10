@@ -143,6 +143,8 @@ type PlayerRow = {
   // DEV-015 (M10-T9, D-059).
   open_pick_no: number | null;
   opened_at: number | null;
+  // DEV-021 (M10-T26).
+  deadline_at: number | null;
 };
 
 type CubeCardRow = Record<string, unknown>;
@@ -552,6 +554,8 @@ describe("M4-T1 lobby", () => {
         // DEV-015 (M10-T9, D-059): no open pack timer.
         open_pick_no: null,
         opened_at: null,
+        // DEV-021 (M10-T26): no deadline either.
+        deadline_at: null,
       },
     ]);
     const joinedAt = rows[0]?.joined_at ?? 0;

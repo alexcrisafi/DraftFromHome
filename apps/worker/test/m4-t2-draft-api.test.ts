@@ -117,9 +117,13 @@ type PackBody =
     };
 
 // D-059 (M10-T9-AC28): every seat of /table also has the deadline of its
-// open pack, null when no timer is open.
+// open pack, null when no timer is open; M10-T26-AC3: and its total time
+// durationMs, null with it.
 type TableBody = Omit<TableView, "seats"> & {
-  seats: (TableView["seats"][number] & { deadline: number | null })[];
+  seats: (TableView["seats"][number] & {
+    deadline: number | null;
+    durationMs: number | null;
+  })[];
   me: { seatNo: number; info: InfoBar } | null;
   now: number;
 };
@@ -285,12 +289,13 @@ function expectedPack(f: Fixture, state: DraftState, seatNo: number): PackBody {
 }
 
 // D-059/DEV-015 (M10-T9-AC10): with a pack, /pack also has openedAt,
-// deadline and now. M4-T2 checks the rest; the timer fields are tested in
+// deadline and now, and durationMs (M10-T26-AC3). M4-T2 checks the rest; the timer fields are tested in
 // m10-t9-timer-api.test.ts.
 function withoutTimer(body: PackBody): PackBody {
   const copy: Record<string, unknown> = { ...body };
   delete copy.openedAt;
   delete copy.deadline;
+  delete copy.durationMs;
   delete copy.now;
   return copy as PackBody;
 }
@@ -306,11 +311,13 @@ function expectedPicked(state: DraftState, seatNo: number, seatPickNo: number) {
 }
 
 // /table without `now`. D-059 (M10-T9-AC28): each seat also has `deadline`,
-// the value in `deadlines` for a seat with its pack open, null otherwise.
+// the value in `deadlines` for a seat with its pack open, null otherwise,
+// and durationMs (M10-T26-AC3), the value in `durations` with a deadline.
 function expectedTable(
   state: DraftState,
   seatNo: number | null,
   deadlines: ReadonlyMap<number, number> = new Map(),
+  durations: ReadonlyMap<number, number> = new Map(),
 ): Omit<TableBody, "now"> {
   const view = tableView(state);
   return {
@@ -318,6 +325,7 @@ function expectedTable(
     seats: view.seats.map((seat) => ({
       ...seat,
       deadline: deadlines.get(seat.seatNo) ?? null,
+      durationMs: durations.get(seat.seatNo) ?? null,
     })),
     me:
       seatNo === null
@@ -767,10 +775,18 @@ describe("M4-T2 POST /picks", () => {
     const total = totalDecisions(DUO2);
     const served = new Set<number>();
 
-    for (let k = 0; k < total; k += 1) {
+    // M10-T26-AC2 (A-078): the last decision of every pack is forced and
+    // the server takes it itself, in its own batch, before answering. So
+    // the loop runs while the draft is running and plays only manual picks.
+    let k = 0;
+    let manual = 0;
+    for (;;) {
       const log = await dbLog(f);
       const state = stateOf(f, log);
-      expect(state.status).toBe("running");
+      if (state.status === "done") {
+        break;
+      }
+      expect(k, "a decision left to play").toBeLessThan(total);
       const seatNo = balancedSeat(state);
       const player = at(f.players, seatNo);
 
@@ -783,6 +799,9 @@ describe("M4-T2 POST /picks", () => {
         throw new Error(`seat ${String(seatNo)} should hold a pack`);
       }
       const shown = packBody.pack.cards.map((card) => card.cardIdx);
+      expect(shown.length, "a forced pack is never served").toBeGreaterThan(
+        DUO2.picksPerPass,
+      );
       shown.forEach((idx) => served.add(idx));
       // Varying choice: two cards counted from a moving offset.
       const first = k % (shown.length - 1);
@@ -791,43 +810,62 @@ describe("M4-T2 POST /picks", () => {
       const outcome = expectOk(
         applyPick(replayInput(f, log), { seatNo, ...request }, 0),
       );
-      const isLast = outcome.state.status === "done";
-      expect(isLast).toBe(k === total - 1);
 
       const spy = spyD1(env.DB);
       const before = Date.now();
       const res = await postPickVia(spy.db, player, f.draftId, request);
       const after = Date.now();
       const body = await okJson<unknown>(res, `pick ${String(k)}`);
+      const afterLog = await dbLog(f);
+      const afterState = stateOf(f, afterLog);
+      // queued counts the packs after the forced picks.
       expect(body, `pick ${String(k)}`).toStrictEqual(
-        expectedPicked(outcome.state, seatNo, request.seatPickNo),
+        expectedPicked(afterState, seatNo, request.seatPickNo),
       );
 
-      // The new rows: all fields as the engine built them.
+      // The new rows: first the manual decision as the engine built it,
+      // then only forced decisions (their pack had picksPerPass cards).
       const rows = await readPickRows(env.DB, f.draftId);
       const added = rows.slice(log.length);
-      expect(added.map(rowFields)).toEqual(
+      const own = added.slice(0, DUO2.picksPerPass);
+      expect(own.map(rowFields)).toEqual(
         outcome.rows.map((rec) => recordFields(f.draftId, rec)),
       );
-      expect(added.map((row) => row.slot)).toEqual([0, 1]);
+      expect(own.map((row) => row.slot)).toEqual([0, 1]);
+      const forcedRows = added.slice(DUO2.picksPerPass);
+      expect(forcedRows.length % DUO2.picksPerPass).toBe(0);
+      for (let i = 0; i < forcedRows.length; i += DUO2.picksPerPass) {
+        const prefix = rows
+          .slice(0, log.length + DUO2.picksPerPass + i)
+          .map(toPickRecord);
+        const decision = at(forcedRows, i);
+        const pack = at(stateOf(f, prefix).seats, decision.seat_no).queue[0];
+        expect(pack?.cards.length, "forced: the pack's last cards").toBe(
+          DUO2.picksPerPass,
+        );
+      }
       for (const row of added) {
         expectRecent(row.created_at, before, after);
       }
 
-      // Every insert into picks ran inside one and the same batch() call.
+      // Every insert into picks ran inside a batch() call: one for the
+      // manual decision and one per forced decision.
       const inserts = spy.calls.filter((c) => isPicksInsert(c.sql));
       expect(inserts.length, `pick ${String(k)} inserts`).toBeGreaterThan(0);
       expect(inserts.every((c) => c.batch !== null)).toBe(true);
       const batchIds = new Set(inserts.map((c) => c.batch));
-      expect(batchIds.size, `pick ${String(k)} batches`).toBe(1);
+      expect(batchIds.size, `pick ${String(k)} batches`).toBe(
+        1 + forcedRows.length / DUO2.picksPerPass,
+      );
 
       const draft = await draftRow(f.draftId);
-      if (isLast) {
-        const [batchId] = [...batchIds];
-        const sqls = spy.batches[batchId ?? -1] ?? [];
-        expect(sqls.some(isDraftsUpdate), "done update in the batch").toBe(
-          true,
-        );
+      if (afterState.status === "done") {
+        const lastBatch = inserts.at(-1)?.batch ?? -1;
+        const sqls = spy.batches[lastBatch] ?? [];
+        expect(
+          sqls.some(isDraftsUpdate),
+          "done update in the last decision's batch",
+        ).toBe(true);
         expect(draft.status).toBe("done");
         expect(draft.finished_at).not.toBeNull();
         expectRecent(draft.finished_at ?? 0, before, after);
@@ -835,7 +873,12 @@ describe("M4-T2 POST /picks", () => {
         expect(draft.status).toBe("running");
         expect(draft.finished_at).toBeNull();
       }
+      k += 1 + forcedRows.length / DUO2.picksPerPass;
+      manual += 1;
     }
+    expect(k).toBe(total);
+    // 2 rounds × 2 players: one forced decision per pack.
+    expect(manual).toBe(total - DUO2.players * DUO2.packsPerPlayer);
 
     // Not found cards were never served.
     for (const card of f.cards.filter((c) => c.imageUrl === null)) {

@@ -17,6 +17,7 @@ import type { UserEnv } from "../auth/require-user";
 import { runInBackground } from "../background";
 import { runAutopick, type AutopickResult } from "../drafts/autopick";
 import { engineErrorResponse } from "../drafts/engine-http";
+import { resolveForcedPicks } from "../drafts/forced";
 import { commitPick } from "../drafts/picks-store";
 import { loadPlay, pickedBody, seatPackBody } from "../drafts/play";
 import {
@@ -73,11 +74,18 @@ async function getTable(c: UserContext): Promise<Response> {
     const view = packView(state.value, seat.seatNo);
     const deadline =
       timer !== undefined && view.ok
-        ? timerOf(timer.openPickNo, timer.openedAt, view.value.seatPickNo, now)
+        ? timerOf(
+            timer.openPickNo,
+            timer.openedAt,
+            timer.deadlineAt,
+            view.value.seatPickNo,
+            now,
+          )
         : { state: "closed" as const };
     return {
       ...seat,
       deadline: deadline.state === "closed" ? null : deadline.deadline,
+      durationMs: deadline.state === "closed" ? null : deadline.durationMs,
     };
   });
   return c.json({ ...table, seats, me, now });
@@ -112,19 +120,35 @@ function autopickFailure(
   }
 }
 
-// The notices of a committed autopick, sent in the background after the
-// response; a webhook error never undoes the pick.
-function notifyAutopick(
+// The notices of a committed decision and of the forced decisions it
+// uncovered, in commit order, in ONE background task after the response; a
+// webhook error never undoes a pick. `first` is the triggering decision: an
+// autopick sends «tempo scaduto» first, a forced one never does.
+type Decision = { seatNo: number; seatPickNo: number };
+
+function notifyDecisions(
   c: UserContext,
   events: DraftEventsFactory,
   draft: Parameters<typeof autopickNotices>[1],
-  seatNo: number,
-  seatPickNo: number,
+  first: { decision: Decision; autopick: boolean } | null,
+  forced: readonly Decision[],
 ): void {
-  const decision = { seatNo, seatPickNo };
-  runInBackground(c, "autopick notices", () =>
-    events(c.env)(draft, () => autopickNotices(c.env.DB, draft, decision)),
-  );
+  if (first === null && forced.length === 0) {
+    return;
+  }
+  runInBackground(c, "pick notices", async () => {
+    const send = events(c.env);
+    if (first !== null) {
+      await send(draft, () =>
+        first.autopick
+          ? autopickNotices(c.env.DB, draft, first.decision)
+          : committedPickNotices(c.env.DB, draft, first.decision),
+      );
+    }
+    for (const decision of forced) {
+      await send(draft, () => committedPickNotices(c.env.DB, draft, decision));
+    }
+  });
 }
 
 // GET /drafts/:id/pack: the caller's head pack only. An expired pack is
@@ -156,8 +180,22 @@ async function packResponse(
   if (peeking) {
     return peekResponse(c, draft.id, state.value, seatNo);
   }
+  // A forced head left by a draft from before M10-T26 is picked first
+  // (AC4); the next head, if any, is then the one opened.
+  const forced = await resolveForcedPicks(
+    c.env.DB,
+    draft,
+    players,
+    Date.now(),
+    state.value,
+  );
+  if (forced === null) {
+    return c.json({ error: "not_found" }, 404);
+  }
+  notifyDecisions(c, events, draft, null, forced.decisions);
+  const current = forced.state;
   // Only a head pack is opened; without one nothing is written (D-059).
-  const view = packView(state.value, seatNo);
+  const view = packView(current, seatNo);
   if (!view.ok) {
     return engineErrorResponse(c, view.error);
   }
@@ -165,7 +203,14 @@ async function packResponse(
   const timer =
     view.value.pack === null
       ? ({ state: "closed" } as const)
-      : await openPack(c.env.DB, draft.id, seatNo, view.value.seatPickNo, now);
+      : await openPack(
+          c.env.DB,
+          draft.id,
+          seatNo,
+          view.value.seatPickNo,
+          now,
+          view.value.pack.cards.length,
+        );
   if (timer.state === "expired" && view.value.pack !== null) {
     const { seatPickNo } = view.value;
     const result = await runAutopick(
@@ -177,8 +222,18 @@ async function packResponse(
       now,
     );
     if (result.status === "ok") {
-      notifyAutopick(c, events, draft, seatNo, seatPickNo);
-      return c.json(pickedBody(result.state, seatNo, seatPickNo, true));
+      // Reload after our own commit: no stale state (DEV-021).
+      const after = await resolveForcedPicks(c.env.DB, draft, players, now);
+      notifyDecisions(
+        c,
+        events,
+        draft,
+        { decision: { seatNo, seatPickNo }, autopick: true },
+        after?.decisions ?? [],
+      );
+      return c.json(
+        pickedBody(after?.state ?? result.state, seatNo, seatPickNo, true),
+      );
     }
     if (result.status === "gone") {
       return c.json({ error: "not_found" }, 404);
@@ -192,7 +247,7 @@ async function packResponse(
     return c.json(pickedBody(after.value, seatNo, seatPickNo, false));
   }
   return c.json(
-    await seatPackBody(c.env.DB, draft.id, state.value, seatNo, timer, now),
+    await seatPackBody(c.env.DB, draft.id, current, seatNo, timer, now),
   );
 }
 
@@ -241,19 +296,29 @@ function postAutopick(events: DraftEventsFactory) {
       return body.response;
     }
     const { seatPickNo } = body.data;
+    const now = Date.now();
     const result = await runAutopick(
       c.env.DB,
       draft,
       players,
       seatNo,
       seatPickNo,
-      Date.now(),
+      now,
     );
     if (result.status !== "ok") {
       return autopickFailure(c, result);
     }
-    notifyAutopick(c, events, draft, seatNo, seatPickNo);
-    return c.json(pickedBody(result.state, seatNo, seatPickNo, true));
+    const after = await resolveForcedPicks(c.env.DB, draft, players, now);
+    notifyDecisions(
+      c,
+      events,
+      draft,
+      { decision: { seatNo, seatPickNo }, autopick: true },
+      after?.decisions ?? [],
+    );
+    return c.json(
+      pickedBody(after?.state ?? result.state, seatNo, seatPickNo, true),
+    );
   };
 }
 
@@ -293,15 +358,24 @@ function postPicks(events: DraftEventsFactory) {
     if (committed === "conflict") {
       return c.json({ error: "stale_pick", code: "STALE_PICK" }, 409);
     }
-    // Step 6: the notice of the decision, from its place in the log read
-    // after the commit (D-044, D-051).
-    const decision = { seatNo, seatPickNo: body.data.seatPickNo };
-    runInBackground(c, "pick notices", () =>
-      events(c.env)(draft, () =>
-        committedPickNotices(c.env.DB, draft, decision),
-      ),
+    // Forced picks the decision uncovered, each its own commit; the state is
+    // reloaded after our commit (M10-T26, DEV-021).
+    const after = await resolveForcedPicks(c.env.DB, draft, players, now);
+    // Step 6: the notices, ours first, then the forced ones, in one task
+    // (D-044, D-051).
+    notifyDecisions(
+      c,
+      events,
+      draft,
+      {
+        decision: { seatNo, seatPickNo: body.data.seatPickNo },
+        autopick: false,
+      },
+      after?.decisions ?? [],
     );
-    return c.json(pickedBody(state, seatNo, body.data.seatPickNo, false));
+    return c.json(
+      pickedBody(after?.state ?? state, seatNo, body.data.seatPickNo, false),
+    );
   };
 }
 

@@ -13,7 +13,8 @@ const FIRST_MIGRATION = "0001_init.sql";
 
 // Expected schema: design "Modello dati" plus DEV-001 (groups.webhook_status),
 // DEV-002 (group_invites.revoked_at), DEV-016 (drafts.name) and DEV-015
-// (cube_cards.elo, draft_players.open_pick_no and opened_at).
+// (cube_cards.elo, draft_players.open_pick_no and opened_at), DEV-021
+// (draft_players.deadline_at).
 const EXPECTED_TABLES: Readonly<Record<string, readonly string[]>> = {
   users: ["id", "discord_id", "username", "display_name", "avatar", "timezone"],
   sessions: ["id", "user_id", "expires_at"],
@@ -65,6 +66,8 @@ const EXPECTED_TABLES: Readonly<Record<string, readonly string[]>> = {
     // DEV-015 (M10-T9, D-059): the open pack timer, added by migration 0006.
     "open_pick_no",
     "opened_at",
+    // DEV-021 (M10-T26, D-083): the deadline of the open pack, migration 0007.
+    "deadline_at",
   ],
   cube_cards: [
     "draft_id",

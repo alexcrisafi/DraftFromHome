@@ -1,4 +1,4 @@
-import { PICK_TIMER_MS, applyPick, type PickRecord } from "@mtg-draft/engine";
+import { applyPick, pickTimerMs, type PickRecord } from "@mtg-draft/engine";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { AppDeps } from "../src/app";
@@ -20,6 +20,7 @@ import {
   readPickRows,
   type SeedCard,
 } from "./helpers/draft-seed";
+import { writeTimer } from "./helpers/timer-seed";
 import {
   DUO2,
   TRI,
@@ -66,7 +67,8 @@ import {
 const PREFIX = "m10t9pk";
 const MINUTE = 60_000;
 const CLOCK_SLACK_MS = 5_000;
-const RUNNING_AGO = 10 * MINUTE;
+// Inside the time of a 5-card pack (M10-T26: 5 minutes).
+const RUNNING_AGO = 3 * MINUTE;
 const EXPIRED_AGO = 16 * MINUTE;
 
 type OpenPackBody = {
@@ -78,6 +80,8 @@ type OpenPackBody = {
     cards: CardView[];
   };
   openedAt: number;
+  // M10-T26-AC3: the total time of the pack.
+  durationMs: number;
   deadline: number;
   now: number;
 };
@@ -186,11 +190,7 @@ async function setTimer(
   openPickNo: number | null,
   openedAt: number | null,
 ): Promise<void> {
-  await env.DB.prepare(
-    "UPDATE draft_players SET open_pick_no = ?, opened_at = ? WHERE draft_id = ? AND seat_no = ?",
-  )
-    .bind(openPickNo, openedAt, f.draftId, seatNo)
-    .run();
+  await writeTimer(env.DB, f.draftId, seatNo, openPickNo, openedAt);
 }
 
 // Every statement that writes, alone or in a batch.
@@ -278,8 +278,8 @@ describe("M10-T9 GET /pack?peek=1 does not open a pack", () => {
     });
     expect(await snapshot(f)).toEqual(before);
 
-    // The link (plain GET /pack) still opens it, with its 15 minutes from
-    // now: the peeks did not start the timer.
+    // The link (plain GET /pack) still opens it, with its time (one
+    // minute per card, M10-T26) from now: the peeks did not start the timer.
     const t0 = Date.now();
     const opened = await okJson<OpenPackBody>(
       await plainGet(player, f.draftId),
@@ -288,7 +288,9 @@ describe("M10-T9 GET /pack?peek=1 does not open a pack", () => {
     expect(opened.seatPickNo).toBe(1);
     expect(opened.openedAt).toBeGreaterThanOrEqual(t0);
     expect(opened.openedAt).toBeLessThanOrEqual(t1);
-    expect(opened.deadline).toBe(opened.openedAt + PICK_TIMER_MS);
+    expect(opened.deadline).toBe(
+      opened.openedAt + pickTimerMs(opened.pack.cards.length),
+    );
     expect(await timerRow(f, 0)).toEqual({
       open_pick_no: 1,
       opened_at: opened.openedAt,
@@ -324,7 +326,7 @@ describe("M10-T9 GET /pack?peek=1 on a running pack", () => {
   it("M10-T9-AC30: peek on an opened, running pack answers the same body as plain GET /pack and opened_at does not move", async () => {
     const f = await setupTwoPacksAtSeat0("running");
     const player = at(f.players, 0);
-    // Opened elsewhere ten minutes ago (another device).
+    // Opened elsewhere three minutes ago (another device).
     const openedAt = Date.now() - RUNNING_AGO;
     await setTimer(f, 0, 1, openedAt);
     const state = await dbState(f);
@@ -342,7 +344,14 @@ describe("M10-T9 GET /pack?peek=1 on a running pack", () => {
     );
     const t1 = Date.now();
     expect(Object.keys(body).sort()).toEqual(
-      ["deadline", "now", "openedAt", "pack", "seatPickNo"].sort(),
+      [
+        "deadline",
+        "durationMs",
+        "now",
+        "openedAt",
+        "pack",
+        "seatPickNo",
+      ].sort(),
     );
     expect(body).toStrictEqual({
       seatPickNo: 1,
@@ -354,7 +363,8 @@ describe("M10-T9 GET /pack?peek=1 on a running pack", () => {
         cards: pack.cards.map((cardIdx) => cardView(cardByIdx(f, cardIdx))),
       },
       openedAt,
-      deadline: openedAt + PICK_TIMER_MS,
+      deadline: openedAt + pickTimerMs(pack.cards.length),
+      durationMs: pickTimerMs(pack.cards.length),
       now: body.now,
     });
     expect(body.now).toBeGreaterThanOrEqual(t0);

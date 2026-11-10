@@ -160,7 +160,7 @@ export async function commitPick(
   // (M10-T9, DEV-015). open_pick_no stays.
   const closeTimer = db
     .prepare(
-      `UPDATE draft_players SET opened_at = NULL
+      `UPDATE draft_players SET opened_at = NULL, deadline_at = NULL
        WHERE draft_id = ? AND seat_no = ? AND open_pick_no = ?`,
     )
     .bind(draft.id, rows[0]?.seatNo ?? -1, rows[0]?.seatPickNo ?? -1);

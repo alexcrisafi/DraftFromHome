@@ -139,6 +139,8 @@ export const draftPlayers = sqliteTable(
     // Migration 0006 (M10-T9, D-059): the pack the player opened and when.
     openPickNo: integer("open_pick_no"),
     openedAt: integer("opened_at"),
+    // Migration 0007 (M10-T26, DEV-021): when the open pack's timer ends.
+    deadlineAt: integer("deadline_at"),
   },
   (t) => [
     primaryKey({ columns: [t.draftId, t.userId] }),
@@ -151,6 +153,10 @@ export const draftPlayers = sqliteTable(
     index("draft_players_open_timer_idx")
       .on(t.openedAt)
       .where(sql`${t.openedAt} IS NOT NULL`),
+    // Migration 0007 (M10-T26, DEV-021): the timers by deadline, for the cron.
+    index("draft_players_deadline_idx")
+      .on(t.deadlineAt)
+      .where(sql`${t.deadlineAt} IS NOT NULL`),
   ],
 );
 

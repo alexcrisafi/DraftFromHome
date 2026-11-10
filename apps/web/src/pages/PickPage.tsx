@@ -670,7 +670,7 @@ function PackView({
           />
         </div>
         {/* Below the back link, which stays at the top (M10-T15-AC15). */}
-        <PickTimerBar leftMs={leftMs} />
+        <PickTimerBar leftMs={leftMs} totalMs={body.durationMs} />
         <div className="pick-head-row">
           <h1 className="pick-title">{`Pacchetto ${pack.round} · Pick ${pack.pickNo}`}</h1>
           {!overview && (

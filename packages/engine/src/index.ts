@@ -45,5 +45,8 @@ export {
   AUTOPICK_DEFAULT_ELO,
   PICK_TIMER_MS,
   autopickChoice,
+  forcedPick,
+  pickTimerMs,
+  PICK_TIMER_PER_CARD_MS,
 } from "./autopick";
 export type { AutopickCard } from "./autopick";

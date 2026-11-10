@@ -572,13 +572,9 @@ describe("M10-T1 GET /api/me/drafts: waiting for", () => {
       from: await holderOf(s3),
     });
 
-    await pick(s3, draftId); // p2 → seat 0
-    expect((await homeItem(me, draftId)).state).toStrictEqual({
-      kind: "pick",
-      packs: 1,
-    });
-
-    await pick(me, draftId); // p2 empty: the caller finished round 1
+    // M10-T26-AC2 (A-078): p2 reaches seat 0 with its last card, which the
+    // server picks at once: the caller finished round 1 with this call.
+    await pick(s3, draftId); // p2 → seat 0, forced: empty
     // p0, p1, p3 are at seat 1 and empty before seat 0: the barrier.
     expect(await queues()).toStrictEqual([0, 3, 0, 0]);
     expect(await homeItem(me, draftId)).toMatchObject({
@@ -587,11 +583,9 @@ describe("M10-T1 GET /api/me/drafts: waiting for", () => {
     });
 
     await pick(s1, draftId); // p1 → seat 2
-    await pick(s1, draftId); // p0 → seat 2
-    await pick(s1, draftId); // p3 empty
-    await pick(s2, draftId); // p1 → seat 3
-    await pick(s2, draftId); // p0 empty
-    await pick(s3, draftId); // p1 empty: round 2 starts
+    await pick(s1, draftId); // p0 → seat 2; p3 (1 card) forced: empty
+    await pick(s2, draftId); // p1 → seat 3, forced there; p0 forced: empty
+    // p1's last card at seat 3 is forced too: round 2 starts.
     expect(await queues()).toStrictEqual([1, 1, 1, 1]);
 
     // Round 2 (to seat − 1): the nearest pack upstream is at seat 1.

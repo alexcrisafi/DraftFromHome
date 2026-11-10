@@ -8,6 +8,35 @@ export const AUTOPICK_COLOR_BONUS = 100;
 export const AUTOPICK_DEFAULT_ELO = 1200;
 /** Time to choose once the pack is open: 15 minutes (D-059). */
 export const PICK_TIMER_MS = 900000;
+/** One minute per card left in the pack (D-083). */
+export const PICK_TIMER_PER_CARD_MS = 60000;
+
+/**
+ * The time to choose from a pack of `cardsInPack` cards: 1 minute per card,
+ * at most PICK_TIMER_MS (D-083). Cards count, not picks.
+ */
+export function pickTimerMs(cardsInPack: number): number {
+  return Math.min(cardsInPack * PICK_TIMER_PER_CARD_MS, PICK_TIMER_MS);
+}
+
+/**
+ * The cards of a forced pick (D-083, A-078): the head pack of the seat when
+ * it holds no more cards than a pick takes, in pack order, ready for
+ * applyPick. Null with no head pack, a done draft or a seat outside the
+ * table. Pure.
+ */
+export function forcedPick(state: DraftState, seatNo: number): number[] | null {
+  const seat = Number.isInteger(seatNo) ? state.seats[seatNo] : undefined;
+  const head = seat?.queue[0];
+  if (
+    state.status === "done" ||
+    head === undefined ||
+    head.cards.length > state.config.picksPerPass
+  ) {
+    return null;
+  }
+  return [...head.cards];
+}
 
 const MAIN_COLORS = 2;
 const COLOR_ORDER = ["W", "U", "B", "R", "G"] as const;

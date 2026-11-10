@@ -362,14 +362,20 @@ function expectEveryPickHasN(
   result: FullDraftResult,
   config: FullDraftConfig,
 ): void {
+  // M10-T26-AC2 (A-078): the last decision of every pack (its last n cards)
+  // is forced and made by the server: never through the UI.
   const perPlayer = decisionsPerPlayer(config);
+  const perRound = config.packSize / config.picksPerPass;
+  const manual = Array.from({ length: perPlayer }, (_, i) => i + 1).filter(
+    (seatPickNo) => seatPickNo % perRound !== 0,
+  );
   for (const player of result.run.players) {
     const list = result.decisions.get(player.seatNo) ?? [];
-    expect(list, `picks of seat ${player.seatNo}`).toHaveLength(perPlayer);
+    expect(list, `picks of seat ${player.seatNo}`).toHaveLength(manual.length);
     expect(
       list.map((decision) => decision.seatPickNo),
       `seatPickNo of seat ${player.seatNo}`,
-    ).toEqual(Array.from({ length: perPlayer }, (_, i) => i + 1));
+    ).toEqual(manual);
     for (const decision of list) {
       expect(decision.cardIdxs).toHaveLength(config.picksPerPass);
     }
@@ -404,16 +410,21 @@ async function expectDraftDone(
     expect(table.me?.info.cardsTaken).toBe(cards);
   }
 
-  // The picked cards: packs × size per player, no card taken twice.
+  // The cards picked through the UI: all but the forced last n cards of
+  // each pack (M10-T26-AC2), no card taken twice. The pools are still full
+  // (cardsTaken above).
+  const manualCards = cards - config.packsPerPlayer * config.picksPerPass;
   const all: number[] = [];
   for (const player of run.players) {
     const picked = (result.decisions.get(player.seatNo) ?? []).flatMap(
       (decision) => decision.cardIdxs,
     );
-    expect(picked, `cards picked by seat ${player.seatNo}`).toHaveLength(cards);
+    expect(picked, `cards picked by seat ${player.seatNo}`).toHaveLength(
+      manualCards,
+    );
     all.push(...picked);
   }
-  expect(all).toHaveLength(config.players * cards);
+  expect(all).toHaveLength(config.players * manualCards);
   expect(new Set(all).size, "distinct cards across all players").toBe(
     all.length,
   );

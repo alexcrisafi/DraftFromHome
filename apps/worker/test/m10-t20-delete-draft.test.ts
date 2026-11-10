@@ -132,7 +132,7 @@ async function fillChildTables(f: PoolFixture): Promise<void> {
       "INSERT INTO deck_cards (draft_id, user_id, card_idx, zone) VALUES (?, ?, ?, 'main')",
     ).bind(f.draftId, player.userId, at(f.idxs, 0)),
     env.DB.prepare(
-      "UPDATE draft_players SET open_pick_no = 1, opened_at = ?, last_reminder_at = ? WHERE draft_id = ? AND seat_no = 0",
+      "UPDATE draft_players SET open_pick_no = 1, opened_at = ?1, deadline_at = ?1 + 300000, last_reminder_at = ?2 WHERE draft_id = ?3 AND seat_no = 0",
     ).bind(Date.now() - 2 * MINUTE, Date.now() - 60 * MINUTE, f.draftId),
   ]);
   if (f.status === "done") {

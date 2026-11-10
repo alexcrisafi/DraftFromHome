@@ -1,5 +1,6 @@
 import {
   applyPick,
+  pickTimerMs,
   type DraftConfig,
   type PickRecord,
 } from "@mtg-draft/engine";
@@ -32,6 +33,7 @@ import {
   testCube,
   type PickRow,
 } from "./helpers/draft-seed";
+import { writeTimer, CLEAR_ALL_TIMERS_SQL } from "./helpers/timer-seed";
 import {
   TRI,
   at,
@@ -72,13 +74,15 @@ import { DAY_HOUR, zoneWithLocalHour } from "./helpers/time-zones";
 // - runAutopicks(env, deps, now), with deps = {externalFetch, sleep?} as the
 //   reminders. This test loads it from src/drafts/autopick.ts, beside
 //   runAutopick (the plan does not name the module: this is the test's
-//   choice). It selects the expired open timers (opened_at <= now − 15 min)
-//   of running drafts, oldest opened_at first, LIMIT MAX_AUTOPICKS_PER_RUN
+//   choice). It selects the expired open timers
+//   of running drafts (M10-T26, DEV-021: deadline_at <= now, written on open
+//   as opened_at + one minute per card, at most 15), oldest first, LIMIT MAX_AUTOPICKS_PER_RUN
 //   (4, exported by src/config.ts). Each one goes through runAutopick and,
 //   when it commits, the «Tempo scaduto» message is sent and awaited in the
 //   same run. A timer row whose pack is already picked gets opened_at
 //   cleared, with no pick. An error on one draft does not stop the others.
-// - The selection reads only the partial index draft_players_open_timer_idx:
+// - The selection reads only a partial index of the open timers
+//   (draft_players_deadline_idx, DEV-021):
 //   no SCAN of draft_players, picks or cube_cards, rows_read <= 10.
 // - The reminder: «Hey <@a>, devi aprire il pacchetto nel draft **X**!» (one
 //   late seat) or «Hey <@a> <@b>, dovete aprire il pacchetto nel draft
@@ -98,7 +102,9 @@ const REMINDER_CRON = "0 * * * *";
 const TIMED_OUT = "Tempo scaduto per ";
 const DRAFT_NAME = "Cubo di Natale";
 const EXPIRED_AGO = 16 * MINUTE;
-const RUNNING_AGO = 5 * MINUTE;
+// Running: well inside the 5 minutes of a 5-card pack (M10-T26). The cron
+// selects on deadline_at (DEV-021), so these timers are never read.
+const RUNNING_AGO = 2 * MINUTE;
 
 type AutopickDeps = {
   externalFetch: ExternalFetch;
@@ -118,9 +124,7 @@ afterEach(async () => {
     env.DB.prepare(
       "UPDATE drafts SET status = 'done' WHERE status = 'running'",
     ),
-    env.DB.prepare(
-      "UPDATE draft_players SET opened_at = NULL WHERE opened_at IS NOT NULL",
-    ),
+    env.DB.prepare(CLEAR_ALL_TIMERS_SQL),
   ]);
 });
 
@@ -218,11 +222,7 @@ async function openTimer(
   seatPickNo: number,
   openedAt: number,
 ): Promise<void> {
-  const res = await env.DB.prepare(
-    "UPDATE draft_players SET open_pick_no = ?, opened_at = ? WHERE draft_id = ? AND seat_no = ?",
-  )
-    .bind(seatPickNo, openedAt, draftId, seatNo)
-    .run();
+  const res = await writeTimer(env.DB, draftId, seatNo, seatPickNo, openedAt);
   expect(res.meta.changes, "timer written").toBe(1);
 }
 
@@ -437,9 +437,9 @@ describe("M10-T9 scheduled handler", () => {
   it("M10-T9-AC18: */5 uses controller.scheduledTime, not the real clock", async () => {
     const now = Date.now();
     const f = await setupTimerDraft("ac18time");
-    // Opened 14 min before the real clock: expired only at a scheduledTime
-    // 2 min later.
-    await openTimer(f.draftId, 0, 1, now - 14 * MINUTE);
+    // A 5-card pack (5 minutes, M10-T26) opened 4 min before the real
+    // clock: expired only at a scheduledTime 2 min later.
+    await openTimer(f.draftId, 0, 1, now - 4 * MINUTE);
 
     await fireCron(AUTOPICK_CRON, now);
     expect(await decisionsOf(f, 0), "still running at now").toBe(0);
@@ -514,7 +514,7 @@ describe("M10-T9 autopick cron", () => {
     expect(await decisionsOf(f, 0)).toBe(0);
     expect((await timerOf(f.draftId, 0)).opened_at).toBe(now - RUNNING_AGO);
 
-    await runAutopicksAt(now - RUNNING_AGO + 15 * MINUTE);
+    await runAutopicksAt(now - RUNNING_AGO + pickTimerMs(TRI.packSize));
     expect(await decisionsOf(f, 0), "at the deadline").toBe(1);
   });
 
@@ -812,10 +812,12 @@ describe("M10-T9 autopick cron races", () => {
 type PlanRow = { detail: string };
 
 const READ_TABLES = /\b(draft_players|picks|cube_cards)\b/;
-// The only scan allowed on those tables: the partial index of the open
-// timers (it holds only the open timers).
+// The only scan allowed on those tables: a partial index of the open
+// timers (it holds only the open timers): since DEV-021 the one on
+// deadline_at, draft_players_deadline_idx (the old one on opened_at is still
+// accepted; rows_read keeps either honest).
 const OPEN_TIMER_INDEX_SCAN =
-  /^SCAN draft_players USING (COVERING )?INDEX draft_players_open_timer_idx\b/;
+  /^SCAN draft_players USING (COVERING )?INDEX draft_players_(open_timer|deadline)_idx\b/;
 
 function isSelect(sql: string): boolean {
   return /^\s*(with|select)\b/i.test(sql);
@@ -1104,7 +1106,7 @@ describe("M10-T9 reminders", () => {
   it("M10-T9-AC21: when every late seat has a running timer, no reminder goes out", async () => {
     const { draft, webhookId } = await reminderDraft("ac21allopen", DUO1);
     await openTimer(draft.draftId, 0, 1, NOW - RUNNING_AGO);
-    await openTimer(draft.draftId, 1, 1, NOW - 14 * MINUTE);
+    await openTimer(draft.draftId, 1, 1, NOW - 4 * MINUTE);
 
     expect(await remindersAfterRun(webhookId, NOW)).toEqual([]);
     expect(await lastReminders(draft.draftId)).toEqual([null, null]);

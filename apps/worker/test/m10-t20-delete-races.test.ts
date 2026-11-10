@@ -19,6 +19,7 @@ import {
   type StoredMessage,
 } from "./helpers/discord-channel";
 import { readPickRows } from "./helpers/draft-seed";
+import { writeTimer, CLEAR_ALL_TIMERS_SQL } from "./helpers/timer-seed";
 import {
   TRI,
   at,
@@ -96,9 +97,7 @@ afterEach(async () => {
     env.DB.prepare(
       "UPDATE drafts SET status = 'done' WHERE status = 'running'",
     ),
-    env.DB.prepare(
-      "UPDATE draft_players SET opened_at = NULL WHERE opened_at IS NOT NULL",
-    ),
+    env.DB.prepare(CLEAR_ALL_TIMERS_SQL),
   ]);
 });
 
@@ -122,11 +121,7 @@ async function openTimer(
   seatPickNo: number,
   openedAt: number,
 ): Promise<void> {
-  const res = await env.DB.prepare(
-    "UPDATE draft_players SET open_pick_no = ?, opened_at = ? WHERE draft_id = ? AND seat_no = ?",
-  )
-    .bind(seatPickNo, openedAt, draftId, seatNo)
-    .run();
+  const res = await writeTimer(env.DB, draftId, seatNo, seatPickNo, openedAt);
   expect(res.meta.changes, "timer written").toBe(1);
 }
 

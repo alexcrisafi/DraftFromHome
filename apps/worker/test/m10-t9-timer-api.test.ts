@@ -1,6 +1,7 @@
 import {
   applyPick,
   PICK_TIMER_MS,
+  pickTimerMs,
   type DraftConfig,
   type DraftState,
   type PickRecord,
@@ -20,6 +21,7 @@ import {
   type PickRow,
   type SeedCard,
 } from "./helpers/draft-seed";
+import { writeTimer } from "./helpers/timer-seed";
 import {
   DUO2,
   TRI,
@@ -54,7 +56,8 @@ import { NIGHT_HOUR, zoneWithLocalHour } from "./helpers/time-zones";
 //   (guarded UPDATE: open_pick_no IS NULL OR open_pick_no < k, and no pick
 //   with seat_pick_no = k).
 // - With a pack the body also has openedAt, deadline = openedAt +
-//   PICK_TIMER_MS and now (server time). {pack: null} stays as it is.
+//   pickTimerMs(cards in the pack) (M10-T26), durationMs and now (server
+//   time). {pack: null} stays as it is.
 // - POST /picks answers {pack: null, picked: {seatPickNo, autopicked: false},
 //   queued} (field names from the b1 plan; the card only says the answer has
 //   no cards of the next pack and tells how many packs wait in the seat's
@@ -65,7 +68,7 @@ import { NIGHT_HOUR, zoneWithLocalHour } from "./helpers/time-zones";
 // The server uses the real clock: time is moved by writing opened_at in the
 // local D1, never by waiting. Parts b2 (autopick on expired packs) and c
 // (cron) are not tested here, so every opened_at written by these tests is
-// less than PICK_TIMER_MS in the past.
+// less than the time of its pack in the past (M10-T26: one minute per card).
 //
 // D1 is isolated per file, not per test (D-019): every fixture has its own
 // tag in the user names.
@@ -74,8 +77,9 @@ const PREFIX = "m10t9b";
 const MINUTE = 60_000;
 // Slack for timestamps taken around a request.
 const CLOCK_SLACK_MS = 5_000;
-// A time moved back by the test: well inside the 15 minutes.
-const TEN_MINUTES = 10 * MINUTE;
+// A time moved back by the test: well inside the time of a 4- or 5-card
+// pack (M10-T26: 4 or 5 minutes).
+const RUNNING_AGO = 3 * MINUTE;
 
 type PackView = {
   round: number;
@@ -89,6 +93,8 @@ type OpenPackBody = {
   pack: PackView;
   openedAt: number;
   deadline: number;
+  // M10-T26-AC3: the total time of the pack.
+  durationMs: number;
   now: number;
 };
 
@@ -238,11 +244,7 @@ async function setTimer(
   openPickNo: number | null,
   openedAt: number | null,
 ): Promise<void> {
-  await env.DB.prepare(
-    "UPDATE draft_players SET open_pick_no = ?, opened_at = ? WHERE draft_id = ? AND seat_no = ?",
-  )
-    .bind(openPickNo, openedAt, f.draftId, seatNo)
-    .run();
+  await writeTimer(env.DB, f.draftId, seatNo, openPickNo, openedAt);
 }
 
 async function setTimeZone(user: TestUser, timeZone: string): Promise<void> {
@@ -412,14 +414,14 @@ describe("M10-T9 GET /pack opens the pack", () => {
     }
     expect(await timerRow(f, 0)).toEqual(row);
 
-    // Ten minutes later (written in D1): a reread still keeps it.
-    const tenMinutesAgo = Date.now() - TEN_MINUTES;
-    await setTimer(f, 0, 1, tenMinutesAgo);
+    // Three minutes later (written in D1): a reread still keeps it.
+    const openedAgo = Date.now() - RUNNING_AGO;
+    await setTimer(f, 0, 1, openedAgo);
     const late = await openPack(laptop, f.draftId);
-    expect(late.openedAt).toBe(tenMinutesAgo);
+    expect(late.openedAt).toBe(openedAgo);
     expect(await timerRow(f, 0)).toEqual({
       open_pick_no: 1,
-      opened_at: tenMinutesAgo,
+      opened_at: openedAgo,
     });
   });
 
@@ -487,7 +489,7 @@ describe("M10-T9 GET /pack opens the pack", () => {
       await insertPickRows(real, f.draftId, pickRows);
       await real
         .prepare(
-          "UPDATE draft_players SET opened_at = NULL WHERE draft_id = ? AND seat_no = ?",
+          "UPDATE draft_players SET opened_at = NULL, deadline_at = NULL WHERE draft_id = ? AND seat_no = ?",
         )
         .bind(f.draftId, 0)
         .run();
@@ -526,7 +528,7 @@ describe("M10-T9 GET /pack opens the pack", () => {
 // ---- AC10 --------------------------------------------------------------------
 
 describe("M10-T9 /pack response", () => {
-  it("M10-T9-AC10: with a pack GET /pack adds openedAt, deadline = openedAt + PICK_TIMER_MS and now; the rest is as in M4-T2", async () => {
+  it("M10-T9-AC10: with a pack GET /pack adds openedAt, deadline = openedAt + pickTimerMs(cards) and now; the rest is as in M4-T2", async () => {
     const f = await setup("ac10_shape", TRI, { decisions: TRI.players });
     const state = await dbState(f);
     const player = at(f.players, 1);
@@ -539,23 +541,33 @@ describe("M10-T9 /pack response", () => {
       throw new Error("seat 1 should hold a pack");
     }
     expect(Object.keys(body).sort()).toEqual(
-      ["deadline", "now", "openedAt", "pack", "seatPickNo"].sort(),
+      [
+        "deadline",
+        "durationMs",
+        "now",
+        "openedAt",
+        "pack",
+        "seatPickNo",
+      ].sort(),
     );
     expect(body).toStrictEqual({
       ...expectedPackPart(f, state, 1),
       openedAt: body.openedAt,
-      deadline: body.openedAt + PICK_TIMER_MS,
+      deadline: body.openedAt + pickTimerMs(body.pack.cards.length),
+      durationMs: pickTimerMs(body.pack.cards.length),
       now: body.now,
     });
+    expect(body.pack.cards).toHaveLength(4);
+    expect(body.deadline - body.openedAt).toBe(4 * MINUTE);
     expect(PICK_TIMER_MS).toBe(15 * MINUTE);
     expectRecent(body.openedAt, before, after);
     expectRecent(body.now, before, after);
     expect(body.now).toBeGreaterThanOrEqual(body.openedAt);
     expect((await timerRow(f, 1)).opened_at).toBe(body.openedAt);
 
-    // Ten minutes later: openedAt and deadline from D1, now from the
+    // Three minutes later: openedAt and deadline from D1, now from the
     // server clock.
-    const openedAt = Date.now() - TEN_MINUTES;
+    const openedAt = Date.now() - RUNNING_AGO;
     await setTimer(f, 1, 2, openedAt);
     const before2 = Date.now();
     const later = await openPack(player, f.draftId);
@@ -563,13 +575,16 @@ describe("M10-T9 /pack response", () => {
     expect(later).toStrictEqual({
       ...expectedPackPart(f, state, 1),
       openedAt,
-      deadline: openedAt + PICK_TIMER_MS,
+      deadline: openedAt + 4 * MINUTE,
+      durationMs: 4 * MINUTE,
       now: later.now,
     });
     expect(later.now).toBeGreaterThanOrEqual(before2);
     expect(later.now).toBeLessThanOrEqual(after2);
-    expect(later.deadline - later.now).toBeLessThanOrEqual(5 * MINUTE);
-    expect(later.deadline - later.now).toBeGreaterThan(4 * MINUTE);
+    expect(later.deadline - later.now).toBeLessThanOrEqual(1 * MINUTE);
+    expect(later.deadline - later.now).toBeGreaterThan(
+      1 * MINUTE - CLOCK_SLACK_MS,
+    );
   });
 
   it("M10-T9-AC10: {pack: null} is unchanged without a pack: a waiting seat and a done draft", async () => {
@@ -596,8 +611,8 @@ describe("M10-T9 POST /picks does not open the next pack", () => {
     const player = at(f.players, 0);
     const opened = await openPack(player, f.draftId);
     expect(opened.seatPickNo).toBe(1);
-    // Opened ten minutes ago: a pick before the deadline.
-    await setTimer(f, 0, 1, Date.now() - TEN_MINUTES);
+    // Opened three minutes ago: a pick before the deadline.
+    await setTimer(f, 0, 1, Date.now() - RUNNING_AGO);
 
     const log = await dbLog(f);
     const request = {
@@ -638,14 +653,16 @@ describe("M10-T9 POST /picks does not open the next pack", () => {
     ).toBe(true);
     expect(await timerRow(f, 0)).toEqual({ open_pick_no: 1, opened_at: null });
 
-    // The next pack gets its own 15 minutes from GET /pack.
+    // The next pack gets its own time (one minute per card) from GET /pack.
     const before = Date.now();
     const next = await openPack(player, f.draftId);
     const after = Date.now();
     expect(next.seatPickNo).toBe(2);
     expect(next.openedAt).toBeGreaterThanOrEqual(before);
     expect(next.openedAt).toBeLessThanOrEqual(after);
-    expect(next.deadline).toBe(next.openedAt + PICK_TIMER_MS);
+    expect(next.deadline).toBe(
+      next.openedAt + pickTimerMs(next.pack.cards.length),
+    );
     expect(await timerRow(f, 0)).toEqual({
       open_pick_no: 2,
       opened_at: next.openedAt,
@@ -669,19 +686,28 @@ describe("M10-T9 POST /picks does not open the next pack", () => {
     });
     expectNoCards(body, f.cards, "first pick");
 
-    // The last decision of a pick-2 draft.
+    // The last manual decision of a pick-2 draft (M10-T26-AC2: the last 2
+    // cards of every pack are forced and picked by the server, which then
+    // ends the draft). 9 decisions played: seat 1 holds its 4-card pack.
     const total = totalDecisions(DUO2);
-    const last = await setup("ac11_last", DUO2, { decisions: total - 1 });
+    const last = await setup("ac11_last", DUO2, {
+      decisions: total - DUO2.players - 1,
+    });
     const lastState = await dbState(last);
-    const seatNo = lastState.seats.findIndex((seat) => seat.queue.length > 0);
+    const seatNo = lastState.seats.findIndex(
+      (seat) => (seat.queue[0]?.cards.length ?? 0) > DUO2.picksPerPass,
+    );
     expect(seatNo).toBeGreaterThanOrEqual(0);
     const opened = await openPack(at(last.players, seatNo), last.draftId);
-    const seatPickNo = total / DUO2.players;
+    const seatPickNo = total / DUO2.players - 1;
     expect(opened.seatPickNo).toBe(seatPickNo);
+    const chosen = opened.pack.cards
+      .slice(0, DUO2.picksPerPass)
+      .map((card) => card.cardIdx);
     const lastBody = await okJson<PickedBody>(
       await postPick(at(last.players, seatNo), last.draftId, {
         seatPickNo,
-        cardIdxs: opened.pack.cards.map((card) => card.cardIdx),
+        cardIdxs: chosen,
       }),
     );
     expect(lastBody).toStrictEqual({
@@ -704,17 +730,17 @@ describe("M10-T9 POST /picks does not open the next pack", () => {
     const opened = await openPack(player, f.draftId);
     expect(typeof opened.openedAt, "openedAt at night").toBe("number");
     expect(typeof opened.deadline, "deadline at night").toBe("number");
-    expect(opened.deadline).toBe(opened.openedAt + PICK_TIMER_MS);
+    expect(opened.deadline).toBe(opened.openedAt + 5 * MINUTE);
     expect(await timerRow(f, 0)).toEqual({
       open_pick_no: 1,
       opened_at: opened.openedAt,
     });
 
-    // Ten minutes later, still at night: five minutes left.
-    const openedAt = Date.now() - TEN_MINUTES;
+    // Three minutes later, still at night: two minutes left (5-card pack).
+    const openedAt = Date.now() - RUNNING_AGO;
     await setTimer(f, 0, 1, openedAt);
     const later = await openPack(player, f.draftId);
-    expect(later.deadline).toBe(openedAt + PICK_TIMER_MS);
-    expect(later.deadline - later.now).toBeLessThanOrEqual(5 * MINUTE);
+    expect(later.deadline).toBe(openedAt + 5 * MINUTE);
+    expect(later.deadline - later.now).toBeLessThanOrEqual(2 * MINUTE);
   });
 });

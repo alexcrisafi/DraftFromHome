@@ -99,8 +99,12 @@ async function seedOnePickFromTheEnd(
   prefix: string,
 ): Promise<{ run: RunningDraft; last: SeededPlayer }> {
   const run = await seed(page, openContext, prefix, TINY);
+  // The manual decisions only (M10-T26-AC2, A-078): the last card of every
+  // pack is picked by the server, so the last manual pick, and the forced
+  // picks after it, end the draft.
   const total =
-    (TINY.players * TINY.packsPerPlayer * TINY.packSize) / TINY.picksPerPass;
+    (TINY.players * TINY.packsPerPlayer * TINY.packSize) / TINY.picksPerPass -
+    TINY.players * TINY.packsPerPlayer;
   let made = 0;
   while (made < total - 1) {
     let picked = false;
@@ -204,11 +208,22 @@ async function screensSeen(page: Page): Promise<Seen> {
 
 // ---- Server time and the autopick ---------------------------------------
 
-type FakeTimer = { serverNow: number; deadline: number; override: unknown };
+// durationMs: the pack's time (M10-T26), 15 min here.
+type FakeTimer = {
+  serverNow: number;
+  deadline: number;
+  durationMs: number;
+  override: unknown;
+};
 
 function fakeTimerWithLeft(leftMs: number): FakeTimer {
   const serverNow = Date.now();
-  return { serverNow, deadline: serverNow + leftMs, override: undefined };
+  return {
+    serverNow,
+    deadline: serverNow + leftMs,
+    durationMs: PICK_TIMER_MS,
+    override: undefined,
+  };
 }
 
 // Routes are never removed (see m10-t9-pick-timer): after each test every
@@ -271,8 +286,9 @@ async function fakePackTimer(page: Page, fake: FakeTimer): Promise<void> {
       response,
       json: {
         ...body,
-        openedAt: fake.deadline - PICK_TIMER_MS,
+        openedAt: fake.deadline - fake.durationMs,
         deadline: fake.deadline,
+        durationMs: fake.durationMs,
         now: fake.serverNow,
       },
     });

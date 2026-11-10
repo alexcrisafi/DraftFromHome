@@ -1,4 +1,4 @@
-import { PICK_TIMER_MS, type DraftConfig } from "@mtg-draft/engine";
+import { pickTimerMs, type DraftConfig } from "@mtg-draft/engine";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { TestUser } from "./helpers/auth";
@@ -12,6 +12,7 @@ import {
   type CardView,
   type PoolFixture,
 } from "./helpers/pool-fixture";
+import { writeTimer } from "./helpers/timer-seed";
 
 // Acceptance tests for M10-T9 part d, server side of M10-T9-AC28: GET /table
 // gives, for every seat with its pack open, the deadline of that pack, never
@@ -21,7 +22,8 @@ import {
 // scadenza»): every seat of GET /table has `deadline: number | null`.
 // - The seat's head pack is open (draft_players.open_pick_no = the seat's
 //   next seatPickNo and opened_at NOT NULL): deadline = opened_at +
-//   PICK_TIMER_MS, the same value GET /pack gave to the player.
+//   pickTimerMs(cards of that pack) (M10-T26), the same value GET /pack
+//   gave to the player.
 // - Otherwise (never opened, picked, a timer left over from a pack already
 //   picked, no pack): null.
 // - The body never holds the cards of the open pack.
@@ -110,11 +112,7 @@ async function setTimer(
   openPickNo: number | null,
   openedAt: number | null,
 ): Promise<void> {
-  await env.DB.prepare(
-    "UPDATE draft_players SET open_pick_no = ?, opened_at = ? WHERE draft_id = ? AND seat_no = ?",
-  )
-    .bind(openPickNo, openedAt, f.draftId, seatNo)
-    .run();
+  await writeTimer(env.DB, f.draftId, seatNo, openPickNo, openedAt);
 }
 
 function expectNoCardsOf(body: unknown, cards: readonly CardView[]): void {
@@ -126,7 +124,7 @@ function expectNoCardsOf(body: unknown, cards: readonly CardView[]): void {
 }
 
 describe("M10-T9-AC28 deadline of the open pack on GET /table", () => {
-  it("M10-T9-AC28: a seat with its pack open has deadline = openedAt + PICK_TIMER_MS, the deadline of GET /pack; the seats without an open pack have null", async () => {
+  it("M10-T9-AC28: a seat with its pack open has deadline = openedAt + pickTimerMs(cards), the deadline of GET /pack; the seats without an open pack have null", async () => {
     const f = await setup("open");
     const opener = at(f.players, 0);
     const before = await getTable(at(f.players, 1), f.draftId);
@@ -138,7 +136,9 @@ describe("M10-T9-AC28 deadline of the open pack on GET /table", () => {
     }
 
     const opened = await openPack(opener, f.draftId);
-    expect(opened.deadline).toBe(opened.openedAt + PICK_TIMER_MS);
+    expect(opened.deadline).toBe(
+      opened.openedAt + pickTimerMs(opened.pack.cards.length),
+    );
 
     // Seen by another player, by the opener and by the member without a
     // seat: the same deadline for seat 0, null for the others.
@@ -203,13 +203,16 @@ describe("M10-T9-AC28 deadline of the open pack on GET /table", () => {
 
   it("M10-T9-AC28: the deadline follows opened_at of the server, for every seat that opened its pack", async () => {
     const f = await setup("several");
-    const openedAt = Date.now() - 4 * MINUTE;
-    // Seats 0 and 2 opened their first pack four minutes ago.
+    const openedAt = Date.now() - 3 * MINUTE;
+    // Seats 0 and 2 opened their first pack (5 cards: 5 minutes, M10-T26)
+    // three minutes ago.
     await setTimer(f, 0, 1, openedAt);
     await setTimer(f, 2, 1, openedAt + 1000);
     const table = await getTable(f.member, f.draftId);
-    expect(deadlineOf(table, 0)).toBe(openedAt + PICK_TIMER_MS);
+    expect(deadlineOf(table, 0)).toBe(openedAt + pickTimerMs(TRI.packSize));
     expect(deadlineOf(table, 1)).toBeNull();
-    expect(deadlineOf(table, 2)).toBe(openedAt + 1000 + PICK_TIMER_MS);
+    expect(deadlineOf(table, 2)).toBe(
+      openedAt + 1000 + pickTimerMs(TRI.packSize),
+    );
   });
 });

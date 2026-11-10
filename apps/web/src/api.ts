@@ -390,6 +390,8 @@ export type TableSeat = {
   // Deadline of the open head pack (server time, ms), null without one
   // (M10-T9-AC28).
   deadline: number | null;
+  // Total time of that pack's timer (M10-T26-AC3), null without a timer.
+  durationMs: number | null;
 };
 
 // The info bar of the caller's seat (A-011, A-017).
@@ -457,6 +459,8 @@ export type PackResponse =
       // The timer of the open pack, server clock (M10-T9, D-059).
       openedAt: number;
       deadline: number;
+      // Total time of this pack: deadline - openedAt (M10-T26-AC3).
+      durationMs: number;
       now: number;
     };
 

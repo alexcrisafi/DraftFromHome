@@ -163,28 +163,41 @@ async function expectFreshMatches(f: PoolFixture): Promise<MatchRow[]> {
 
 describe("M7-T1 matches at the end of the draft", () => {
   it("M7-T1-AC4: the last pick creates the n(n−1)/2 round-robin matches in its batch; earlier picks create none", async () => {
+    // M10-T26-AC2 (A-078): the last card of every pack is picked by the
+    // server, so the last manual pick is the second to last of a pack and
+    // the forced picks that follow it end the draft. 14 decisions played:
+    // seats 2 and 3 still have one manual pick each.
     const total = totalDecisions(QUAD);
-    const f = await setup("ac4_last", QUAD, { decisions: total - 2 });
+    const f = await setup("ac4_last", QUAD, {
+      decisions: total - QUAD.players - 2,
+    });
+    const manualSeats = (state: DraftState): number[] =>
+      litSeats(state).filter(
+        (seatNo) =>
+          (at(state.seats, seatNo).queue[0]?.cards.length ?? 0) >
+          QUAD.picksPerPass,
+      );
 
     // A pick that does not end the draft.
     const before = await dbState(f);
-    const first = at(litSeats(before), 0);
+    expect(manualSeats(before), "two manual picks left").toHaveLength(2);
+    const first = at(manualSeats(before), 0);
     await okJson(
       await postPick(
         at(f.players, first),
         f.draftId,
         pickBody(f, before, first),
       ),
-      "second to last pick",
+      "second to last manual pick",
     );
     expect(await matchCount(f.draftId)).toBe(0);
     expect(await draftStatus(f.draftId)).toBe("running");
 
-    // The last pick, through a D1 spy.
+    // The last manual pick, through a D1 spy.
     const state = await dbState(f);
-    const lit = litSeats(state);
-    expect(lit, "one seat holds the last card").toHaveLength(1);
-    const last = at(lit, 0);
+    const manual = manualSeats(state);
+    expect(manual, "one seat holds the last manual pick").toHaveLength(1);
+    const last = at(manual, 0);
     const spy = spyD1(env.DB);
     const res = await postPickVia(
       spy.db,
@@ -201,10 +214,17 @@ describe("M7-T1 matches at the end of the draft", () => {
     expect(await draftStatus(f.draftId)).toBe("done");
 
     await expectFreshMatches(f);
+    // One batch for the manual pick, then one per forced pick. Every last
+    // decision of a seat carries the matches insert, which only writes when
+    // its batch ends the draft (D-043): the batch of the last pick has it,
+    // and expectFreshMatches checked they were written exactly once.
     const pickBatches = spy.batches.filter((sqls) => sqls.some(isPicksInsert));
-    expect(pickBatches, "one batch writes the pick").toHaveLength(1);
     expect(
-      at(pickBatches, 0).some(isMatchesInsert),
+      pickBatches.length,
+      "the manual pick and the forced ones",
+    ).toBeGreaterThan(1);
+    expect(
+      at(pickBatches, pickBatches.length - 1).some(isMatchesInsert),
       "the matches are written in the batch of the last pick",
     ).toBe(true);
   });

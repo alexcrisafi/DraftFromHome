@@ -101,19 +101,24 @@ function seatState(wait: SeatWait | null, queueLength: number): string {
   return queueLength > 0 ? `${turn}, ${queuePhrase(queueLength)}` : turn;
 }
 
-// The amber ring around an avatar (M10-T23, D-080): full with 15 minutes
-// left, empties clockwise from 12 o'clock; nothing at zero or without a timer.
+// The amber ring around an avatar (M10-T23, D-080): full at the start of
+// its pack's time (D-083), empties clockwise from 12 o'clock; nothing at zero or without a timer.
 function seatRing(
   seat: TableSeat,
   now: number,
   startedAt: number,
   perfNow: number,
 ): ReactElement | null {
-  if (seat.deadline === null || seat.deadline <= now) {
+  if (
+    seat.deadline === null ||
+    seat.durationMs === null ||
+    seat.deadline <= now
+  ) {
     return null;
   }
   const ratio = timerRatio(
     remainingMs({ deadline: seat.deadline, now }, startedAt, perfNow),
+    seat.durationMs,
   );
   if (ratio <= 0) {
     return null;

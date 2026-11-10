@@ -852,6 +852,15 @@ D-089 (supera D-063 sulla propria sedia, M10-T10-AC2–AC4, M10-T13-AC6–AC9; a
 - M10-T31-AC7: le sedie tengono il nome accessibile di M10-T10-AC5 e M10-T13-AC5. Il fumetto è nascosto agli screen reader (`aria-hidden`); le sedie non hanno `aria-expanded` né `aria-controls`.
 - M10-T31-AC8: con il tavolo (draft in corso e finito) sotto il titolo non c'è più il chip dello stato («In corso», «Finito»). In preparazione e in lobby il chip resta. La pagina del gruppo non cambia.
 
+### M10-T26 Timer proporzionale alle carte rimaste
+
+D-083 (cambia i 15 minuti fissi di D-059, M10-T9), A-078. Dipende da: M10-T9, M10-T23. Test: unit, int, e2e.
+
+- M10-T26-AC1: quando il giocatore apre un pacchetto, la scadenza è `openedAt + min(15, carte nel pacchetto) × 1 minuto`: 15 carte → 15 min, 5 → 5 min, 2 → 2 min. Con pick 2 contano le carte, non i pick. La regola è una funzione pura nel motore o in shared.
+- M10-T26-AC2: una scelta obbligata (nel pacchetto in testa alla coda restano tante carte quante se ne prendono, `≤ picks_per_pass`) la fa il server da solo, appena il pacchetto diventa il primo della coda, senza aspettare che il giocatore lo apra (A-078). Vale anche a catena: alla fine di un round tutte le ultime carte vanno a posto da sole. Nessun messaggio «l'app ha scelto per te» per una scelta obbligata; i messaggi del draft (pick completato da tutti, nuovo round, fine) restano.
+- M10-T26-AC3: la barra del pick e l'anello al tavolo partono pieni e si svuotano sul tempo di quel pacchetto: `GET /pack` e `GET /table` danno anche la durata totale del timer, e il riempimento è il tempo rimasto diviso la durata.
+- M10-T26-AC4: autopick a zero, scadenza «morbida» (A-058), promemoria e cron restano come in M10-T9, con la nuova durata. Un draft creato prima resta valido.
+
 ### M10-T14 Nome del draft
 
 Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messaggi nel canale; DEV-016. Dipende da: M3-T2, M10-T1, M10-T3, M10-T8. Test: unit, int, e2e.

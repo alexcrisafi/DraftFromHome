@@ -33,8 +33,9 @@ import {
 //     <circle … fill="none" stroke="#c2610a" pathLength="100"
 //             stroke-dasharray="<ratio × 100> 100" />
 //   </svg>
-//   One circle only, no grey track. ratio = timerRatio(left) of
-//   apps/web/src/pick-timer.ts (left / 15 min, clamped to [0, 1]); left =
+//   One circle only, no grey track. ratio = timerRatio(left, durationMs) of
+//   apps/web/src/pick-timer.ts (left / the seat's durationMs of GET /table,
+//   M10-T26; 15 min in the M10-T23 tests; clamped to [0, 1]); left =
 //   (deadline − now) of the latest GET /table minus the monotonic time since
 //   that answer (performance.now), never the phone's clock (D-041). The page
 //   ticks every second on its own: no extra GET /table. At zero, or with
@@ -140,10 +141,18 @@ type FakeTable = {
   deadlines: Map<number, number | null>;
   // Age of the head pack per lit seat; DEFAULT_AGE_MS when missing.
   ages: Map<number, number>;
+  // Total time of the open pack per seat (durationMs, M10-T26); 15 min
+  // when missing and the seat has a deadline.
+  durations: Map<number, number>;
 };
 
 function fakeTable(): FakeTable {
-  return { serverNow: SERVER_NOW, deadlines: new Map(), ages: new Map() };
+  return {
+    serverNow: SERVER_NOW,
+    deadlines: new Map(),
+    ages: new Map(),
+    durations: new Map(),
+  };
 }
 
 // Routes are never removed (see m10-t9-pick-timer): after each test every
@@ -194,7 +203,11 @@ async function rewriteTable(page: Page, fake: FakeTable): Promise<void> {
         !seat.lit || seat.headArrivedAt === null
           ? seat.headArrivedAt
           : now - age;
-      return { ...seat, headArrivedAt, deadline };
+      const durationMs =
+        deadline === null
+          ? null
+          : (fake.durations.get(seat.seatNo) ?? PICK_TIMER_MS);
+      return { ...seat, headArrivedAt, deadline, durationMs };
     });
     await route.fulfill({ response, json: { ...body, now, seats } });
   });
@@ -752,6 +765,50 @@ test.describe("M10-T23 decorative ring on the server clock", () => {
     }
     await view.screenshot({
       path: "test-results/m10-t23-ac4-eight-rings.png",
+      fullPage: true,
+    });
+  });
+});
+
+// ---- M10-T26: the ring over the pack's own time ------------------------------
+
+test.describe("M10-T26 ring over the time of that pack", () => {
+  test("M10-T26-AC3: the ring fills with the time left over the seat's durationMs of GET /table: 1 of 2 minutes is half, 2 of 2 is full, 1 of 4 is a quarter", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seedPlayers(page, openContext, "m10t26_ring", 3);
+    const viewer = playerAt(run, 0);
+    const half = playerAt(run, 1);
+    const quarter = playerAt(run, 2);
+    const view = viewer.page;
+    const fake = fakeTable();
+    fake.deadlines = new Map([
+      [viewer.seatNo, SERVER_NOW + 2 * MINUTE_MS],
+      [half.seatNo, SERVER_NOW + MINUTE_MS],
+      [quarter.seatNo, SERVER_NOW + MINUTE_MS],
+    ]);
+    fake.durations = new Map([
+      [viewer.seatNo, 2 * MINUTE_MS],
+      [half.seatNo, 2 * MINUTE_MS],
+      [quarter.seatNo, 4 * MINUTE_MS],
+    ]);
+    await rewriteTable(view, fake);
+    await installClock(view, SERVER_NOW - 2 * DAY_MS);
+
+    await openTable(view, run.draftId);
+    await expectFilled(seatOf(view, viewer.seatNo), 100, "2 of 2 minutes");
+    await expectFilled(seatOf(view, half.seatNo), 50, "1 of 2 minutes");
+    await expectFilled(seatOf(view, quarter.seatNo), 25, "1 of 4 minutes");
+
+    // 30 s later, on its own: 1.5 of 2, 0.5 of 2, 0.5 of 4.
+    await advance(view, fake, 30 * SECOND_MS);
+    await expectFilled(seatOf(view, viewer.seatNo), 75, "1.5 of 2 minutes");
+    await expectFilled(seatOf(view, half.seatNo), 25, "0.5 of 2 minutes");
+    await expectFilled(seatOf(view, quarter.seatNo), 12.5, "0.5 of 4 minutes");
+
+    await view.screenshot({
+      path: "test-results/m10-t26-ac3-rings.png",
       fullPage: true,
     });
   });

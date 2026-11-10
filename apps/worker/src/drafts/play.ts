@@ -79,6 +79,8 @@ export type SeatPackBody =
       // The timer of the open pack (M10-T9-AC10).
       openedAt: number;
       deadline: number;
+      // The total time of this pack, deadline - openedAt (M10-T26-AC3).
+      durationMs: number;
       now: number;
     };
 
@@ -119,6 +121,7 @@ export async function seatPackBody(
     },
     openedAt: timer.openedAt,
     deadline: timer.deadline,
+    durationMs: timer.durationMs,
     now,
   };
 }

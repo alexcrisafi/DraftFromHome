@@ -2,6 +2,7 @@ import {
   applyPick,
   autopickChoice,
   PICK_TIMER_MS,
+  pickTimerMs,
   type AutopickCard,
   type DraftConfig,
   type PickRecord,
@@ -42,6 +43,7 @@ import {
   type PickRow,
   type SeedCard,
 } from "./helpers/draft-seed";
+import { writeTimer } from "./helpers/timer-seed";
 import {
   DUO2,
   TRI,
@@ -95,15 +97,17 @@ import { DAY_HOUR, NIGHT_HOUR, zoneWithLocalHour } from "./helpers/time-zones";
 //   notices of M10-T4, silent at night; a failed webhook keeps the pick.
 //
 // The server uses the real clock: time is moved by writing opened_at in the
-// local D1 (now − 16 min for an expired pack, now − 14 min for a running
-// one), never by waiting. D1 and the Discord fake's message list are shared
-// by the whole file (D-019): every fixture has its own tag and webhook.
+// local D1 (now − 16 min for an expired pack, now − 4 min for a running
+// 5-card one, M10-T26), never by waiting. D1 and the Discord fake's message
+// list are shared by the whole file (D-019): every fixture has its own tag
+// and webhook.
 
 const PREFIX = "m10t9ap";
 const MINUTE = 60_000;
 const CLOCK_SLACK_MS = 5_000;
 const EXPIRED_AGO = 16 * MINUTE;
-const RUNNING_AGO = 14 * MINUTE;
+// 1 minute before the deadline of a 5-card pack (M10-T26: 5 minutes).
+const RUNNING_AGO = 4 * MINUTE;
 const SUPPRESS_NOTIFICATIONS = 4096;
 const AUTOPICK_TEXT = "Tempo scaduto per ";
 const DRAFT_NAME = "Cubo di Natale";
@@ -377,11 +381,7 @@ async function setTimer(
   openPickNo: number | null,
   openedAt: number | null,
 ): Promise<void> {
-  await env.DB.prepare(
-    "UPDATE draft_players SET open_pick_no = ?, opened_at = ? WHERE draft_id = ? AND seat_no = ?",
-  )
-    .bind(openPickNo, openedAt, f.draftId, seatNo)
-    .run();
+  await writeTimer(env.DB, f.draftId, seatNo, openPickNo, openedAt);
 }
 
 // Opens the pack `seatPickNo` of the seat 16 minutes ago: expired.
@@ -578,7 +578,7 @@ describe("M10-T9 POST /autopick", () => {
     };
     expect(body).toStrictEqual({
       error: "timer_not_expired",
-      deadline: openedAt + PICK_TIMER_MS,
+      deadline: openedAt + pickTimerMs(TRI.packSize),
       now: body.now,
     });
     expect(body.now).toBeGreaterThanOrEqual(t0);
@@ -823,14 +823,16 @@ describe("M10-T9 GET /pack with an expired pack", () => {
     // The next pack is not opened by this read.
     expect(await timerRow(f, 0)).toEqual({ open_pick_no: 1, opened_at: null });
 
-    // The next read opens pack 2 with its own 15 minutes.
+    // The next read opens pack 2 with its own time (one minute per card).
     const t0 = Date.now();
     const next = await okJson<OpenPackBody>(
       await getPack(at(f.players, 0), f.draftId),
     );
     expect(next.seatPickNo).toBe(2);
     expectRecent(next.openedAt, t0, Date.now());
-    expect(next.deadline).toBe(next.openedAt + PICK_TIMER_MS);
+    expect(next.deadline).toBe(
+      next.openedAt + pickTimerMs(next.pack.cards.length),
+    );
   });
 
   it("M10-T9-AC13: the last pack of a seat: GET /pack autopicks and answers queued 0", async () => {

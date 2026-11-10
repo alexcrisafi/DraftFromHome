@@ -19,7 +19,8 @@ import {
 //
 // Server contract (parts b1, b2, c):
 // - GET /pack opens the head pack and adds openedAt, deadline (openedAt +
-//   15 min) and now (server time). With an open and expired pack it
+//   one minute per card, at most 15: M10-T26), durationMs and now (server
+//   time). With an open and expired pack it
 //   autopicks and answers like a pick.
 // - POST /picks and POST /autopick answer {pack: null, picked: {seatPickNo,
 //   autopicked}, queued}: no cards of the next pack.
@@ -29,12 +30,14 @@ import {
 // UI contract (texts in Italian), page /d/<id>/pick:
 // - With a pack, at the top of the page (above «Pacchetto r · Pick p» and
 //   the grid), a bar: role="progressbar", aria-label «Tempo per scegliere»,
-//   aria-valuemin 0, aria-valuemax 15, aria-valuenow = minutes left (rounded
+//   aria-valuemin 0, aria-valuemax = the pack's minutes (15 with the faked
+//   timer, M10-T26), aria-valuenow = minutes left (rounded
 //   up), aria-valuetext = the visible text: «Hai ancora X minuti», «Hai
 //   ancora 1 minuto», at zero «Tempo scaduto: l'app sceglie per te…». The
 //   progressbar element is the track; inside it the amber fill,
 //   [data-testid="pick-timer-fill"], anchored left: its width over the
-//   track's is the time left over 15 minutes, so it shrinks from the right.
+//   track's is the time left over the pack's time (durationMs, M10-T26), so it
+//   shrinks from the right.
 //   Its colour is its computed background-color (amber: hue 25°–50°).
 // - The time comes from deadline − now of the server and the time elapsed
 //   since the answer, never from the phone's clock.
@@ -288,13 +291,18 @@ async function expectFillAnchoredLeft(page: Page): Promise<void> {
   expect(fill.x + fill.width).toBeLessThanOrEqual(track.x + track.width + 1);
 }
 
-// The bar's text, aria-valuenow and aria-valuetext for `minutes` left.
-async function expectBarAt(page: Page, minutes: number): Promise<void> {
+// The bar's text, aria-valuenow and aria-valuetext for `minutes` left;
+// aria-valuemax is the pack's minutes (`max`, M10-T26).
+async function expectBarAt(
+  page: Page,
+  minutes: number,
+  max = 15,
+): Promise<void> {
   const text = timerText(minutes);
   const bar = timerBar(page);
   await expect(bar).toBeVisible();
   await expect(bar).toHaveAttribute("aria-valuemin", "0");
-  await expect(bar).toHaveAttribute("aria-valuemax", "15");
+  await expect(bar).toHaveAttribute("aria-valuemax", String(max));
   await expect(bar).toHaveAttribute("aria-valuenow", String(minutes));
   await expect(bar).toHaveAttribute("aria-valuetext", text);
   await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
@@ -509,17 +517,24 @@ async function scrollGrid(page: Page, to: "top" | "bottom"): Promise<void> {
 // ---- Server time: GET /pack rewritten ---------------------------------------
 
 // The timer the page receives on GET /pack: `now` is serverNow, `deadline`
-// is deadline (openedAt = deadline − 15 min). With `override` set, GET /pack
+// is deadline, `durationMs` the pack's time (default 15 min, M10-T26) and
+// openedAt = deadline − durationMs. With `override` set, GET /pack
 // answers that body instead (after a real pick, an autopick, …).
 type FakeTimer = {
   serverNow: number;
   deadline: number;
+  durationMs: number;
   override: unknown;
 };
 
 function fakeTimerWithLeft(leftMs: number): FakeTimer {
   const serverNow = Date.now();
-  return { serverNow, deadline: serverNow + leftMs, override: undefined };
+  return {
+    serverNow,
+    deadline: serverNow + leftMs,
+    durationMs: PICK_TIMER_MS,
+    override: undefined,
+  };
 }
 
 // Routes of this spec at the end of a test. They are never removed: a
@@ -592,8 +607,9 @@ async function fakePackTimer(page: Page, fake: FakeTimer): Promise<void> {
       response,
       json: {
         ...body,
-        openedAt: fake.deadline - PICK_TIMER_MS,
+        openedAt: fake.deadline - fake.durationMs,
         deadline: fake.deadline,
+        durationMs: fake.durationMs,
         now: fake.serverNow,
       },
     });
@@ -1155,7 +1171,7 @@ async function expectNextPackState(page: Page, queued: number): Promise<void> {
 }
 
 test.describe("M10-T9 next pack", () => {
-  test("M10-T9-AC25: after «Conferma» with a pack in the queue «Hai un altro pacchetto (1 in coda).» and «Apri il prossimo pacchetto», no cards and no GET /pack until the tap; the tap opens it with 15 minutes", async ({
+  test("M10-T9-AC25: after «Conferma» with a pack in the queue «Hai un altro pacchetto (1 in coda).» and «Apri il prossimo pacchetto», no cards and no GET /pack until the tap; the tap opens it with a full timer (M10-T26: 4 minutes for 4 cards)", async ({
     page,
     openContext,
   }) => {
@@ -1166,7 +1182,7 @@ test.describe("M10-T9 next pack", () => {
     await installClock(view);
 
     await openPick(view, run.draftId);
-    await expectBarAt(view, 15);
+    await expectBarAt(view, 5, 5);
     await selectFromGrid(view, 0);
     const answered = view.waitForResponse(
       (response) =>
@@ -1192,7 +1208,7 @@ test.describe("M10-T9 next pack", () => {
     );
 
     // The tap opens the pack: pick 2, its 4 cards, nothing selected, a full
-    // timer.
+    // timer of 4 minutes (one per card, M10-T26).
     await view.clock.resume();
     const opened = view.waitForResponse(
       (response) =>
@@ -1206,13 +1222,13 @@ test.describe("M10-T9 next pack", () => {
       now: number;
     };
     expect(body.seatPickNo).toBe(2);
-    expect(body.deadline - body.now).toBeGreaterThan(PICK_TIMER_MS - MINUTE_MS);
+    expect(body.deadline - body.now).toBeGreaterThan(4 * MINUTE_MS - MINUTE_MS);
     await expect(headerText(view, 1, 2)).toBeVisible();
     await expect(gridItems(view)).toHaveCount(4);
     await expect(view.locator('main button[data-selected="true"]')).toHaveCount(
       0,
     );
-    await expectBarAt(view, 15);
+    await expectBarAt(view, 4, 4);
     await expect(nextPackButton(view)).toHaveCount(0);
   });
 
@@ -1345,7 +1361,7 @@ test.describe("M10-T9 next pack", () => {
       await view.waitForURL(`**/d/${run.draftId}/pick`);
     });
     await expect(gridItems(view)).toHaveCount(5);
-    await expectBarAt(view, 15);
+    await expectBarAt(view, 5, 5);
     expect(packReads.requests.length).toBeGreaterThan(0);
     await expect(nextPackButton(view)).toHaveCount(0);
 
@@ -1357,7 +1373,7 @@ test.describe("M10-T9 next pack", () => {
       await view.waitForURL(`**/d/${run.draftId}/pick`);
     });
     await expect(gridItems(view)).toHaveCount(5);
-    await expectBarAt(view, 15);
+    await expectBarAt(view, 5, 5);
     expect(packReads.requests.length).toBeGreaterThan(reads);
     await expect(nextPackButton(view)).toHaveCount(0);
   });
@@ -1386,7 +1402,7 @@ async function pastAPoll(page: Page, draftId: string): Promise<void> {
 }
 
 // The tap on «Apri il prossimo pacchetto»: one plain GET /pack (no peek)
-// that opens pick `pick` with its cards and a full timer.
+// that opens pick `pick` with its cards and a full timer: one minute per card (M10-T26).
 async function tapOpensPick(
   page: Page,
   seen: Seen,
@@ -1398,7 +1414,7 @@ async function tapOpensPick(
   await nextPackButton(page).click();
   await expect(headerText(page, 1, pick)).toBeVisible();
   await expect(gridItems(page)).toHaveCount(cards);
-  await expectBarAt(page, 15);
+  await expectBarAt(page, cards, cards);
   const reads = seen.requests.slice(from);
   expect(reads.length, "the tap reads the pack").toBeGreaterThan(0);
   expect(searchOf(at(reads, 0)), "the tap opens the pack: no peek").toBe("");
@@ -1417,7 +1433,7 @@ test.describe("M10-T9 no pack opens without a tap (D-076)", () => {
     await installClock(view);
 
     await openPick(view, run.draftId);
-    await expectBarAt(view, 15);
+    await expectBarAt(view, 5, 5);
     // Pick 1 made from another device; this page still shows it.
     await pickViaApi(view, run.draftId);
     expect(await seatDeadline(view, run.draftId, player.seatNo)).toBeNull();
@@ -1586,7 +1602,7 @@ test.describe("M10-T9 no pack opens without a tap (D-076)", () => {
     await openPick(view, run.draftId);
     await expect(headerText(view, 1, 1)).toBeVisible();
     await expect(gridItems(view)).toHaveCount(5);
-    await expectBarAt(view, 15);
+    await expectBarAt(view, 5, 5);
     await expect(nextPackButton(view)).toHaveCount(0);
     expect(packReads.requests.length).toBeGreaterThan(0);
     expect(
@@ -2116,8 +2132,12 @@ async function seedOnePickFromTheEnd(
   prefix: string,
 ): Promise<{ run: RunningDraft; last: SeededPlayer }> {
   const run = await seed(page, openContext, prefix, TINY);
+  // The manual decisions only (M10-T26-AC2, A-078): the last card of every
+  // pack is picked by the server, so the last manual pick, and the forced
+  // picks after it, end the draft.
   const total =
-    (TINY.players * TINY.packsPerPlayer * TINY.packSize) / TINY.picksPerPass;
+    (TINY.players * TINY.packsPerPlayer * TINY.packSize) / TINY.picksPerPass -
+    TINY.players * TINY.packsPerPlayer;
   let made = 0;
   while (made < total - 1) {
     let picked = false;
@@ -2414,3 +2434,75 @@ test.describe("M10-T9 layout at 390×844", () => {
 // The UI part of M10-T9-AC28 («X min rimasti per scegliere» in the seat
 // detail) is struck by D-080: see m10-t23-seat-timer-ring. The deadline of
 // GET /table stays covered by the worker integration tests.
+
+// ---- M10-T26: the bar over the pack's own time --------------------------------
+
+test.describe("M10-T26 bar over the time of that pack", () => {
+  test("M10-T26-AC3: with durationMs 5 min and 2.5 min left the bar is half full, aria-valuemax 5; it empties over those 5 minutes", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t26_bar_half", SMALL);
+    const view = playerAt(run, 0).page;
+    const fake = fakeTimerWithLeft(2.5 * MINUTE_MS);
+    fake.durationMs = 5 * MINUTE_MS;
+    await fakePackTimer(view, fake);
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await expectBarAt(view, 3, 5);
+    await expectFillRatio(view, 0.5, "2.5 of 5 minutes");
+    await expectFillAnchoredLeft(view);
+
+    await advance(view, fake, MINUTE_MS);
+    await expectBarAt(view, 2, 5);
+    await expectFillRatio(view, 0.3, "1.5 of 5 minutes");
+
+    await view.screenshot({ path: "test-results/m10-t26-ac3-bar.png" });
+  });
+
+  test("M10-T26-AC3: a 2-minute pack starts full: aria-valuemax 2, «Hai ancora 2 minuti», fill 1", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t26_bar_full", SMALL);
+    const view = playerAt(run, 0).page;
+    const fake = fakeTimerWithLeft(2 * MINUTE_MS);
+    fake.durationMs = 2 * MINUTE_MS;
+    await fakePackTimer(view, fake);
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await expectBarAt(view, 2, 2);
+    await expectFillRatio(view, 1, "2 of 2 minutes");
+
+    await advance(view, fake, MINUTE_MS);
+    await expectBarAt(view, 1, 2);
+    await expectFillRatio(view, 0.5, "1 of 2 minutes");
+  });
+
+  test("M10-T26-AC3: from the real server, a 5-card pack opens with a full bar of 5 minutes", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t26_bar_real", SMALL);
+    const view = playerAt(run, 0).page;
+    await installClock(view);
+
+    const opened = view.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        pathnameOf(response.url()) === `/api/drafts/${run.draftId}/pack`,
+    );
+    await openPick(view, run.draftId);
+    const body = (await (await opened).json()) as {
+      openedAt: number;
+      deadline: number;
+      durationMs?: number;
+    };
+    expect(body.durationMs).toBe(5 * MINUTE_MS);
+    expect(body.deadline - body.openedAt).toBe(5 * MINUTE_MS);
+    await expectBarAt(view, 5, 5);
+    await expectFillRatio(view, 1, "at the opening", 0.05);
+  });
+});

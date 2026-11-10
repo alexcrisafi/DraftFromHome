@@ -7,7 +7,6 @@ import {
   autopickChoice,
   replay,
   type AutopickCard,
-  PICK_TIMER_MS,
   type DraftState,
 } from "@mtg-draft/engine";
 import { and, eq, inArray } from "drizzle-orm";
@@ -18,9 +17,10 @@ import { cubeCards, draftPlayers, drafts } from "../db/schema";
 import type { ExternalFetch } from "../externals";
 import { newMatchRows } from "../matches/schedule";
 import type { Sleep } from "../discord/webhook-client";
-import { autopickNotices } from "../notify/draft-events";
+import { autopickNotices, committedPickNotices } from "../notify/draft-events";
 import { discordDraftEvents } from "../notify/draft-notifier";
 import { listDraftPlayers, type Draft, type DraftPlayer } from "./store";
+import { resolveForcedPicks } from "./forced";
 import { commitPick } from "./picks-store";
 import { DraftGoneError, loadPlay } from "./play";
 import { timerOf } from "./timer-store";
@@ -94,6 +94,7 @@ export async function runAutopick(
     .select({
       openPickNo: draftPlayers.openPickNo,
       openedAt: draftPlayers.openedAt,
+      deadlineAt: draftPlayers.deadlineAt,
     })
     .from(draftPlayers)
     .where(
@@ -130,6 +131,7 @@ export async function runAutopick(
   const timer = timerOf(
     row?.openPickNo ?? null,
     row?.openedAt ?? null,
+    row?.deadlineAt ?? null,
     seatPickNo,
     now,
   );
@@ -187,7 +189,7 @@ type ExpiredTimer = {
 async function clearTimer(db: D1Database, timer: ExpiredTimer): Promise<void> {
   await db
     .prepare(
-      `UPDATE draft_players SET opened_at = NULL
+      `UPDATE draft_players SET opened_at = NULL, deadline_at = NULL
        WHERE draft_id = ?1 AND seat_no = ?2 AND opened_at = ?3`,
     )
     .bind(timer.draft_id, timer.seat_no, timer.opened_at)
@@ -215,11 +217,11 @@ export async function runAutopicks(
     `SELECT dp.draft_id, dp.seat_no, dp.open_pick_no, dp.opened_at
      FROM draft_players dp
      JOIN drafts d ON d.id = dp.draft_id AND d.status = 'running'
-     WHERE dp.opened_at IS NOT NULL AND dp.opened_at <= ?1
-     ORDER BY dp.opened_at
+     WHERE dp.deadline_at IS NOT NULL AND dp.deadline_at <= ?1
+     ORDER BY dp.deadline_at
      LIMIT ?2`,
   )
-    .bind(now - PICK_TIMER_MS, AUTOPICK_WINDOW)
+    .bind(now, AUTOPICK_WINDOW)
     .all<ExpiredTimer>();
   const events = discordDraftEvents(() => deps.externalFetch, deps.sleep)(env);
   // The draft and its players, read once per draft.
@@ -268,7 +270,12 @@ export async function runAutopicks(
         now,
       );
       if (result.status === "ok") {
+        // State reloaded after our commit (DEV-021); one chain of notices.
+        const forced = await resolveForcedPicks(env.DB, draft, players, now);
         await events(draft, () => autopickNotices(env.DB, draft, decision));
+        for (const next of forced?.decisions ?? []) {
+          await events(draft, () => committedPickNotices(env.DB, draft, next));
+        }
       } else if (
         result.status === "stale" ||
         result.status === "no_pack" ||
