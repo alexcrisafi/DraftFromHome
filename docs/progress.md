@@ -78,7 +78,7 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M10-T25 | Dopo il pick, al tavolo o alla lista | done | cb25f2a | D-082. Coda vuota: al tavolo; ultimo pick: alla lista; al tavolo «Il draft è finito!» e niente «Pick X di Y». |
 | M10-T26 | Timer proporzionale alle carte rimaste | done | 1b16dc0 | D-083, A-078, DEV-021. 1 min per carta (max 15); la scelta obbligata la fa il server appena il pacchetto è primo in coda; barra e anello sul tempo del pacchetto. Migrazione 0007 (`deadline_at`). |
 | M10-T27 | Controlli di «Le mie carte» nella lista a draft finito | done | 066f7ec | D-084. «Le tue carte» ha Vista, Raggruppa e Ordina come durante il draft (componente comune); «Copia lista» copia l'ordine dello schermo. |
-| M10-T28 | Mazzo con schede Main / Side e quantità | done | | D-085. Schede «Main (N)» / «Side (N)»; un tocco sposta una copia; righe «2x Nome»; terre base nel main. |
+| M10-T28 | Mazzo con schede Main / Side e quantità | done | 1aa29cc | D-085. Schede «Main (N)» / «Side (N)»; un tocco sposta una copia; righe «2x Nome»; terre base nel main. |
 | M10-T29 | Replay solo a torneo finito | done | fe4dbf5 | D-086. A draft finito ognuno vede i propri pick; tutti a torneo finito (tutte le partite con un risultato, «non giocata» compresa). |
 | M10-T30 | Contapunti delle partite | todo (v2) | | D-087. Rimandato alla v2 (Alex, 10/11: la prossima settimana). |
 | M10-T31 | Tavolo: solo avatar, fumetto al tocco, via lo stato | done | 9341b2f | D-089, A-075, A-076. Sedie senza nome; tocco su un avatar apre un fumetto (nome e turno, «Tu» per sé) che si chiude da solo dopo 4 s; via il dettaglio sotto il tavolo e il chip dello stato col tavolo. |
