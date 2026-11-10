@@ -1668,3 +1668,62 @@ html:has(dialog[open]) {
   line-height: 1;
   cursor: pointer;
 }
+
+/* --- M10-T18 filter and sort of «Le mie carte» --- */
+/* One line; a long row scrolls by itself, never the page. */
+.filter-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filter-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* The type row fades at the right edge, so a cut chip shows it scrolls;
+   the end padding lets the last chip leave the fade. */
+.filter-row:not(.sort-row) {
+  --filter-fade: 48px;
+  padding-inline-end: var(--filter-fade);
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - var(--filter-fade)),
+    transparent
+  );
+}
+
+.sort-row {
+  gap: var(--space-2);
+}
+
+.sort-label {
+  flex: none;
+  font-size: var(--font-sm);
+}
+
+.filter-button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.filter-button {
+  min-height: var(--touch-min);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-button[aria-pressed="true"] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+}

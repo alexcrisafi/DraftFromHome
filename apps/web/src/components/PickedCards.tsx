@@ -3,10 +3,18 @@
 // over the current page: the caller's pool from GET /pool, ordered by colour
 // and cost (A-023), as a grid of images (D-024: the same rules as the pick)
 // or as a compact list with name and cost. The X «Chiudi le mie carte»
-// (D-073) and Esc close it; the page behind keeps its state.
+// (D-073) and Esc close it; the page behind keeps its state. A row of type
+// filters and the «A–Z» / «Costo» sort work in both views and reset when
+// the dialog closes (D-072, A-068).
 import { useEffect, useId, useRef, useState } from "react";
 import { getPool, isApiError } from "../api";
-import { sortPool } from "../pool-sort";
+import {
+  CARD_TYPE_FILTERS,
+  cardTypes,
+  typeCounts,
+  type CardType,
+} from "../card-types";
+import { sortByCost, sortByName, sortPool } from "../pool-sort";
 import { useExpireOnLoadError } from "../session";
 import { useLoad } from "../use-load";
 import { CardImage } from "./CardImage";
@@ -35,6 +43,15 @@ export function MyCardsButton({
 }
 
 type PickedView = "grid" | "list";
+type PickedSort = "default" | "name" | "cost";
+
+const SORT_OPTIONS: readonly {
+  sort: Exclude<PickedSort, "default">;
+  label: string;
+}[] = [
+  { sort: "name", label: "A–Z" },
+  { sort: "cost", label: "Costo" },
+];
 
 // Rendered only while open: every open loads the pool again.
 export function PickedCardsDialog({
@@ -47,6 +64,8 @@ export function PickedCardsDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [view, setView] = useState<PickedView>("grid");
+  const [filter, setFilter] = useState<CardType | "all">("all");
+  const [sort, setSort] = useState<PickedSort>("default");
   const pool = useLoad(`picked:${draftId}`, () => getPool(draftId));
   useExpireOnLoadError(pool.status === "error" ? pool.error : undefined);
 
@@ -96,6 +115,45 @@ export function PickedCardsDialog({
         </div>
       </div>
       <div className="picked-body">
+        {pool.status === "ok" && pool.data.length > 0 ? (
+          <>
+            <div role="group" aria-label="Tipo" className="filter-row">
+              {typeFilterButtons(pool.data).map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="filter-button"
+                  aria-pressed={filter === key}
+                  onClick={() => setFilter(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div
+              role="group"
+              aria-label="Ordine"
+              className="filter-row sort-row"
+            >
+              <span className="muted sort-label" aria-hidden="true">
+                Ordina:
+              </span>
+              {SORT_OPTIONS.map((option) => (
+                <button
+                  key={option.sort}
+                  type="button"
+                  className="filter-button"
+                  aria-pressed={sort === option.sort}
+                  onClick={() =>
+                    setSort(sort === option.sort ? "default" : option.sort)
+                  }
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
         {pool.status === "loading" ||
         (pool.status === "error" && isApiError(pool.error, 401)) ? (
           <p className="muted">Caricamento…</p>
@@ -106,41 +164,91 @@ export function PickedCardsDialog({
         ) : pool.data.length === 0 ? (
           <p className="muted">Nessuna carta scelta finora.</p>
         ) : (
-          sortPool(pool.data).map((section) => {
-            const headingId = `${titleId}-${section.group}`;
-            return (
-              <section
-                key={section.group}
-                className="stack"
-                aria-labelledby={headingId}
-              >
-                <h3 id={headingId}>{section.label}</h3>
-                {view === "grid" ? (
-                  <ul className="card-grid">
-                    {section.cards.map((card) => (
-                      <li key={card.cardIdx} className="picked-grid-item">
-                        <CardImage card={card} lazy />
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <ul className="list">
-                    {section.cards.map((card) => (
-                      <li
-                        key={card.cardIdx}
-                        className="list-row"
-                        data-testid="pool-card"
-                      >
-                        <CardSummary card={card} showType={false} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            );
-          })
+          <PoolView
+            cards={pool.data}
+            view={view}
+            filter={filter}
+            sort={sort}
+            idPrefix={titleId}
+          />
         )}
       </div>
     </dialog>
+  );
+}
+
+function typeFilterButtons(
+  cards: readonly { typeLine: string | null }[],
+): { key: CardType | "all"; label: string }[] {
+  const counts = typeCounts(cards);
+  return [
+    { key: "all", label: `Tutte (${counts.all})` },
+    ...CARD_TYPE_FILTERS.flatMap(({ type, label }) => {
+      const n = counts[type];
+      return n === undefined ? [] : [{ key: type, label: `${label} (${n})` }];
+    }),
+  ];
+}
+
+type PoolCard = Awaited<ReturnType<typeof getPool>>[number];
+
+function CardList({ cards, view }: { cards: PoolCard[]; view: PickedView }) {
+  return view === "grid" ? (
+    <ul className="card-grid">
+      {cards.map((card) => (
+        <li key={card.cardIdx} className="picked-grid-item">
+          <CardImage card={card} lazy />
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <ul className="list">
+      {cards.map((card) => (
+        <li key={card.cardIdx} className="list-row" data-testid="pool-card">
+          <CardSummary card={card} showType={false} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Filter first, then the order: the A-023 sections or one flat list.
+function PoolView({
+  cards,
+  view,
+  filter,
+  sort,
+  idPrefix,
+}: {
+  cards: PoolCard[];
+  view: PickedView;
+  filter: CardType | "all";
+  sort: PickedSort;
+  idPrefix: string;
+}) {
+  const shown =
+    filter === "all"
+      ? cards
+      : cards.filter((card) => cardTypes(card.typeLine).includes(filter));
+  if (sort === "name" || sort === "cost") {
+    const sorted = sort === "name" ? sortByName(shown) : sortByCost(shown);
+    return <CardList cards={sorted} view={view} />;
+  }
+  return (
+    <>
+      {sortPool(shown).map((section) => {
+        const headingId = `${idPrefix}-${section.group}`;
+        return (
+          <section
+            key={section.group}
+            className="stack"
+            aria-labelledby={headingId}
+          >
+            <h3 id={headingId}>{section.label}</h3>
+            <CardList cards={section.cards} view={view} />
+          </section>
+        );
+      })}
+    </>
   );
 }

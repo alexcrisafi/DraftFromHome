@@ -75,3 +75,24 @@ export function sortPool<T extends SortableCard>(
     return inGroup.length === 0 ? [] : [{ group, label, cards: inGroup }];
   });
 }
+
+// «A–Z» and «Costo» of «Le mie carte» (A-068): flat orders, new arrays.
+const nameCollator = new Intl.Collator("it", { sensitivity: "accent" });
+
+type NamedCard = { cardIdx: number; name: string };
+
+function compareByName(a: NamedCard, b: NamedCard): number {
+  return nameCollator.compare(a.name, b.name) || a.cardIdx - b.cardIdx;
+}
+
+export function sortByName<T extends NamedCard>(cards: readonly T[]): T[] {
+  return [...cards].sort(compareByName);
+}
+
+export function sortByCost<T extends NamedCard & { cmc: number | null }>(
+  cards: readonly T[],
+): T[] {
+  return [...cards].sort(
+    (a, b) => (a.cmc ?? 0) - (b.cmc ?? 0) || compareByName(a, b),
+  );
+}
