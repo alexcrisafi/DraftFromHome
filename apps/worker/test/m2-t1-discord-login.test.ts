@@ -1,4 +1,5 @@
 import { fakeDiscordProfile } from "@mtg-draft/fakes";
+import { discordAvatarUrl } from "@mtg-draft/shared";
 import {
   createExecutionContext,
   waitOnExecutionContext,
@@ -545,6 +546,7 @@ describe("M2-T1 login with Discord", () => {
       username: profile.username,
       displayName: profile.global_name,
       avatar: profile.avatar,
+      avatarUrl: discordAvatarUrl(profile.id, profile.avatar),
       timezone: "Europe/Rome",
     });
   });
@@ -589,6 +591,7 @@ describe("M2-T1 login with Discord", () => {
       username: profile.username,
       displayName: profile.global_name,
       avatar: profile.avatar,
+      avatarUrl: discordAvatarUrl(profile.id, profile.avatar),
       timezone: "Asia/Tokyo",
     });
   });
@@ -749,6 +752,7 @@ describe("M2-T1 login with Discord", () => {
       username: "ac7_direct_user",
       displayName: null,
       avatar: null,
+      avatarUrl: null,
       timezone: "Europe/Rome",
     });
   });

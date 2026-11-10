@@ -50,20 +50,23 @@ import { PlaneswalkerSymbol } from "./PlaneswalkerSymbol";
 
 const SEAT_DETAIL_ID = "seat-detail";
 
-type SeatNames = Map<number, string>;
+type SeatNames = Map<number, { name: string; avatarUrl: string | null }>;
 
 function seatNamesOf(players: DraftPlayer[] | null): SeatNames {
   const names: SeatNames = new Map();
   for (const player of players ?? []) {
     if (player.seatNo !== null) {
-      names.set(player.seatNo, displayName(player));
+      names.set(player.seatNo, {
+        name: displayName(player),
+        avatarUrl: player.avatarUrl,
+      });
     }
   }
   return names;
 }
 
 function seatName(names: SeatNames, seatNo: number): string {
-  return names.get(seatNo) ?? `Sedia ${seatNo + 1}`;
+  return names.get(seatNo)?.name ?? `Sedia ${seatNo + 1}`;
 }
 
 type SeatWait = {
@@ -307,7 +310,10 @@ export function DraftTable({
           const content = (
             <>
               <span className="seat-avatar">
-                <Avatar name={name} />
+                <Avatar
+                  name={name}
+                  url={names.get(seat.seatNo)?.avatarUrl ?? null}
+                />
                 {ring}
               </span>
               <span className="seat-name" aria-hidden={ownHidden}>

@@ -1,5 +1,6 @@
 // Groups, members and invites in D1 (M2-T3; design: Modello dati; D-035,
 // DEV-002, A-018).
+import { discordAvatarUrl } from "@mtg-draft/shared";
 import { and, asc, eq, gt, isNull, ne } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { INVITE_LIFETIME_MS } from "../config";
@@ -14,6 +15,7 @@ export type MemberView = {
   username: string;
   displayName: string | null;
   avatar: string | null;
+  avatarUrl: string | null;
 };
 
 // The group's channel as members see it (M10-T5-AC5): the Discord guild and
@@ -178,17 +180,22 @@ export async function groupView(
   db: D1Database,
   group: Group,
 ): Promise<GroupView> {
-  const members = await drizzle(db)
+  const memberRows = await drizzle(db)
     .select({
       userId: users.id,
       username: users.username,
       displayName: users.displayName,
       avatar: users.avatar,
+      discordId: users.discordId,
     })
     .from(groupMembers)
     .innerJoin(users, eq(users.id, groupMembers.userId))
     .where(eq(groupMembers.groupId, group.id))
     .orderBy(asc(groupMembers.joinedAt), asc(groupMembers.userId));
+  const members: MemberView[] = memberRows.map(({ discordId, ...member }) => ({
+    ...member,
+    avatarUrl: discordAvatarUrl(discordId, member.avatar),
+  }));
   const linked = group.webhookId !== null;
   const channel: ChannelView = linked
     ? {

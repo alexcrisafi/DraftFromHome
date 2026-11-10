@@ -7,6 +7,7 @@ export type User = {
   username: string;
   displayName: string | null;
   avatar: string | null;
+  avatarUrl: string | null;
   timezone: string;
 };
 
@@ -17,6 +18,7 @@ export type Member = {
   username: string;
   displayName: string | null;
   avatar: string | null;
+  avatarUrl: string | null;
 };
 
 export type DraftStatus = "setup" | "lobby" | "running" | "done";
@@ -331,6 +333,7 @@ export type DraftPlayer = {
   username: string;
   displayName: string | null;
   avatar: string | null;
+  avatarUrl: string | null;
   seatNo: number | null;
   joinedAt: number;
 };

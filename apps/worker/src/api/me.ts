@@ -10,8 +10,8 @@ import { canonicalTimeZone } from "../time-zone";
 import { parseJsonBody } from "./json-body";
 
 function profile(c: Context<UserEnv>, user: SessionUser): Response {
-  const { id, username, displayName, avatar, timezone } = user;
-  return c.json({ id, username, displayName, avatar, timezone });
+  const { id, username, displayName, avatar, avatarUrl, timezone } = user;
+  return c.json({ id, username, displayName, avatar, avatarUrl, timezone });
 }
 
 export function getMe(c: Context<UserEnv>): Response {

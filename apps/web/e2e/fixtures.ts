@@ -23,6 +23,12 @@ import { parseCubeJson } from "../../../packages/shared/src/cube.ts";
 // other request still reaches the guard. Do not add cards.scryfall.io to
 // LOCAL_HOSTS: no request may reach the network. The `.invalid` host of the
 // fixture `imgUrl` stays blocked: the app must never use `imgUrl`.
+//
+// Discord avatars (D-078, DEV-020): the images come from cdn.discordapp.com,
+// which has no fake either. `routeAvatarImages` answers
+// https://cdn.discordapp.com/avatars/** with a local SVG of 128×128, the
+// same way and in the same place as the card images. Do not add
+// cdn.discordapp.com to LOCAL_HOSTS.
 
 const LOCAL_HOSTS: ReadonlySet<string> = new Set([
   "localhost",
@@ -78,8 +84,9 @@ export const test = base.extend<Fixtures>({
           blocked.push(request.url());
           await route.abort("blockedbyclient");
         });
-        // Registered last, so it runs before the catch-all above.
+        // Registered last, so they run before the catch-all above.
         await routeCardImages(target);
+        await routeAvatarImages(target);
       };
 
       await watch(context);
@@ -163,6 +170,47 @@ export async function routeCardImages(context: BrowserContext): Promise<void> {
   });
 }
 
+// ---- Discord avatars (D-078, DEV-020) ----------------------------------------
+
+export const AVATAR_IMAGE_HOST_PATTERN =
+  "https://cdn.discordapp.com/avatars/**";
+export const AVATAR_IMAGE_SIZE = 128;
+// Set on every answer of routeAvatarImages: a test can tell that an avatar
+// came from the local route.
+export const AVATAR_FAKE_HEADER = "x-fake-avatar";
+
+const AVATAR_IMAGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="${AVATAR_IMAGE_SIZE}" height="${AVATAR_IMAGE_SIZE}" viewBox="0 0 ${AVATAR_IMAGE_SIZE} ${AVATAR_IMAGE_SIZE}">
+<rect width="${AVATAR_IMAGE_SIZE}" height="${AVATAR_IMAGE_SIZE}" fill="#d9822b"/>
+<circle cx="64" cy="50" r="26" fill="#f4e1c1"/>
+<rect x="24" y="84" width="80" height="44" rx="22" fill="#2f6fb3"/>
+</svg>`;
+
+// Answers every Discord avatar request with the local SVG, so no avatar ever
+// leaves localhost. `watch()` installs it on every guarded context.
+export async function routeAvatarImages(
+  context: BrowserContext,
+): Promise<void> {
+  await context.route(AVATAR_IMAGE_HOST_PATTERN, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      headers: { "cache-control": "no-store", [AVATAR_FAKE_HEADER]: "1" },
+      body: AVATAR_IMAGE_SVG,
+    });
+  });
+}
+
+// The avatar URL the app shows for a fake Discord user: the CDN URL of its
+// fake profile (size 128, png), or null when the fake gives no avatar (only
+// names starting with "avatar" have one).
+export function avatarUrlOf(name: string): string | null {
+  const profile = fakeDiscordProfile(name);
+  if (profile.avatar === null) {
+    return null;
+  }
+  return `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.png?size=128`;
+}
+
 // ---- Foreground -------------------------------------------------------------
 
 // The tab goes to the background and comes back (D-041: the draft screens
@@ -240,6 +288,7 @@ export type DraftPlayerView = {
   username: string;
   displayName: string | null;
   avatar: string | null;
+  avatarUrl: string | null;
   seatNo: number | null;
   joinedAt: number;
 };

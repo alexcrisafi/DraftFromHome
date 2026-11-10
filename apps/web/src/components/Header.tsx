@@ -15,7 +15,7 @@ export function Header({ user }: { user: User }) {
         DraftFromHome
       </Link>
       <span className="header-user">
-        <Avatar name={name} />
+        <Avatar name={name} url={user.avatarUrl} />
         <span className="header-name">{name}</span>
       </span>
       <AppMenu />

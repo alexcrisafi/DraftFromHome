@@ -147,7 +147,7 @@ export function LobbyPanel({
             const name = displayName(player);
             return (
               <li key={player.userId} className="member">
-                <Avatar name={name} />
+                <Avatar name={name} url={player.avatarUrl} />
                 <span className="member-names">
                   <span className="list-title">{name}</span>
                 </span>

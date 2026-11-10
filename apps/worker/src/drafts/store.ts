@@ -1,6 +1,6 @@
 // Drafts in D1 (M3-T2, M4-T1, M10-T6; design: Modello dati, Motore del
 // draft > Avvio; D-036, D-039, D-050, DEV-013).
-import { PLAYER_LIMITS } from "@mtg-draft/shared";
+import { discordAvatarUrl, PLAYER_LIMITS } from "@mtg-draft/shared";
 import { and, asc, count, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import {
@@ -145,6 +145,7 @@ export type DraftPlayer = {
   username: string;
   displayName: string | null;
   avatar: string | null;
+  avatarUrl: string | null;
   seatNo: number | null;
   joinedAt: number;
 };
@@ -169,12 +170,13 @@ export async function listDraftPlayers(
   db: D1Database,
   draftId: string,
 ): Promise<DraftPlayer[]> {
-  return drizzle(db)
+  const rows = await drizzle(db)
     .select({
       userId: draftPlayers.userId,
       username: users.username,
       displayName: users.displayName,
       avatar: users.avatar,
+      discordId: users.discordId,
       seatNo: draftPlayers.seatNo,
       joinedAt: draftPlayers.joinedAt,
     })
@@ -186,6 +188,10 @@ export async function listDraftPlayers(
       asc(draftPlayers.joinedAt),
       asc(draftPlayers.userId),
     );
+  return rows.map(({ discordId, ...player }) => ({
+    ...player,
+    avatarUrl: discordAvatarUrl(discordId, player.avatar),
+  }));
 }
 
 // Adds the user to the lobby: only while the draft is in the lobby and has

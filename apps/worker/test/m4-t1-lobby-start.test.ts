@@ -1,6 +1,10 @@
 import { assignSeats } from "@mtg-draft/engine";
 import { buildCubeJson } from "@mtg-draft/fakes";
-import { parseCubeJson, type CompactCard } from "@mtg-draft/shared";
+import {
+  discordAvatarUrl,
+  parseCubeJson,
+  type CompactCard,
+} from "@mtg-draft/shared";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { AppDeps } from "../src/app";
@@ -101,6 +105,7 @@ type DraftPlayer = {
   username: string;
   displayName: string | null;
   avatar: string | null;
+  avatarUrl: string | null;
   seatNo: number | null;
   joinedAt: number;
 };
@@ -348,8 +353,8 @@ async function expectedPlayers(
   const orderBy =
     order === "joined" ? "dp.joined_at, dp.user_id" : "dp.seat_no, dp.user_id";
   const { results } = await env.DB.prepare(
-    `SELECT dp.user_id, u.username, u.display_name, u.avatar, dp.seat_no,
-       dp.joined_at
+    `SELECT dp.user_id, u.username, u.display_name, u.avatar, u.discord_id,
+       dp.seat_no, dp.joined_at
      FROM draft_players dp JOIN users u ON u.id = dp.user_id
      WHERE dp.draft_id = ? ORDER BY ${orderBy}`,
   )
@@ -359,6 +364,7 @@ async function expectedPlayers(
       username: string;
       display_name: string | null;
       avatar: string | null;
+      discord_id: string;
       seat_no: number | null;
       joined_at: number;
     }>();
@@ -367,6 +373,7 @@ async function expectedPlayers(
     username: row.username,
     displayName: row.display_name,
     avatar: row.avatar,
+    avatarUrl: discordAvatarUrl(row.discord_id, row.avatar),
     seatNo: row.seat_no,
     joinedAt: row.joined_at,
   }));

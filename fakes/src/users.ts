@@ -10,6 +10,9 @@ export type DiscordProfile = {
 };
 
 export const DEFAULT_FAKE_USER = "fake-user";
+// Only names that start with this prefix get an avatar hash (M10-T21); every
+// other fake user has none, so the initials show.
+export const FAKE_AVATAR_PREFIX = "avatar";
 
 const FNV_OFFSET = 0xcbf29ce484222325n;
 const FNV_PRIME = 0x100000001b3n;
@@ -30,11 +33,18 @@ function fakeSnowflake(name: string): string {
   return String(min + (hash64(name) % (9n * min)));
 }
 
+// A deterministic 32-hex hash, like the one Discord gives.
+function fakeAvatarHash(name: string): string {
+  const first = hash64(`avatar:${name}`).toString(16).padStart(16, "0");
+  const second = hash64(`${name}:avatar`).toString(16).padStart(16, "0");
+  return first + second;
+}
+
 export function fakeDiscordProfile(name: string): DiscordProfile {
   return {
     id: fakeSnowflake(name),
     username: name,
     global_name: name.charAt(0).toUpperCase() + name.slice(1),
-    avatar: null,
+    avatar: name.startsWith(FAKE_AVATAR_PREFIX) ? fakeAvatarHash(name) : null,
   };
 }

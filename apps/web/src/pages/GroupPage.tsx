@@ -134,7 +134,7 @@ function MemberList({
           const name = displayName(member);
           return (
             <li key={member.userId} className="member">
-              <Avatar name={name} />
+              <Avatar name={name} url={member.avatarUrl} />
               <span className="member-names">
                 <span className="list-title">{name}</span>
                 <span className="muted">@{member.username}</span>

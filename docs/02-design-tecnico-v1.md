@@ -317,6 +317,7 @@ Le API sono REST e JSON, nello stesso Worker dell'app. Il draft è asincrono, qu
 | `GET /auth/discord/callback` | Tutti | Completa il login e crea la sessione. |
 | `POST /auth/logout` | Utente | Chiude la sessione. |
 | `PUT /api/me` | Utente | Salva il fuso orario che il browser manda dopo il login. |
+| (tutte) | — | Gli utenti in `/api/me`, nei `members` del gruppo e nei `players` del draft hanno anche `avatarUrl` (CDN di Discord, 128 px, oppure `null`), costruito dal server (D-078, DEV-020). |
 | `POST /api/groups` | Utente | Crea un gruppo. Chi lo crea è il proprietario e il primo membro. |
 | `GET /api/groups/:id` | Membro | Membri, canale collegato (stato, id di server e canale, mai il webhook), draft in corso e conclusi. |
 | `PATCH /api/groups/:id` | Proprietario del gruppo (D-068) | Cambia il nome del gruppo `{name}`: stesse regole della creazione (D-035). Nessun messaggio Discord (DEV-018). |

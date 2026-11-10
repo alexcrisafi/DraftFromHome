@@ -1,4 +1,5 @@
 import { fakeDiscordProfile } from "@mtg-draft/fakes";
+import { discordAvatarUrl } from "@mtg-draft/shared";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
@@ -40,6 +41,7 @@ type MemberView = {
   username: string;
   displayName: string | null;
   avatar: string | null;
+  avatarUrl: string | null;
 };
 
 type GroupView = {
@@ -171,6 +173,7 @@ function memberView(user: TestUser): MemberView {
     username: discord.username,
     displayName: discord.global_name,
     avatar: discord.avatar,
+    avatarUrl: discordAvatarUrl(discord.id, discord.avatar),
   };
 }
 

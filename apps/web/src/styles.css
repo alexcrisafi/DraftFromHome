@@ -318,6 +318,8 @@ select {
 }
 
 .avatar {
+  position: relative;
+  overflow: hidden;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -329,6 +331,20 @@ select {
   color: var(--color-primary-text);
   font-size: var(--font-sm);
   font-weight: 700;
+}
+
+/* The photo covers the initials, inside the circle and its border. */
+.avatar[data-photo="loaded"] .avatar-initials {
+  visibility: hidden;
+}
+
+.avatar-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 /* A plain text link with the minimum touch target. */
@@ -560,6 +576,11 @@ select {
 .seat[data-lit="true"] .avatar {
   background: var(--color-primary);
   box-shadow: 0 0 0 3px var(--color-primary);
+}
+
+/* An unlit seat's photo is grey and a little faded, like its circle (A-074). */
+.seat[data-lit="false"] .avatar-img {
+  filter: grayscale(1) contrast(0.8) brightness(1.1);
 }
 
 /* The amber ring replaces the blue one while it shows (A-073). */

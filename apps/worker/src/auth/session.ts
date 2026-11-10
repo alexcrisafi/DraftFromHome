@@ -1,5 +1,6 @@
 // Users, app sessions and auth cookies (D-020, D-031). dev-login and the
 // Discord login (M2-T1) share these.
+import { discordAvatarUrl } from "@mtg-draft/shared";
 import { and, eq, gt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { sessions, users } from "../db/schema";
@@ -73,6 +74,8 @@ export type SessionUser = {
   username: string;
   displayName: string | null;
   avatar: string | null;
+  // Built from discord_id and avatar; the Discord id itself never leaves.
+  avatarUrl: string | null;
   timezone: string;
 };
 
@@ -89,6 +92,7 @@ export async function findSessionUser(
       username: users.username,
       displayName: users.displayName,
       avatar: users.avatar,
+      discordId: users.discordId,
       timezone: users.timezone,
     })
     .from(sessions)
@@ -100,7 +104,11 @@ export async function findSessionUser(
       ),
     )
     .limit(1);
-  return row;
+  if (row === undefined) {
+    return undefined;
+  }
+  const { discordId, ...user } = row;
+  return { ...user, avatarUrl: discordAvatarUrl(discordId, row.avatar) };
 }
 
 export async function deleteSession(
