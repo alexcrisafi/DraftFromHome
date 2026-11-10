@@ -678,7 +678,9 @@ export type ReplayStep = {
 
 // GET /api/drafts/:id/replay (members, 409 draft_not_done before the end;
 // A-034): the cards of the steps once each, the steps in log order.
+// `scope` "mine": only the caller's own picks, until the tournament is done (D-086).
 export type ReplayResponse = {
+  scope: "mine" | "all";
   config: StartedDraftConfig;
   players: ReplayPlayer[];
   cards: PackCard[];

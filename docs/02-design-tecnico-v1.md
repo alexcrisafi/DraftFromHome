@@ -342,7 +342,7 @@ Le API sono REST e JSON, nello stesso Worker dell'app. Il draft è asincrono, qu
 | `POST /api/matches/:id/result` | Giocatore della partita, admin | Inserisce il risultato. L'admin può anche cambiarlo. |
 | `POST /api/matches/:id/not-played` | Giocatore della partita, admin | Segna la partita come non giocata. |
 | `GET /api/drafts/:id/standings` | Membro | Classifica del draft. |
-| `GET /api/drafts/:id/replay` | Membro | Replay pick per pick, solo con il draft in `done`. |
+| `GET /api/drafts/:id/replay` | Membro | Replay pick per pick, solo con il draft in `done`. A torneo non finito il giocatore riceve solo i propri pick (`scope: "mine"`) e chi non gioca `409 tournament_not_done`; a torneo finito tutte le sedie (`scope: "all"`, D-086). |
 | `GET /api/groups/:id/stats` | Membro | Statistiche dei draft del gruppo. |
 
 ## Permessi e sicurezza
@@ -356,7 +356,7 @@ Il server controlla ogni permesso. Il client mostra solo i dati che il server ma
 | Stato del tavolo (`/table`) | Sì, solo numeri | Sì, solo numeri | Sì, solo numeri |
 | Proprio pacchetto e proprio pool | — | Sì | Sì, se gioca |
 | Pool degli altri (`/pools`) | No | No | Se gioca: solo con il draft in `done`. Se non gioca: sempre |
-| Replay | Con il draft in `done` | Con il draft in `done` | Con il draft in `done` |
+| Replay | A torneo finito (D-086) | I propri pick con il draft in `done`; tutti a torneo finito | Come giocatore se gioca; altrimenti a torneo finito |
 | Configurare, sincronizzare il cubo, avviare | No | No | Sì, prima dell'avvio |
 | Inserire un risultato | No | Solo nelle proprie partite, una volta | Sempre, anche per cambiarlo |
 | Collegare il canale del gruppo | Solo il proprietario del gruppo, se Discord gli dà il permesso; gli altri vedono stato e link (D-055) | Come membro | Come membro |

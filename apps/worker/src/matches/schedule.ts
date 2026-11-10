@@ -2,6 +2,7 @@
 // classifica > Partite; D-037, D-040, D-043).
 import { roundRobin } from "@mtg-draft/engine";
 import type { Draft, DraftPlayer } from "../drafts/store";
+import { listMatches } from "./store";
 
 export type NewMatchRow = { id: string; home: string; away: string };
 
@@ -63,4 +64,23 @@ export async function ensureMatches(
     return;
   }
   await insertMatchesStatement(db, draft.id, rows).run();
+}
+
+// The tournament is done when the draft is done and every round-robin match
+// exists with a result (D-086). `reported` and `not_played` both count: a
+// player cannot write again after either. Creates missing matches first.
+export async function tournamentDone(
+  db: D1Database,
+  draft: Pick<Draft, "id" | "status">,
+  players: readonly Pick<DraftPlayer, "userId" | "seatNo">[],
+): Promise<boolean> {
+  if (draft.status !== "done") {
+    return false;
+  }
+  await ensureMatches(db, draft, players);
+  const expected = newMatchRows(players).length;
+  const rows = await listMatches(db, draft.id);
+  return (
+    rows.length >= expected && rows.every((match) => match.status !== "pending")
+  );
 }

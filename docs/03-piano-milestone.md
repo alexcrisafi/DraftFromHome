@@ -520,7 +520,7 @@ Design: Statistiche. Dipende da: M6, M7. Test: int, su un dataset fisso di 2 dra
 
 Design: Statistiche (replay); Permessi. Dipende da: M1, M4.
 
-- M8-T2-AC1: `/replay` risponde solo con il draft in `done`. Altrimenti risponde 409.
+- M8-T2-AC1: `/replay` risponde solo con il draft in `done`. Altrimenti risponde 409. Con D-086 (M10-T29) il replay di tutte le sedie arriva a torneo finito; prima il giocatore riceve solo i propri pick.
 - M8-T2-AC2: il replay ricostruisce ogni pick in ordine e coincide con lo stato finale.
 
 ### M8-T3 Schermate di statistiche e replay
@@ -869,6 +869,15 @@ D-084 (cambia la schermata di M6-T4 T4a). Dipende da: M10-T22, M10-T24. Test: e2
 - M10-T27-AC2: raggruppa e ordina funzionano come in M10-T22 e M10-T18-AC4, nelle due viste.
 - M10-T27-AC3: «Copia lista» resta e copia tutte le carte nell'ordine dello schermo, una per riga «1 Nome» come oggi.
 - M10-T27-AC4: a 390×844 nessuno scroll orizzontale; pulsanti e tendina alti almeno 44 px.
+
+### M10-T29 Replay: il proprio subito, quello di tutti a torneo finito
+
+D-086 (cambia M8-T2-AC1 e la riga «Replay» di «Chi vede cosa»). Dipende da: M8-T3, M7-T1. Test: int, e2e.
+
+- M10-T29-AC1: «torneo finito» vuol dire draft in `done` e tutte le partite con un risultato. Prima che il draft finisca, `/replay` risponde 409 come oggi.
+- M10-T29-AC2: a draft finito e torneo non finito, un giocatore riceve da `/replay` solo i propri pick (la propria sedia), in ordine; chi non gioca (membro o admin senza sedia) riceve 409 `tournament_not_done`.
+- M10-T29-AC3: a torneo finito tutti i membri ricevono il replay di tutte le sedie, come oggi.
+- M10-T29-AC4: la pagina del replay mostra solo ciò che `/replay` dà: prima del torneo finito il giocatore scorre i propri pick, con una riga «I pick degli altri si vedono a torneo finito.»; chi non gioca vede «Il replay arriva a torneo finito.». Dopo, tutto come oggi. Nessun dato degli altri arriva al browser prima del tempo.
 
 ### M10-T14 Nome del draft
 

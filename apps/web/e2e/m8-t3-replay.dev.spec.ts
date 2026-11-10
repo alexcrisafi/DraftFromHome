@@ -1,6 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import {
   expect,
+  getMatchesViaApi,
+  reportResultViaApi,
   seedDoneDraft,
   test,
   type PackCardView,
@@ -15,7 +17,9 @@ import {
 // the API (fixtures.ts, seedDoneDraft: 2 players, the admin among them,
 // 2 packs of 6 cards, pick 2, so a seat makes 3 decisions per round of
 // 2 cards each). The expected steps come from GET /api/drafts/:id/replay
-// (M8-T2): `{ config, players, cards, steps }`.
+// (M8-T2): `{ config, players, cards, steps }`. D-086 (M10-T29): every
+// seat is in the replay once the tournament is done, so the single match
+// gets its result first.
 //
 // UI contract (texts in Italian):
 // - finished table /d/<id>: every member sees the link «Replay»
@@ -288,6 +292,14 @@ test.describe("M8-T3 replay", () => {
       prefix: "m8t3",
       ...CONFIG,
     });
+    // D-086: finish the tournament (one match, the admin plays it).
+    for (const match of await getMatchesViaApi(page, run.draftId)) {
+      await reportResultViaApi(page, match.id, {
+        gamesHome: 2,
+        gamesAway: 1,
+        gamesDraw: 0,
+      });
+    }
     const replay = await getReplayViaApi(page, run.draftId);
     const ownSeat = run.players.find((p) => p.userId === run.admin.userId);
     if (ownSeat === undefined) {

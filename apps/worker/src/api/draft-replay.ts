@@ -1,7 +1,9 @@
 // Replay of a done draft (M8-T2; design: Statistiche, API dell'app, Permessi e
 // sicurezza > Chi vede cosa; D-046, A-034). Checks in guardStartedDraft (404,
-// 409 draft_not_started), then done (409 draft_not_done). Every member sees
-// every seat (A-034).
+// 409 draft_not_started), then done (409 draft_not_done). Until the
+// tournament is over a player gets only their own seat (scope "mine") and a
+// member without a seat 409 tournament_not_done; then everyone sees every
+// seat (scope "all"; D-086, M10-T29).
 import { replaySteps } from "@mtg-draft/engine";
 import { Hono, type Context } from "hono";
 import type { UserEnv } from "../auth/require-user";
@@ -10,6 +12,7 @@ import { guardStartedDraft } from "../drafts/guard";
 import { cardViews } from "../drafts/picks-store";
 import { loadPlay } from "../drafts/play";
 import { draftConfig } from "../drafts/view";
+import { tournamentDone } from "../matches/schedule";
 
 type UserContext = Context<UserEnv>;
 
@@ -20,20 +23,27 @@ async function getReplay(c: UserContext): Promise<Response> {
   if (!guarded.ok) {
     return guarded.response;
   }
-  const { draft, players } = guarded;
+  const { draft, players, seatNo } = guarded;
   if (draft.status !== "done") {
     return c.json({ error: "draft_not_done" }, 409);
+  }
+  const all = await tournamentDone(c.env.DB, draft, players);
+  if (!all && seatNo === null) {
+    return c.json({ error: "tournament_not_done" }, 409);
   }
   const result = replaySteps(await loadPlay(c.env.DB, draft));
   if (!result.ok) {
     return engineErrorResponse(c, result.error);
   }
-  const { steps } = result.value;
+  // Scope "mine" (D-086): filter before anything is serialised.
+  const steps = all
+    ? result.value.steps
+    : result.value.steps.filter((step) => step.seatNo === seatNo);
   const idxs = [...new Set(steps.flatMap((step) => step.pack))];
   const cards = await cardViews(c.env.DB, draft.id, idxs);
   const seated = players
     .flatMap((player) =>
-      player.seatNo === null
+      player.seatNo === null || (!all && player.seatNo !== seatNo)
         ? []
         : [
             {
@@ -45,7 +55,13 @@ async function getReplay(c: UserContext): Promise<Response> {
           ],
     )
     .sort((a, b) => a.seatNo - b.seatNo);
-  return c.json({ config: draftConfig(draft), players: seated, cards, steps });
+  return c.json({
+    scope: all ? "all" : "mine",
+    config: draftConfig(draft),
+    players: seated,
+    cards,
+    steps,
+  });
 }
 
 // Routes under /api; the session check is done by the parent router.

@@ -144,3 +144,37 @@ export async function expectedMatchList(f: PoolFixture): Promise<MatchView[]> {
     return viewOf(f, row);
   });
 }
+
+// Creates the matches of the fixture (if missing) and gives a result to
+// all of them but `leavePending` (M10-T29, D-086: the tournament is done
+// when every match has a result). Results are written in D1 directly: a 2-0
+// win of the home player, reported by them; with `notPlayed`, the status
+// not_played instead. Returns the stored rows.
+export async function finishFixtureMatches(
+  f: PoolFixture,
+  options: { leavePending?: number; notPlayed?: boolean } = {},
+): Promise<MatchRow[]> {
+  await ensureFixtureMatches(f);
+  const rows = await readMatchRows(f.draftId);
+  const leavePending = options.leavePending ?? 0;
+  if (leavePending > rows.length) {
+    throw new Error(`only ${String(rows.length)} matches`);
+  }
+  const now = Date.now();
+  for (const row of rows.slice(leavePending)) {
+    const stmt =
+      options.notPlayed === true
+        ? env.DB.prepare(
+            `UPDATE matches SET status = 'not_played', games_home = NULL,
+               games_away = NULL, games_draw = NULL, reported_by = ?,
+               reported_at = ? WHERE id = ?`,
+          )
+        : env.DB.prepare(
+            `UPDATE matches SET status = 'reported', games_home = 2,
+               games_away = 0, games_draw = 0, reported_by = ?,
+               reported_at = ? WHERE id = ?`,
+          );
+    await stmt.bind(row.home_user_id, now, row.id).run();
+  }
+  return readMatchRows(f.draftId);
+}

@@ -103,7 +103,11 @@ function ReplayError({ error, draftId }: { error: unknown; draftId: string }) {
       <TableBackLink draftId={draftId} />
       <h1>{PAGE_TITLE}</h1>
       {error instanceof ApiError ? (
-        <p>Il replay arriva quando il draft è finito.</p>
+        <p>
+          {error.code === "tournament_not_done"
+            ? "Il replay arriva a torneo finito."
+            : "Il replay arriva quando il draft è finito."}
+        </p>
       ) : (
         <p role="alert" className="error">
           Non è stato possibile caricare il replay. Riprova più tardi.
@@ -146,24 +150,28 @@ function ReplayScreen({
       <section className="stack">
         <TableBackLink draftId={draftId} />
         <h1>{PAGE_TITLE}</h1>
-        <div className="field">
-          <label htmlFor={SEAT_SELECT_ID} className="field-label">
-            Sedia
-          </label>
-          <select
-            id={SEAT_SELECT_ID}
-            value={view.seatNo}
-            onChange={(event) =>
-              setView({ seatNo: Number(event.target.value), index: 0 })
-            }
-          >
-            {replay.players.map((player) => (
-              <option key={player.seatNo} value={player.seatNo}>
-                {displayName(player)}
-              </option>
-            ))}
-          </select>
-        </div>
+        {replay.scope === "mine" ? (
+          <p className="muted">I pick degli altri si vedono a torneo finito.</p>
+        ) : (
+          <div className="field">
+            <label htmlFor={SEAT_SELECT_ID} className="field-label">
+              Sedia
+            </label>
+            <select
+              id={SEAT_SELECT_ID}
+              value={view.seatNo}
+              onChange={(event) =>
+                setView({ seatNo: Number(event.target.value), index: 0 })
+              }
+            >
+              {replay.players.map((player) => (
+                <option key={player.seatNo} value={player.seatNo}>
+                  {displayName(player)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </section>
 
       {step === undefined ? (

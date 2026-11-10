@@ -2,6 +2,7 @@ import { packView, type DraftConfig, type PickRecord } from "@mtg-draft/engine";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { callApi, type TestUser } from "./helpers/auth";
+import { finishFixtureMatches } from "./helpers/match-fixture";
 import {
   DUO2,
   TRI,
@@ -39,6 +40,10 @@ import {
 //              pack: number[],    // cards seen before the decision
 //              taken: number[],   // slot order
 //              pickedAt: number }[] }   // log order (picks.id)
+//
+// D-086 (M10-T29): the replay of every seat comes once the tournament is
+// done (every match has a result); the done drafts below get all results
+// first (finishFixtureMatches). The partial replay is in m10-t29.
 //
 // Expected steps come from the pick log in D1 and the existing engine
 // functions: for each decision, `packView` of its seat on `replay` of the
@@ -202,8 +207,10 @@ describe("M8-T2 GET /api/drafts/:id/replay", () => {
       }
     }
 
-    // Done: 200 for a member without a seat, the playing admin, a player.
+    // Done (and the tournament done, D-086): 200 for a member without a
+    // seat, the playing admin, a player.
     const done = await setup("ac1_done", TRI, { status: "done" });
+    await finishFixtureMatches(done);
     expect(done.adminPlays).toBe(true);
     const notAdmin = done.players.find((p) => p.userId !== done.admin.userId);
     if (notAdmin === undefined) {
@@ -222,6 +229,7 @@ describe("M8-T2 GET /api/drafts/:id/replay", () => {
       status: "done",
       adminPlays: false,
     });
+    await finishFixtureMatches(seatless);
     expect((await getReplay(seatless.admin, seatless.draftId)).status).toBe(
       200,
     );
@@ -233,6 +241,7 @@ describe("M8-T2 GET /api/drafts/:id/replay", () => {
   ] as const) {
     it(`M8-T2-AC2: il replay ricostruisce ogni pick in ordine e coincide con lo stato finale (${name})`, async () => {
       const f = await setup(`ac2_${name}`, config, { status: "done" });
+      await finishFixtureMatches(f);
       const log = await dbLog(f);
       const final = stateOf(f, log);
       expect(final.status).toBe("done");
