@@ -807,7 +807,7 @@ D-078.
 
 D-079. Il resto di M10-T18 resta com'è.
 
-- M10-T22-AC1: in «Le mie carte» c'è una tendina nativa (`<select>`) con l'etichetta «Raggruppa» e due scelte, «Colore» e «Tipo»; all'apertura è scelto «Colore». Vista Immagini / Lista, filtro «Tipo» e «Ordina: A–Z / Costo» non cambiano.
+- M10-T22-AC1: in «Le mie carte» c'è una tendina nativa (`<select>`) con l'etichetta «Raggruppa» e due scelte, «Colore» e «Tipo»; all'apertura è scelto «Colore». Vista Immagini / Lista, filtro «Tipo» e «Ordina» (A–Z / Costo) non cambiano.
 - M10-T22-AC2: con «Colore» le sezioni sono quelle di oggi (A-023).
 - M10-T22-AC3: con «Tipo» le carte stanno in sezioni, in quest'ordine e solo se non vuote: Creature, Planeswalker, Istantanei, Stregonerie, Artefatti, Incantesimi, Battaglie, Terre; senza tipi riconosciuti, «Altro» in fondo. Una carta con più tipi compare una volta sola, nella prima sezione dell'elenco che la riguarda («Artifact Creature» in Creature). Dentro la sezione l'ordine è quello di oggi senza «Ordina» (A-023), oppure A–Z o Costo se scelti.
 - M10-T22-AC4: raggruppa, filtro e ordina si combinano; la scelta vale nelle due viste e resta cambiando vista. Chiudere la finestra torna a «Colore» (A-068).

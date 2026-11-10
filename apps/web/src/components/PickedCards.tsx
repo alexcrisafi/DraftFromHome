@@ -121,7 +121,7 @@ export function PickedCardsDialog({
       </div>
       <div className="picked-body">
         {pool.status === "ok" && pool.data.length > 0 ? (
-          <>
+          <div className="picked-controls">
             <div role="group" aria-label="Tipo" className="filter-row">
               {typeFilterButtons(pool.data).map(({ key, label }) => (
                 <button
@@ -132,28 +132,6 @@ export function PickedCardsDialog({
                   onClick={() => setFilter(key)}
                 >
                   {label}
-                </button>
-              ))}
-            </div>
-            <div
-              role="group"
-              aria-label="Ordine"
-              className="filter-row sort-row"
-            >
-              <span className="muted sort-label" aria-hidden="true">
-                Ordina:
-              </span>
-              {SORT_OPTIONS.map((option) => (
-                <button
-                  key={option.sort}
-                  type="button"
-                  className="filter-button"
-                  aria-pressed={sort === option.sort}
-                  onClick={() =>
-                    setSort(sort === option.sort ? "default" : option.sort)
-                  }
-                >
-                  {option.label}
                 </button>
               ))}
             </div>
@@ -172,7 +150,29 @@ export function PickedCardsDialog({
                 <option value="type">Tipo</option>
               </select>
             </div>
-          </>
+            <div
+              role="group"
+              aria-label="Ordine"
+              className="filter-row sort-row"
+            >
+              <span className="muted sort-label" aria-hidden="true">
+                Ordina
+              </span>
+              {SORT_OPTIONS.map((option) => (
+                <button
+                  key={option.sort}
+                  type="button"
+                  className="filter-button"
+                  aria-pressed={sort === option.sort}
+                  onClick={() =>
+                    setSort(sort === option.sort ? "default" : option.sort)
+                  }
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
         ) : null}
         {pool.status === "loading" ||
         (pool.status === "error" && isApiError(pool.error, 401)) ? (
