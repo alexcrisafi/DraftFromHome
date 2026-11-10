@@ -1,6 +1,6 @@
-// Matches screen /d/:id/matches (M7-T4; requirements: Partite e risultati,
-// Classifica; A-002, A-003, A-025, D-041, D-043). The player's own matches,
-// the standings and every match grouped by round. A player reports the
+// Matches screen /d/:id/matches (M7-T4, M10-T34; requirements: Partite e
+// risultati, Classifica; A-002, A-003, A-025, D-041, D-043, D-092). One list
+// of every match grouped by round, then the standings. A player reports the
 // result of an own pending match; the draft admin edits any match. The page
 // refreshes every 30 seconds and on the return to the foreground, also
 // after the end of the draft.
@@ -154,7 +154,7 @@ function MatchesScreen({
   data: PageData;
 }) {
   const [live, setLive] = useState<Live>(data.live);
-  // The row whose form is open: "<section>:<match id>".
+  // The match whose form is open.
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const expireOn401 = useExpireOnUnauthorized();
@@ -182,8 +182,6 @@ function MatchesScreen({
   const nameOf = (userId: string): string =>
     names.get(userId) ?? UNKNOWN_PLAYER;
   const isAdmin = data.adminUserId === user.id;
-  const isPlayer = data.players.some((player) => player.userId === user.id);
-  const mine = live.matches.filter((match) => involves(match, user.id));
 
   function open(key: string): void {
     setOpenKey(key);
@@ -211,23 +209,23 @@ function MatchesScreen({
     reload();
   }
 
-  function row(section: string, match: MatchView, showRound: boolean) {
-    const key = `${section}:${match.id}`;
+  function row(match: MatchView) {
     return (
       <MatchRow
         key={match.id}
         match={match}
         homeName={nameOf(match.homeUserId)}
         awayName={nameOf(match.awayUserId)}
-        showRound={showRound}
+        homeIsYou={match.homeUserId === user.id}
+        awayIsYou={match.awayUserId === user.id}
         canReport={match.status === "pending" && involves(match, user.id)}
         canEdit={isAdmin}
-        formOpen={openKey === key}
-        notice={notice?.key === key ? notice.text : null}
-        onOpen={() => open(key)}
+        formOpen={openKey === match.id}
+        notice={notice?.key === match.id ? notice.text : null}
+        onOpen={() => open(match.id)}
         onClose={() => setOpenKey(null)}
         onSaved={saved}
-        onConflict={(m) => conflict(key, m)}
+        onConflict={(m) => conflict(match.id, m)}
       />
     );
   }
@@ -238,32 +236,18 @@ function MatchesScreen({
         <TableBackLink draftId={draftId} />
         <h1>{PAGE_TITLE}</h1>
       </section>
-      {isPlayer && (
-        <section className="stack" aria-labelledby="matches-mine-title">
-          <h2 id="matches-mine-title">Le tue partite</h2>
-          {mine.length === 0 ? (
-            <p className="muted">Nessuna partita.</p>
-          ) : (
-            <ul className="list">
-              {mine.map((match) => row("mine", match, true))}
-            </ul>
-          )}
-        </section>
-      )}
-      <section className="stack" aria-labelledby="matches-standings-title">
-        <h2 id="matches-standings-title">Classifica</h2>
-        <StandingsTable rows={live.standings} nameOf={nameOf} />
-      </section>
-      <section className="stack" aria-labelledby="matches-all-title">
-        <h2 id="matches-all-title">Tutte le partite</h2>
+      <section className="stack" aria-labelledby="matches-title">
+        <h2 id="matches-title">Partite</h2>
         {byRound(live.matches).map(([round, matches]) => (
           <div key={round} className="stack-tight">
             <h3 className="round-title">Turno {round}</h3>
-            <ul className="list">
-              {matches.map((match) => row("all", match, false))}
-            </ul>
+            <ul className="list">{matches.map(row)}</ul>
           </div>
         ))}
+      </section>
+      <section className="stack" aria-labelledby="matches-standings-title">
+        <h2 id="matches-standings-title">Classifica</h2>
+        <StandingsTable rows={live.standings} nameOf={nameOf} />
       </section>
     </>
   );
@@ -273,7 +257,8 @@ function MatchRow({
   match,
   homeName,
   awayName,
-  showRound,
+  homeIsYou,
+  awayIsYou,
   canReport,
   canEdit,
   formOpen,
@@ -286,7 +271,8 @@ function MatchRow({
   match: MatchView;
   homeName: string;
   awayName: string;
-  showRound: boolean;
+  homeIsYou: boolean;
+  awayIsYou: boolean;
   canReport: boolean;
   canEdit: boolean;
   formOpen: boolean;
@@ -305,16 +291,13 @@ function MatchRow({
     >
       <div className="match-head">
         <span className="match-pair">
-          {homeName} – {awayName}
+          {homeIsYou ? <strong>Tu</strong> : homeName} –{" "}
+          {awayIsYou ? <strong>Tu</strong> : awayName}
         </span>
         <span className="match-result">{resultText(match)}</span>
       </div>
-      {(showRound || match.editedByAdminAt !== null) && (
-        <p className="muted match-meta">
-          {showRound && `Turno ${match.round}`}
-          {showRound && match.editedByAdminAt !== null && " · "}
-          {match.editedByAdminAt !== null && "modificato dall'admin"}
-        </p>
+      {match.editedByAdminAt !== null && (
+        <p className="muted match-meta">modificato dall'admin</p>
       )}
       {!formOpen && (canReport || canEdit) && (
         <div className="match-actions">

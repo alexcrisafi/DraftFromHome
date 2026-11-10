@@ -26,9 +26,10 @@ import {
 // - finished table /d/<id>: every member sees the link «Partite e
 //   classifica» (/d/<id>/matches);
 // - page /d/<id>/matches: heading «Partite e classifica»; regions (a
-//   <section> with a heading) «Le tue partite» (only for players),
-//   «Classifica» and «Tutte le partite», the last grouped under the
-//   headings «Turno N» (N = the round of GET /matches);
+//   <section> with a heading) «Partite», grouped under the headings
+//   «Turno N» (N = the round of GET /matches), then «Classifica» (D-092,
+//   M10-T34: one list, each match once; in own matches the viewer's name is
+//   «Tu»);
 // - a match is a row [data-testid="match"] with data-match-id and
 //   data-status (pending | reported | not_played); its text has
 //   «<home name> – <away name>» (display name, else username) and the
@@ -57,8 +58,10 @@ const MAX_STEPPER_CLICKS = 6;
 
 const DONE_TEXT = /^Il draft è finito!$/;
 const PAGE_TITLE = "Partite e classifica";
-const MY_MATCHES = "Le tue partite";
-const ALL_MATCHES = "Tutte le partite";
+// One list since D-092 (M10-T34).
+const MY_MATCHES = "Partite";
+const ALL_MATCHES = "Partite";
+const YOU = "Tu";
 const STANDINGS = "Classifica";
 const REPORT_BUTTON = "Inserisci risultato";
 const EDIT_BUTTON = "Modifica";
@@ -132,8 +135,11 @@ function matchById(matches: readonly MatchView[], id: string): MatchView {
   return match;
 }
 
-function pairText(names: Names, match: MatchView): string {
-  return `${nameOf(names, match.homeUserId)} – ${nameOf(names, match.awayUserId)}`;
+// The pair as the viewer reads it: their own name is «Tu» (D-092).
+function pairText(names: Names, match: MatchView, viewerId?: string): string {
+  const side = (userId: string): string =>
+    userId === viewerId ? YOU : nameOf(names, userId);
+  return `${side(match.homeUserId)} – ${side(match.awayUserId)}`;
 }
 
 // From the finished table to the matches page, through the link.
@@ -332,11 +338,11 @@ test.describe("M7-T4 matches", () => {
     await openMatchesPage(rp, run.draftId);
     const myRegion = region(rp, MY_MATCHES);
     await expect(myRegion).toBeVisible();
-    await expect(matchRows(myRegion)).toHaveCount(2);
+    await expect(matchRows(myRegion)).toHaveCount(matches.length);
     for (const match of mine) {
       const row = matchRow(myRegion, match.id);
       await expect(row).toHaveAttribute("data-status", "pending");
-      await expect(row).toContainText(pairText(names, match));
+      await expect(row).toContainText(pairText(names, match, reporter.userId));
       await expect(row).toContainText("da giocare");
       await expect(button(row, REPORT_BUTTON)).toBeVisible();
     }
@@ -350,7 +356,7 @@ test.describe("M7-T4 matches", () => {
     );
     for (const match of matches) {
       await expect(matchRow(allRegion, match.id)).toContainText(
-        pairText(names, match),
+        pairText(names, match, reporter.userId),
       );
     }
     // Only the admin edits results.

@@ -1086,7 +1086,11 @@ html:has(dialog[open]) {
 .match-pair {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
+  font-weight: 400;
+}
+
+.match-pair strong {
+  font-weight: 700;
 }
 
 .match-result {

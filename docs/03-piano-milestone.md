@@ -890,6 +890,15 @@ D-085, D-088 (vista Carte rimandata alla v2). Dipende da: M6-T4. Test: unit, e2e
 - M10-T28-AC5: «Salva mazzo» manda `{main, basics}` come oggi; il side è il resto del pool. Ricaricando la pagina si ritrovano le stesse schede e quantità.
 - M10-T28-AC6: a 390×844 nessuno scroll orizzontale; schede, righe e pulsanti alti almeno 44 px.
 
+### M10-T34 «Partite»: una lista sola
+
+D-092 (cambia la pagina di M7-T4). Dipende da: M7-T4. Test: e2e.
+
+- M10-T34-AC1: la pagina «Partite» ha una sola lista, «Partite», divisa per turno («Turno 1», «Turno 2», …); non ci sono più «Le tue partite» e «Tutte le partite». Ogni partita compare una volta.
+- M10-T34-AC2: nelle proprie partite il proprio nome è «Tu» in grassetto; «Inserisci risultato» e «Modifica» compaiono solo dove sono permessi oggi (M7-T4), quindi per un giocatore solo nelle proprie partite e per l'admin in tutte.
+- M10-T34-AC3: «Classifica» viene dopo la lista delle partite. Non c'è la frase sul punteggio.
+- M10-T34-AC4: a 390×844 nessuno scroll orizzontale; pulsanti alti almeno 44 px.
+
 ### M10-T14 Nome del draft
 
 Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messaggi nel canale; DEV-016. Dipende da: M3-T2, M10-T1, M10-T3, M10-T8. Test: unit, int, e2e.
