@@ -74,4 +74,4 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M10-T20 | Elimina draft | done | b007fd0, 6f69171 | D-077, DEV-019, A-072. Parte a (server): `DELETE /api/drafts/:id`, cancellazione in un solo batch, messaggio nel canale, richieste in volo con 404. Parte b (interfaccia): «Elimina draft» con bordo rosso in fondo alla pagina del draft, solo per l'admin; finestra con «delete» da scrivere; poi la pagina del gruppo. |
 | M10-T21 | Avatar Discord | todo | | D-078, dopo M10-T20. |
 | M10-T23 | Anello del timer al tavolo | todo | | D-080, dopo M10-T20. |
-| M10-T24 | Via il filtro «Tipo» da «Le mie carte» | done | | D-081. Restano «Raggruppa» e «Ordina»; le carte salgono di 52 px. Superati M10-T18-AC2 e AC3. |
+| M10-T24 | Via il filtro «Tipo» da «Le mie carte» | done | 3eca6b7 | D-081. Restano «Raggruppa» e «Ordina»; le carte salgono di 52 px. Superati M10-T18-AC2 e AC3. |
