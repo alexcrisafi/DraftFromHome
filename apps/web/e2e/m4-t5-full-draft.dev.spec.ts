@@ -31,7 +31,7 @@ import {
 //
 // UI contract used (see m4-t3-table and m4-t4-pick):
 // - table: seats `[aria-label="Tavolo"] [data-seat]` with data-lit, the
-//   info line «Pacchetto r di R · Pick p di P» (D-063, M10-T13-AC1), the
+//   info line «Pick p di P» (D-063, M10-T13-AC1, D-075), the
 //   link «Scegli le carte», the text «Il draft è finito» and, at the end,
 //   the link «Le tue carte»;
 // - pick: the overview grid `main button[data-selected]` (the default; a
@@ -117,9 +117,8 @@ function seatOf(page: Page, seatNo: number): Locator {
   return page.locator(`[aria-label="Tavolo"] [data-seat="${seatNo}"]`);
 }
 
-// The info line of a player (D-063, M10-T13-AC1).
-const infoLine = (page: Page) =>
-  page.getByText(/^Pacchetto \d+ di \d+ · Pick \d+ di \d+$/);
+// The info line of a player (D-063, M10-T13-AC1, D-075).
+const infoLine = (page: Page) => page.getByText(/^Pick \d+ di \d+$/);
 
 const pickLink = (page: Page) =>
   page.getByRole("link", { name: "Scegli le carte", exact: true });
@@ -400,7 +399,6 @@ async function expectDraftDone(
 
   // Every table shows the end, the last pick of the last round (A-017)
   // and the way to the cards.
-  const lastRound = config.packsPerPlayer;
   const lastPick = config.packSize / config.picksPerPass;
   for (const player of run.players) {
     await player.page.goto(`/d/${run.draftId}`);
@@ -408,7 +406,7 @@ async function expectDraftDone(
     await expect(tableDoneText(player.page)).toBeVisible();
     await expect(pickLink(player.page)).toHaveCount(0);
     await expect(infoLine(player.page)).toHaveText(
-      `Pacchetto ${lastRound} di ${lastRound} · Pick ${lastPick} di ${lastPick}`,
+      `Pick ${lastPick} di ${lastPick}`,
     );
     await expect(
       player.page.getByRole("link", { name: "Le tue carte", exact: true }),

@@ -40,9 +40,10 @@ import {
 //   towards the centre of the table, with one [data-pack-back] per queued
 //   pack (the head pack included), at most 3, and the text «+N» (N = packs
 //   − 3) beyond 3. Nothing is drawn with an empty queue.
-// - Players only: one <p> under the table with exactly «Pacchetto r di R ·
-//   Pick p di P» from me.info of GET /table (decisions with pick 2, A-011;
-//   «Pick M di M» at the barrier and at the end, A-017).
+// - Players only: one <p> under the table with exactly «Pick p di P» from
+//   me.info of GET /table (decisions with pick 2, A-011; «Pick M di M» at
+//   the barrier and at the end, A-017). D-075 (M10-T19-AC1) took «Pacchetto
+//   r di R ·» out of the line: the pack is only in the table centre.
 // - Gone: «Carte in mano», «Direzione», «verso <nome>», «Carte prese», «In
 //   attesa di un pacchetto». «Pacchetti in coda: N» only in the detail of
 //   another seat. «Le mie carte (N)» stays (M4-T3-AC7).
@@ -61,7 +62,7 @@ const SERVER_NOW = Date.UTC(2026, 10, 9, 16, 32, 0);
 
 test.use({ timezoneId: "Europe/Rome" });
 
-const INFO_LINE = /^Pacchetto \d+ di \d+ · Pick \d+ di \d+$/;
+const INFO_LINE = /^Pick \d+ di \d+$/;
 const FORBIDDEN_TEXTS: readonly RegExp[] = [
   /Carte in mano/,
   /Direzione/,
@@ -130,7 +131,7 @@ function nameOf(player: SeededPlayer): string {
 }
 
 function lineFor(info: InfoBarView): string {
-  return `Pacchetto ${info.round} di ${info.totalRounds} · Pick ${info.pick} di ${info.totalPicks}`;
+  return `Pick ${info.pick} di ${info.totalPicks}`;
 }
 
 function myInfo(table: TableBody): InfoBarView {
@@ -535,7 +536,7 @@ async function seedPlayers(
 // ---- AC1 --------------------------------------------------------------------
 
 test.describe("M10-T13 info line", () => {
-  test("M10-T13-AC1: under the table a player has one line «Pacchetto 1 di 2 · Pick 1 di 5» from GET /table, which follows the table", async ({
+  test("M10-T13-AC1: under the table a player has one line «Pick 1 di 5» from GET /table (D-075), which follows the table", async ({
     page,
     openContext,
   }) => {
@@ -546,7 +547,7 @@ test.describe("M10-T13 info line", () => {
     const line = infoLineOf(view);
     await expect(line).toHaveCount(1);
     await expect(line).toBeVisible();
-    await expect(line).toHaveText("Pacchetto 1 di 2 · Pick 1 di 5");
+    await expect(line).toHaveText("Pick 1 di 5");
     await expect(line).toHaveText(
       lineFor(myInfo(await getTableViaApi(view, run.draftId))),
     );
@@ -564,7 +565,7 @@ test.describe("M10-T13 info line", () => {
     // the seat waits for a pack.
     await pickViaApi(view, run.draftId);
     await returnToForeground(view);
-    await expect(line).toHaveText("Pacchetto 1 di 2 · Pick 2 di 5");
+    await expect(line).toHaveText("Pick 2 di 5");
     await expect(line).toHaveText(
       lineFor(myInfo(await getTableViaApi(view, run.draftId))),
     );
@@ -584,10 +585,10 @@ test.describe("M10-T13 info line", () => {
     const view = playerAt(run, 0).page;
 
     await openTable(view, run.draftId);
-    await expect(infoLineOf(view)).toHaveText("Pacchetto 1 di 1 · Pick 1 di 3");
+    await expect(infoLineOf(view)).toHaveText("Pick 1 di 3");
     await pickViaApi(view, run.draftId);
     await openTable(view, run.draftId);
-    await expect(infoLineOf(view)).toHaveText("Pacchetto 1 di 1 · Pick 2 di 3");
+    await expect(infoLineOf(view)).toHaveText("Pick 2 di 3");
     await expect(infoLineOf(view)).toHaveText(
       lineFor(myInfo(await getTableViaApi(view, run.draftId))),
     );
@@ -615,9 +616,7 @@ test.describe("M10-T13 info line", () => {
     expect(info.pick).toBe(info.totalPicks);
 
     await openTable(first.page, run.draftId);
-    await expect(infoLineOf(first.page)).toHaveText(
-      "Pacchetto 1 di 2 · Pick 5 di 5",
-    );
+    await expect(infoLineOf(first.page)).toHaveText("Pick 5 di 5");
     await expect(infoLineOf(first.page)).toHaveText(lineFor(info));
   });
 
@@ -638,7 +637,7 @@ test.describe("M10-T13 info line", () => {
 
     await openTable(view, run.draftId);
     await expect(view.getByText(/^Il draft è finito\.?$/)).toBeVisible();
-    await expect(infoLineOf(view)).toHaveText("Pacchetto 1 di 1 · Pick 5 di 5");
+    await expect(infoLineOf(view)).toHaveText("Pick 5 di 5");
     await expect(infoLineOf(view)).toHaveText(lineFor(info));
   });
 

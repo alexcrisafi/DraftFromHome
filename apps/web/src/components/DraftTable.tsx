@@ -6,9 +6,9 @@
 // time, and a stack with one pack back per queued pack (D-063, A-063). A
 // tap on another seat opens its detail: whose turn it is, since when, when
 // the pack arrived in the user's time zone (A-055) and the packs in the
-// queue. The own seat is not interactive (D-063). Players also get the info
-// line and the way to the pick screen. At the end players
-// get their pool and deck, the admin the lists of everyone (M6-T4, D-042),
+// queue. The own seat is not interactive (D-063). Players also get the pick
+// line (D-075; the pack is at the centre) and the way to the pick screen.
+// At the end players get their pool and deck, the admin the lists of everyone (M6-T4, D-042),
 // every member the matches, the standings (M7-T4) and the replay (M8-T3).
 // While the draft runs a player also opens the cards picked so far (D-049).
 // The oval is anthracite with the planeswalker symbol at the centre (D-054).

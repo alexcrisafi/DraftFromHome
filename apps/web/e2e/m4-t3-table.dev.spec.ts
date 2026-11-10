@@ -35,8 +35,9 @@ import {
 // - Tapping another seat toggles a detail: aria-expanded "false" ↔ "true"
 //   (A-012).
 // - The oval rim is [data-testid="table-oval"], border-radius 50%.
-// - Players only: one line under the table, «Pacchetto r di R · Pick p di
-//   P» (D-063, M10-T13-AC1; the old info bar, M4-T3-AC4, is struck). With
+// - Players only: one line under the table, «Pick p di P» (D-063,
+//   M10-T13-AC1, D-075 / M10-T19-AC1; the old info bar, M4-T3-AC4, is
+//   struck). With
 //   packs in the queue a link «Scegli le carte» to /d/<id>/pick.
 // - A member who does not play reads «Non giochi in questo draft» and has
 //   no line.
@@ -47,7 +48,7 @@ const PHONE_WIDTH = 390;
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
 const POLL_MS = 30_000;
-const INFO_LINE = /^Pacchetto \d+ di \d+ · Pick \d+ di \d+$/;
+const INFO_LINE = /^Pick \d+ di \d+$/;
 
 function pathnameOf(url: string): string {
   return new URL(url).pathname;
@@ -69,7 +70,7 @@ function waitTextOf(seat: Locator): Locator {
   return seat.getByText(/^(ora|\d+ (min|h|g))$/);
 }
 
-// The info line of a player (D-063, M10-T13-AC1).
+// The info line of a player (D-063, M10-T13-AC1, D-075).
 function infoLineOf(page: Page): Locator {
   return page.getByText(INFO_LINE);
 }

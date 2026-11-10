@@ -80,7 +80,7 @@ Un round inizia solo quando tutti i giocatori hanno finito il round precedente.
 
 ### Barra informazioni
 
-- Una sola riga: pacchetto e pick in corso (es. «Pacchetto 2 di 3 · Pick 5 di 15»). Direzione, carte prese e pacchetti in coda si vedono già sul tavolo e in «Le mie carte» (D-063).
+- Una sola riga: il pick in corso (es. «Pick 5 di 15»); il pacchetto è al centro del tavolo (D-075). Direzione, carte prese e pacchetti in coda si vedono già sul tavolo e in «Le mie carte» (D-063).
 
 ### Schermata del pick
 
