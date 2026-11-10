@@ -250,7 +250,14 @@ function fakeTable(): FakeTable {
   };
 }
 
-type SeatJson = TableBody["seats"][number] & { deadline?: number | null };
+type SeatJson = TableBody["seats"][number] & {
+  deadline?: number | null;
+  durationMs?: number | null;
+};
+
+// Total time of a faked pick timer: the ring needs it since M10-T26-AC3
+// (deadline - openedAt). The cap of D-083, so a faked deadline is inside it.
+const FAKE_TIMER_MS = 15 * MINUTE_MS;
 
 async function rewriteTable(page: Page, fake: FakeTable): Promise<void> {
   await routeOn(page, "**/api/drafts/*/table", async (route) => {
@@ -269,10 +276,12 @@ async function rewriteTable(page: Page, fake: FakeTable): Promise<void> {
         };
       }
       const age = fake.ages.get(seat.seatNo) ?? DEFAULT_AGE_MS;
+      const deadline = fake.deadlines.get(seat.seatNo) ?? null;
       return {
         ...seat,
         headArrivedAt: seat.lit ? now - age : null,
-        deadline: fake.deadlines.get(seat.seatNo) ?? null,
+        deadline,
+        durationMs: deadline === null ? null : FAKE_TIMER_MS,
       };
     });
     let me = body.me;

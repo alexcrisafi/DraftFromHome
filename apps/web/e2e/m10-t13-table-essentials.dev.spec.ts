@@ -479,19 +479,21 @@ test.describe("M10-T13 info line", () => {
     page,
     openContext,
   }) => {
-    const run = await seedPlayers(page, openContext, "m10t13_ac1_bar", 2);
+    // Three seats: with two, every last card is a forced pick (D-083,
+    // A-078) and the round ends at once, with nobody at the barrier.
+    const run = await seedPlayers(page, openContext, "m10t13_ac1_bar", 3);
     const first = playerAt(run, 0);
-    const second = playerAt(run, 1);
-    // Four sweeps: each seat holds a pack with its last card.
-    for (let sweep = 0; sweep < 4; sweep += 1) {
-      await pickViaApi(first.page, run.draftId);
-      await pickViaApi(second.page, run.draftId);
+    // Round 1 passes to seat + 1. The first seat picks whenever it holds a
+    // pack, the third feeds it, the second picks least: after these manual
+    // picks the server takes the last card for the first seat (forced pick),
+    // which then has all its picks of the round and waits for the second
+    // seat (the barrier).
+    for (const index of [0, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]) {
+      await pickViaApi(playerAt(run, index).page, run.draftId);
     }
-    // The first seat picks its last card of the round: it waits for the
-    // other seat (the barrier).
-    await pickViaApi(first.page, run.draftId);
     const table = await getTableViaApi(first.page, run.draftId);
     expect(table.status).toBe("running");
+    expect(table.round).toBe(1);
     const info = myInfo(table);
     expect(info.packsInQueue).toBe(0);
     expect(info.pick).toBe(info.totalPicks);
