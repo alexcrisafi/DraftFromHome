@@ -13,10 +13,10 @@ import {
 //
 // UI contract (texts in Italian):
 // - Home: the display name of the user; the user's groups as links. A
-//   playgroup is created from the ☰ menu (D-065, M10-T15): the button
-//   «Menu» opens the dialog «Menu», its link «Crea playgroup» opens the page
-//   /gruppi/nuovo with the field «Nome del playgroup», and the button «Crea»
-//   creates the playgroup and opens /g/<id>.
+//   playgroup is created on the page /gruppi/nuovo (D-065; opened here by
+//   URL, the menu ☰ is gone with D-091 and the home link is tested in
+//   M10-T33-AC4): the field «Nome del playgroup» and the button «Crea»
+//   create the playgroup and open /g/<id>.
 // - Group page /g/<id>: the group name as a heading; the members as list
 //   items, the owner with «proprietario»; data-testid="channel-status" with
 //   data-linked="true|false" and «Collegato» / «Da collegare»; a
@@ -127,7 +127,7 @@ async function readInviteUrl(page: Page): Promise<string> {
 // ---- AC1 ------------------------------------------------------------------
 
 test.describe("M2-T5 create a group", () => {
-  test("M2-T5-AC1: on a phone a user logs in, creates a playgroup from the menu and its page, and copies the invite link", async ({
+  test("M2-T5-AC1: on a phone a user logs in, creates a playgroup on its page, and copies the invite link", async ({
     page,
     context,
   }) => {
@@ -139,14 +139,8 @@ test.describe("M2-T5 create a group", () => {
     await expect(page.getByText(displayNameOf(user)).first()).toBeVisible();
     await expectFitsPhoneWidth(page);
 
-    await page.getByRole("button", { name: "Menu", exact: true }).click();
-    const menu = page.getByRole("dialog", { name: "Menu", exact: true });
-    await expect(menu).toBeVisible();
-    await menu
-      .getByRole("link", { name: "Crea playgroup", exact: true })
-      .click();
+    await page.goto("/gruppi/nuovo");
     await expect(page).toHaveURL(/\/gruppi\/nuovo$/);
-    await expect(menu).toBeHidden();
     await expectFitsPhoneWidth(page);
     const main = page.getByRole("main");
     await main

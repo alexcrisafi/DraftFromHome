@@ -45,14 +45,14 @@ import {
 //   those pages; no link named «Vai al tavolo», «Torna ai tuoi playgroup»,
 //   «Torna al playgroup» (exact) either. The home keeps «Vai al tavolo» for
 //   a waiting draft (M10-T1-AC7).
-// - X (AC16): the menu ☰ (dialog «Menu»), «Le mie carte» (dialog «Le mie
-//   carte», from the pick and from the table) and the single card view of
-//   the pick each have one `button.close-button` named «Chiudi il menu»,
-//   «Chiudi le mie carte», «Chiudi la carta»: ≥ 44×44, same size, glyph,
-//   colour and font size, at the top right of its panel (for the single
-//   view: right side of <main>, above the card frame). Esc closes and the
-//   focus goes back to ☰, to «Le mie carte (N)», or to the grid card that
-//   was on screen. No button «Chiudi» nor «Torna alla vista d'insieme».
+// - X (AC16): «Le mie carte» (dialog «Le mie carte», from the pick and
+//   from the table) and the single card view of the pick each have one
+//   `button.close-button` named «Chiudi le mie carte», «Chiudi la carta»:
+//   ≥ 44×44, same size, glyph, colour and font size, at the top right of
+//   its panel (for the single view: right side of <main>, above the card
+//   frame). Esc closes and the focus goes back to «Le mie carte (N)», or to
+//   the grid card that was on screen. No button «Chiudi» nor «Torna alla
+//   vista d'insieme». The menu ☰ is gone (D-091, M10-T33).
 // - Frame (AC17): the app root `.app`. Wider than 480 px: at most 480 px
 //   wide, centred, a 1 px border in --color-border on every side, 16 px
 //   radius on every corner, a box-shadow, and a page background (body)
@@ -128,14 +128,6 @@ function heading(name: string | RegExp): (page: Page) => Locator {
 
 function alertText(text: RegExp): (page: Page) => Locator {
   return (page) => page.getByRole("alert").filter({ hasText: text });
-}
-
-function menuButton(page: Page): Locator {
-  return page.getByRole("button", { name: "Menu", exact: true });
-}
-
-function menuDialog(page: Page): Locator {
-  return page.getByRole("dialog", { name: "Menu", exact: true });
 }
 
 function pickedDialog(page: Page): Locator {
@@ -1143,22 +1135,10 @@ async function expectNoOldCloseButtons(
   ).toHaveCount(0);
 }
 
-// The drawer has slid in: its right edge is on the right edge of the screen.
-async function waitForDrawer(page: Page): Promise<Box> {
-  const dialog = menuDialog(page);
-  await expect
-    .poll(async () => {
-      const box = await dialog.boundingBox();
-      return box === null ? null : Math.round(box.x + box.width);
-    })
-    .toBe(PHONE_WIDTH);
-  return boxOf(dialog, "the drawer");
-}
-
 test.describe("M10-T15 the same X on every panel", () => {
   test.setTimeout(SEED_TIMEOUT_MS);
 
-  test("M10-T15-AC16: the menu, «Le mie carte» (pick and table) and the full card of the pick close with the same X at the top right; Esc closes with the focus back on the opener", async ({
+  test("M10-T15-AC16: «Le mie carte» (pick and table) and the full card of the pick close with the same X at the top right; Esc closes with the focus back on the opener", async ({
     page,
     openContext,
   }) => {
@@ -1177,20 +1157,10 @@ test.describe("M10-T15 the same X on every panel", () => {
     const picker = second.page;
     const looks: { label: string; look: CloseLook }[] = [];
 
-    // 1. The menu ☰, from the pick.
     await picker.goto(`/d/${run.draftId}/pick`);
     await expect(gridItems(picker).first()).toBeVisible();
-    await menuButton(picker).click();
-    await expect(menuDialog(picker)).toBeVisible();
-    const drawer = await waitForDrawer(picker);
-    const menuX = closeX(menuDialog(picker), "Chiudi il menu");
-    looks.push({ label: "menu", look: await expectX(menuX, drawer, "menu") });
-    await expectNoOldCloseButtons(picker, "menu");
-    await picker.keyboard.press("Escape");
-    await expect(menuDialog(picker)).toBeHidden();
-    await expect(menuButton(picker), "focus back on ☰").toBeFocused();
 
-    // 2. «Le mie carte» from the pick.
+    // 1. «Le mie carte» from the pick.
     await myCardsButton(picker, 0).click();
     const fromPick = pickedDialog(picker);
     await expect(fromPick).toBeVisible();
@@ -1217,7 +1187,7 @@ test.describe("M10-T15 the same X on every panel", () => {
     await expect(fromPick).toBeHidden();
     await expect(myCardsButton(picker, 0)).toBeFocused();
 
-    // 3. «Le mie carte» from the table.
+    // 2. «Le mie carte» from the table.
     const table = first.page;
     await table.goto(`/d/${run.draftId}`);
     await expect(myCardsButton(table, 1)).toBeVisible();
@@ -1241,7 +1211,7 @@ test.describe("M10-T15 the same X on every panel", () => {
       "focus back on «Le mie carte (1)»",
     ).toBeFocused();
 
-    // 4. The full card of the pick: select card 1, tap it again, move to
+    // 3. The full card of the pick: select card 1, tap it again, move to
     // card 2 with the arrow button: the shown card is card 2.
     const grid = gridItems(picker);
     await grid.nth(0).click();

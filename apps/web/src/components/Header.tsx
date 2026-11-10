@@ -1,9 +1,8 @@
-// Top bar for a logged-in user: app name, who is logged in, the ☰ menu
-// (D-052: «Esci» lives in the menu).
+// Top bar for a logged-in user: the app name (→ home) and the avatar with the
+// name (→ «Impostazioni», where «Esci» lives; D-091, no ☰ menu).
 import { Link } from "wouter";
 import type { User } from "../api";
 import { displayName } from "../names";
-import { AppMenu } from "./AppMenu";
 import { Avatar } from "./Avatar";
 
 export function Header({ user }: { user: User }) {
@@ -14,11 +13,10 @@ export function Header({ user }: { user: User }) {
       <Link href="/" className="brand">
         DraftFromHome
       </Link>
-      <span className="header-user">
+      <Link href="/impostazioni" className="header-user">
         <Avatar name={name} url={user.avatarUrl} />
         <span className="header-name">{name}</span>
-      </span>
-      <AppMenu />
+      </Link>
     </header>
   );
 }

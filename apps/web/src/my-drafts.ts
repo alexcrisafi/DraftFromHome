@@ -1,5 +1,5 @@
-// The user's drafts of GET /api/me/drafts as the home (M10-T1) and the ☰
-// menu (M10-T3, D-056) show them: the same state text and the same target.
+// The user's drafts of GET /api/me/drafts as the home (M10-T1) shows
+// them: the state text and the target.
 import type { MyDraft } from "./api";
 import { displayName } from "./names";
 

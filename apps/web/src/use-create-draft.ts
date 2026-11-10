@@ -1,4 +1,4 @@
-// «Nuovo draft» of the group page and of the ☰ menu (M2-T5, M10-T3).
+// «Nuovo draft» of the group page (M2-T5).
 import { useState } from "react";
 import { createDraft, type DraftView } from "./api";
 import { useExpireOnUnauthorized } from "./session";

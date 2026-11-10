@@ -26,7 +26,24 @@ export function SettingsPage({ user }: { user: User | null }) {
       <HomeBackLink />
       <h1>Impostazioni</h1>
       <TimeZoneSection user={user} />
+      <LogoutButton />
     </section>
+  );
+}
+
+function LogoutButton() {
+  const { logout } = useSession();
+  const [busy, setBusy] = useState(false);
+
+  function onLogout(): void {
+    setBusy(true);
+    logout().catch(() => setBusy(false));
+  }
+
+  return (
+    <button type="button" className="button" onClick={onLogout} disabled={busy}>
+      Esci
+    </button>
   );
 }
 

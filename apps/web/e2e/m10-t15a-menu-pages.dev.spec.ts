@@ -1,39 +1,14 @@
 import type { Locator, Page, Request } from "@playwright/test";
-import {
-  expect,
-  loginAs,
-  seedLobbyDraft,
-  seedRunningDraft,
-  test,
-  uniqueUserName,
-} from "./fixtures";
+import { expect, loginAs, test, uniqueUserName } from "./fixtures";
 
-// Acceptance tests for M10-T15 part a, Playwright project "dev": a menu made
-// of navigation rows only, the new pages «Nuovo playgroup» (/gruppi/nuovo)
-// and «Impostazioni» (/impostazioni), and the new order of the playgroup
-// page (D-065, D-066, D-067, A-040, A-041, A-066). No request leaves
-// localhost.
+// Acceptance tests for M10-T15 part a, Playwright project "dev": the new
+// pages «Nuovo playgroup» (/gruppi/nuovo) and «Impostazioni»
+// (/impostazioni), and the new order of the playgroup page (D-065, D-067,
+// A-040, A-041, A-066). No request leaves localhost. The menu of AC1..AC4
+// and its part of AC11 are gone (D-091, M10-T33): the pages are opened by
+// URL here, and m10-t33-no-menu.dev.spec.ts tests the header links.
 //
 // UI contract (texts in Italian):
-// - The dialog «Menu» holds only links, in this order: «Home» → /;
-//   «Draft in corso» (heading + one link per draft, when there are drafts,
-//   as M10-T3-AC1); the heading «Playgroup» (also with no playgroups), one
-//   link per playgroup named with its name → /g/<id>, then «Crea playgroup»
-//   → /gruppi/nuovo; «Impostazioni» → /impostazioni. At the bottom the
-//   button «Esci», the last button of the dialog. («I miei cubi» → /cubi of
-//   M10-T7 is ignored by these tests.)
-// - No «Nuovo draft», «Invita amici», «Statistiche», textbox, «Crea» nor
-//   time zone in the menu; no link to /g/<id>/stats. Opening the menu and
-//   tapping a row sends no POST nor PUT.
-// - Every row is one link as wide as the menu, ≥ 44 px tall, same colour
-//   (rows not of the current page) and same font weight, with an
-//   aria-hidden «›» on its right. «Crea playgroup» has an aria-hidden «+» on
-//   its left; its accessible name is exactly «Crea playgroup». The row of
-//   the current page has aria-current="page". A tap opens the page and
-//   closes the menu.
-// - Top right of the menu, a button with accessible name «Chiudi il menu»
-//   (≥ 44×44), focused when the menu opens. It, Esc and a tap on the
-//   backdrop close the menu, focus back on ☰. No button «Chiudi».
 // - /gruppi/nuovo: h1 «Nuovo playgroup», textbox «Nome del playgroup»
 //   (maxlength 60, focused), button «Crea». «Crea» or Enter: POST
 //   /api/groups with the trimmed name, then /g/<id> replaces the form in
@@ -53,7 +28,6 @@ import {
 
 const BASE_URL = "http://localhost:5173";
 const PHONE_WIDTH = 390;
-const PHONE_HEIGHT = 844;
 const TOUCH_MIN = 44;
 // The phone of every test is in Rome; another saved zone is set by hand.
 const PHONE_ZONE = "Europe/Rome";
@@ -61,16 +35,9 @@ const PHONE_ZONE = "Europe/Rome";
 const OTHER_ZONE = "Asia/Tokyo";
 // Same limit as the Worker (D-035).
 const MAX_GROUP_NAME_LENGTH = 60;
-// Seeding a draft through the API takes a while.
-const ONE_DRAFT_TIMEOUT_MS = 120_000;
-// The X sits in the top right corner of the drawer, within its padding.
-const CORNER_SLACK = 32;
-// The rows fill the menu, apart from the side padding of the drawer.
-const DRAWER_SIDE_PADDING_MAX = 24;
 
 const NEW_GROUP_PATH = "/gruppi/nuovo";
 const SETTINGS_PATH = "/impostazioni";
-const CUBES_PATH = "/cubi";
 const UUID_GROUP_PATH =
   /^\/g\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const INVITE_URL_PATTERN =
@@ -94,17 +61,6 @@ type ShareCall = { url?: string; text?: string; title?: string };
 type Box = { x: number; y: number; width: number; height: number };
 
 // The e2e tsconfig has no DOM types: the page globals are typed by hand.
-type PageStyle = { getPropertyValue(property: string): string };
-type PageRect = { top: number; width: number; height: number };
-type PageWindow = {
-  getComputedStyle(target: unknown): PageStyle;
-  document: {
-    createRange(): {
-      selectNodeContents(node: unknown): void;
-      getClientRects(): ArrayLike<PageRect>;
-    };
-  };
-};
 type PageInput = {
   value: string;
   selectionStart: number | null;
@@ -194,20 +150,8 @@ function recordCreateGroupPosts(page: Page): Request[] {
   return seen;
 }
 
-// Every POST and PUT the page sends from now on, as «METHOD /path».
-function recordWrites(page: Page): string[] {
-  const seen: string[] = [];
-  page.on("request", (request) => {
-    const method = request.method();
-    if (method === "POST" || method === "PUT") {
-      seen.push(`${method} ${pathOf(request.url())}`);
-    }
-  });
-  return seen;
-}
-
 // Logs in and waits for the automatic PUT /api/me of the boot (D-038): it
-// is not caused by the menu, and it cannot overwrite a zone saved later.
+// cannot overwrite a zone saved later.
 async function loginAndSyncZone(page: Page, prefix: string): Promise<void> {
   const synced = page.waitForResponse((response) =>
     isPutMe(response.request()),
@@ -220,71 +164,6 @@ async function loginAndSyncZone(page: Page, prefix: string): Promise<void> {
 
 function mainOf(page: Page): Locator {
   return page.getByRole("main");
-}
-
-function menuButton(page: Page): Locator {
-  return page.getByRole("button", { name: "Menu", exact: true });
-}
-
-function menuDialog(page: Page): Locator {
-  return page.getByRole("dialog", { name: "Menu", exact: true });
-}
-
-function closeX(page: Page): Locator {
-  return menuDialog(page).getByRole("button", {
-    name: "Chiudi il menu",
-    exact: true,
-  });
-}
-
-function menuRows(page: Page): Locator {
-  return menuDialog(page).locator("a");
-}
-
-function homeRow(page: Page): Locator {
-  return menuDialog(page).getByRole("link", { name: "Home", exact: true });
-}
-
-function groupRow(page: Page, group: GroupView): Locator {
-  return menuDialog(page).getByRole("link", { name: group.name, exact: true });
-}
-
-function createGroupRow(page: Page): Locator {
-  return menuDialog(page).getByRole("link", {
-    name: "Crea playgroup",
-    exact: true,
-  });
-}
-
-function settingsRow(page: Page): Locator {
-  return menuDialog(page).getByRole("link", {
-    name: "Impostazioni",
-    exact: true,
-  });
-}
-
-function draftRow(page: Page, draftId: string): Locator {
-  return menuDialog(page).locator(
-    `a[href="/d/${draftId}"], a[href^="/d/${draftId}/"]`,
-  );
-}
-
-function playgroupHeading(page: Page): Locator {
-  return menuDialog(page).getByRole("heading", {
-    name: "Playgroup",
-    exact: true,
-  });
-}
-
-function draftsHeading(page: Page): Locator {
-  return menuDialog(page).getByRole("heading", {
-    name: "Draft in corso",
-    exact: true,
-  });
-}
-
-function logoutButton(page: Page): Locator {
-  return menuDialog(page).getByRole("button", { name: "Esci", exact: true });
 }
 
 function nameField(page: Page): Locator {
@@ -316,97 +195,12 @@ function loginLink(page: Page): Locator {
   return page.getByRole("link", { name: "Entra con Discord" });
 }
 
-// ---- Menu helpers -----------------------------------------------------------
-
-async function openMenu(page: Page): Promise<Locator> {
-  const button = menuButton(page);
-  await expect(button).toBeVisible();
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  await button.click();
-  const dialog = menuDialog(page);
-  await expect(dialog).toBeVisible();
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  await expect(homeRow(page)).toBeVisible();
-  return dialog;
-}
-
-async function expectMenuClosed(page: Page): Promise<void> {
-  await expect(menuDialog(page)).toBeHidden();
-  await expect(menuButton(page)).toHaveAttribute("aria-expanded", "false");
-}
-
-async function expectMenuClosedWithFocusBack(page: Page): Promise<void> {
-  await expectMenuClosed(page);
-  await expect(menuButton(page)).toBeFocused();
-}
+// ---- Layout helpers ---------------------------------------------------------
 
 async function boxOf(target: Locator, label: string): Promise<Box> {
   const box = await target.boundingBox();
   expect(box, `bounding box of ${label}`).not.toBeNull();
   return box ?? { x: 0, y: 0, width: 0, height: 0 };
-}
-
-// The slide-in animation of the drawer has ended: its right edge is on the
-// right edge of the screen.
-async function waitForDrawer(page: Page): Promise<Box> {
-  const dialog = menuDialog(page);
-  await expect
-    .poll(async () => {
-      const box = await dialog.boundingBox();
-      return box === null ? null : Math.round(box.x + box.width);
-    })
-    .toBe(PHONE_WIDTH);
-  return boxOf(dialog, "the drawer");
-}
-
-// True when `first` comes before `second` in the document.
-async function comesBefore(first: Locator, second: Locator): Promise<boolean> {
-  const handle = await second.elementHandle();
-  if (handle === null) {
-    throw new Error("second element not found");
-  }
-  // 4: Node.DOCUMENT_POSITION_FOLLOWING.
-  return first.evaluate(
-    (a, b) => (a.compareDocumentPosition(b) & 4) !== 0,
-    handle,
-  );
-}
-
-// The hrefs of the menu rows in document order, without «I miei cubi»
-// (M10-T7, not part of this task).
-async function rowHrefs(page: Page): Promise<string[]> {
-  const hrefs = await menuRows(page).evaluateAll((links) =>
-    links.map((link) => link.getAttribute("href") ?? ""),
-  );
-  return hrefs.filter((href) => href !== CUBES_PATH);
-}
-
-async function computedStyle(
-  locator: Locator,
-  property: string,
-): Promise<string> {
-  return locator.evaluate(
-    (element, name) =>
-      (globalThis as unknown as PageWindow)
-        .getComputedStyle(element)
-        .getPropertyValue(name),
-    property,
-  );
-}
-
-// How many lines the text of the element takes.
-async function lineCount(target: Locator): Promise<number> {
-  return target.evaluate((element) => {
-    const range = (globalThis as unknown as PageWindow).document.createRange();
-    range.selectNodeContents(element);
-    const tops = new Set<number>();
-    for (const rect of Array.from(range.getClientRects())) {
-      if (rect.width > 0 && rect.height > 0) {
-        tops.add(Math.round(rect.top));
-      }
-    }
-    return tops.size;
-  });
 }
 
 // No horizontal scroll in `container` nor in the page, and every link,
@@ -648,360 +442,6 @@ function recordApiCalls(page: Page): string[] {
   return seen;
 }
 
-// ---- AC1 ------------------------------------------------------------------
-
-test.describe("M10-T15 menu items", () => {
-  test("M10-T15-AC1: Home, «Draft in corso», «Playgroup» with its links and «Crea playgroup», «Impostazioni», then «Esci»", async ({
-    page,
-    openContext,
-  }) => {
-    test.setTimeout(ONE_DRAFT_TIMEOUT_MS);
-    const lobby = await seedLobbyDraft({
-      page,
-      openContext,
-      players: 2,
-      members: 0,
-      prefix: "m10t15_items",
-    });
-    const first = await groupViaApi(page, lobby.groupId);
-    const second = await createGroupViaApi(page);
-
-    await page.goto("/");
-    await openMenu(page);
-    await expect(draftRow(page, lobby.draftId)).toBeVisible();
-    await expect(groupRow(page, first)).toBeVisible();
-    await expect(groupRow(page, second)).toBeVisible();
-
-    // The rows, in order.
-    const hrefs = await rowHrefs(page);
-    expect(hrefs, "one row each").toHaveLength(6);
-    expect(hrefs[0], "Home first").toBe("/");
-    expect(hrefs[1]).toBe(`/d/${lobby.draftId}`);
-    expect(new Set(hrefs.slice(2, 4)), "one link per playgroup").toEqual(
-      new Set([groupPath(first), groupPath(second)]),
-    );
-    expect(hrefs.slice(4)).toEqual([NEW_GROUP_PATH, SETTINGS_PATH]);
-    await expect(homeRow(page)).toHaveAttribute("href", "/");
-    await expect(groupRow(page, first)).toHaveAttribute(
-      "href",
-      groupPath(first),
-    );
-    await expect(groupRow(page, second)).toHaveAttribute(
-      "href",
-      groupPath(second),
-    );
-    await expect(createGroupRow(page)).toHaveAttribute("href", NEW_GROUP_PATH);
-    await expect(settingsRow(page)).toHaveAttribute("href", SETTINGS_PATH);
-
-    // The headings around the rows.
-    const drafts = draftsHeading(page);
-    const playgroups = playgroupHeading(page);
-    await expect(drafts).toBeVisible();
-    await expect(playgroups).toBeVisible();
-    expect(await comesBefore(homeRow(page), drafts)).toBe(true);
-    expect(await comesBefore(drafts, draftRow(page, lobby.draftId))).toBe(true);
-    expect(await comesBefore(draftRow(page, lobby.draftId), playgroups)).toBe(
-      true,
-    );
-    expect(await comesBefore(playgroups, groupRow(page, first))).toBe(true);
-    expect(await comesBefore(playgroups, groupRow(page, second))).toBe(true);
-    expect(await comesBefore(groupRow(page, first), createGroupRow(page))).toBe(
-      true,
-    );
-    expect(
-      await comesBefore(groupRow(page, second), createGroupRow(page)),
-    ).toBe(true);
-    expect(await comesBefore(createGroupRow(page), settingsRow(page))).toBe(
-      true,
-    );
-
-    // «Esci» at the bottom: after «Impostazioni», the last button.
-    await expect(logoutButton(page)).toBeVisible();
-    expect(await comesBefore(settingsRow(page), logoutButton(page))).toBe(true);
-    await expect(menuDialog(page).locator("button").last()).toHaveText("Esci");
-    await page.screenshot({ path: "test-results/m10-t15-ac1-menu.png" });
-  });
-
-  test("M10-T15-AC1: without drafts and playgroups the «Playgroup» heading and «Crea playgroup» are there", async ({
-    page,
-  }) => {
-    await loginAs(page, uniqueUserName("m10t15_empty"));
-    expect(await groupsViaApi(page)).toEqual([]);
-    await page.goto("/");
-    await openMenu(page);
-    await page.waitForLoadState("networkidle");
-
-    expect(await rowHrefs(page)).toEqual(["/", NEW_GROUP_PATH, SETTINGS_PATH]);
-    await expect(draftsHeading(page)).toHaveCount(0);
-    const playgroups = playgroupHeading(page);
-    await expect(playgroups).toBeVisible();
-    expect(await comesBefore(homeRow(page), playgroups)).toBe(true);
-    expect(await comesBefore(playgroups, createGroupRow(page))).toBe(true);
-    await expect(menuDialog(page).locator("button").last()).toHaveText("Esci");
-    await page.screenshot({ path: "test-results/m10-t15-ac1-menu-empty.png" });
-  });
-});
-
-// ---- AC2 ------------------------------------------------------------------
-
-test.describe("M10-T15 no actions in the menu", () => {
-  test("M10-T15-AC2: no «Nuovo draft», «Invita amici», «Statistiche», fields, «Crea» nor time zone; no POST or PUT from the menu", async ({
-    page,
-    openContext,
-  }) => {
-    test.setTimeout(ONE_DRAFT_TIMEOUT_MS);
-    const lobby = await seedLobbyDraft({
-      page,
-      openContext,
-      players: 2,
-      members: 0,
-      prefix: "m10t15_noactions",
-    });
-    const group = await groupViaApi(page, lobby.groupId);
-
-    // The boot PUT /api/me (D-038) is over before the recording starts.
-    await page.goto(groupPath(group));
-    await expect(
-      mainOf(page).getByRole("heading", { level: 1, name: group.name }),
-    ).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    const writes = recordWrites(page);
-
-    const dialog = await openMenu(page);
-    await expect(groupRow(page, group)).toBeVisible();
-    await expect(draftRow(page, lobby.draftId)).toBeVisible();
-    await page.waitForLoadState("networkidle");
-
-    for (const name of ["Nuovo draft", "Invita amici", "Crea"]) {
-      await expect(
-        dialog.getByRole("button", { name, exact: true }),
-        `no button «${name}»`,
-      ).toHaveCount(0);
-    }
-    await expect(
-      dialog.getByRole("button", { name: /^Usa il fuso/ }),
-    ).toHaveCount(0);
-    await expect(dialog.getByText("Statistiche")).toHaveCount(0);
-    await expect(dialog.getByText("Invita amici")).toHaveCount(0);
-    await expect(dialog.getByText("Nuovo draft")).toHaveCount(0);
-    await expect(dialog.getByText(/Fuso orario/)).toHaveCount(0);
-    await expect(dialog.getByRole("textbox")).toHaveCount(0);
-    await expect(dialog.locator("input, textarea, select")).toHaveCount(0);
-    await expect(dialog.locator('a[href$="/stats"]')).toHaveCount(0);
-    await expect(dialog.locator("form")).toHaveCount(0);
-
-    // A tap on every row: only navigation.
-    const taps: { row: (p: Page) => Locator; path: string }[] = [
-      { row: (p) => homeRow(p), path: "/" },
-      { row: (p) => draftRow(p, lobby.draftId), path: `/d/${lobby.draftId}` },
-      { row: (p) => groupRow(p, group), path: groupPath(group) },
-      { row: (p) => createGroupRow(p), path: NEW_GROUP_PATH },
-      { row: (p) => settingsRow(p), path: SETTINGS_PATH },
-    ];
-    let first = true;
-    for (const tap of taps) {
-      if (!first) {
-        await openMenu(page);
-      }
-      first = false;
-      await tap.row(page).click();
-      await expect.poll(() => pathnameOf(page)).toBe(tap.path);
-      await expectMenuClosed(page);
-      await page.waitForLoadState("networkidle");
-    }
-    expect(writes, "no POST nor PUT from the menu").toEqual([]);
-  });
-});
-
-// ---- AC3 ------------------------------------------------------------------
-
-test.describe("M10-T15 rows all alike", () => {
-  test("M10-T15-AC3: every row is as wide as the menu, ≥ 44 px, same colour and weight, «›» on the right, «+» on «Crea playgroup»", async ({
-    page,
-    openContext,
-  }) => {
-    test.setTimeout(ONE_DRAFT_TIMEOUT_MS);
-    const lobby = await seedLobbyDraft({
-      page,
-      openContext,
-      players: 2,
-      members: 0,
-      prefix: "m10t15_rows",
-    });
-    const group = await groupViaApi(page, lobby.groupId);
-
-    await page.goto("/");
-    await openMenu(page);
-    await expect(draftRow(page, lobby.draftId)).toBeVisible();
-    await expect(groupRow(page, group)).toBeVisible();
-    const drawer = await waitForDrawer(page);
-
-    const rows = await menuRows(page).all();
-    expect(rows.length).toBeGreaterThanOrEqual(5);
-    const first = await boxOf(rows[0] ?? menuRows(page), "the first row");
-    expect(
-      first.width,
-      "the rows fill the menu, apart from its side padding",
-    ).toBeGreaterThanOrEqual(drawer.width - 2 * DRAWER_SIDE_PADDING_MAX);
-
-    const colours = new Set<string>();
-    const weights = new Set<string>();
-    for (const row of rows) {
-      const label = `row «${(await row.textContent())?.trim() ?? ""}»`;
-      const box = await boxOf(row, label);
-      expect(
-        Math.abs(box.x - first.x),
-        `${label}: same left edge`,
-      ).toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(box.width - first.width),
-        `${label}: same width`,
-      ).toBeLessThanOrEqual(1);
-      expect(box.height, `${label}: height`).toBeGreaterThanOrEqual(TOUCH_MIN);
-      weights.add(await computedStyle(row, "font-weight"));
-      if ((await row.getAttribute("aria-current")) === null) {
-        colours.add(await computedStyle(row, "color"));
-      }
-
-      // «›» on the right, hidden from screen readers.
-      const chevron = row.locator('[aria-hidden="true"]', { hasText: "›" });
-      await expect(chevron, `${label}: one «›»`).toHaveCount(1);
-      const chevronBox = await boxOf(chevron, `the «›» of ${label}`);
-      expect(
-        chevronBox.x,
-        `${label}: «›» in the right part of the row`,
-      ).toBeGreaterThan(box.x + box.width / 2);
-    }
-    expect([...colours], "same text colour on every row").toHaveLength(1);
-    expect([...weights], "same font weight on every row").toHaveLength(1);
-
-    // Exact names: the «›» and the «+» are not part of them.
-    await expect(homeRow(page)).toHaveCount(1);
-    await expect(groupRow(page, group)).toHaveCount(1);
-    await expect(settingsRow(page)).toHaveCount(1);
-    const create = createGroupRow(page);
-    await expect(create).toHaveCount(1);
-    const createBox = await boxOf(create, "«Crea playgroup»");
-    const plus = create.locator('[aria-hidden="true"]', { hasText: "+" });
-    await expect(plus, "one hidden «+»").toHaveCount(1);
-    const plusBox = await boxOf(plus, "the «+»");
-    expect(plusBox.x, "«+» on the left").toBeLessThan(
-      createBox.x + createBox.width / 2,
-    );
-    await page.screenshot({ path: "test-results/m10-t15-ac3-rows.png" });
-  });
-
-  test("M10-T15-AC3: aria-current on /, /g/<id>, /gruppi/nuovo and /impostazioni; a tap opens the page and closes the menu", async ({
-    page,
-  }) => {
-    await loginAs(page, uniqueUserName("m10t15_current"));
-    const group = await createGroupViaApi(page);
-    await page.goto("/");
-
-    async function expectCurrent(row: Locator, label: string): Promise<void> {
-      await expect(row, `${label} is the current page`).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
-      await expect(
-        menuDialog(page).locator('[aria-current="page"]'),
-        `only ${label} is current`,
-      ).toHaveCount(1);
-    }
-
-    await openMenu(page);
-    await expectCurrent(homeRow(page), "Home");
-
-    await groupRow(page, group).click();
-    await expect.poll(() => pathnameOf(page)).toBe(groupPath(group));
-    await expectMenuClosed(page);
-    await openMenu(page);
-    await expectCurrent(groupRow(page, group), "the playgroup");
-
-    await createGroupRow(page).click();
-    await expect.poll(() => pathnameOf(page)).toBe(NEW_GROUP_PATH);
-    await expectMenuClosed(page);
-    await expect(nameField(page)).toBeVisible();
-    await openMenu(page);
-    await expectCurrent(createGroupRow(page), "«Crea playgroup»");
-
-    await settingsRow(page).click();
-    await expect.poll(() => pathnameOf(page)).toBe(SETTINGS_PATH);
-    await expectMenuClosed(page);
-    await expectSettingsPage(page);
-    await openMenu(page);
-    await expectCurrent(settingsRow(page), "«Impostazioni»");
-
-    await homeRow(page).click();
-    await expect.poll(() => pathnameOf(page)).toBe("/");
-    await expectMenuClosed(page);
-  });
-});
-
-// ---- AC4 ------------------------------------------------------------------
-
-test.describe("M10-T15 the X of the menu", () => {
-  test("M10-T15-AC4: the X «Chiudi il menu» is top right, 44×44, focused; X, Esc and the backdrop close with the focus back on ☰", async ({
-    page,
-  }) => {
-    await loginAs(page, uniqueUserName("m10t15_close"));
-    const group = await createGroupViaApi(page);
-
-    for (const start of ["/", groupPath(group)]) {
-      await page.goto(start);
-      await openMenu(page);
-      const x = closeX(page);
-      await expect(x, `X focused on ${start}`).toBeFocused();
-      const drawer = await waitForDrawer(page);
-      const box = await boxOf(x, "the X");
-      expect(box.width, "X width").toBeGreaterThanOrEqual(TOUCH_MIN);
-      expect(box.height, "X height").toBeGreaterThanOrEqual(TOUCH_MIN);
-      expect(
-        box.x + box.width,
-        "X at the right edge of the menu",
-      ).toBeGreaterThanOrEqual(drawer.x + drawer.width - CORNER_SLACK);
-      expect(box.y, "X at the top of the menu").toBeLessThanOrEqual(
-        drawer.y + CORNER_SLACK,
-      );
-      const homeBox = await boxOf(homeRow(page), "Home");
-      expect(box.y + box.height, "X above the rows").toBeLessThanOrEqual(
-        homeBox.y + 1,
-      );
-
-      // No «Chiudi» button any more.
-      await expect(
-        menuDialog(page).getByRole("button", { name: "Chiudi", exact: true }),
-      ).toHaveCount(0);
-      await expect(
-        menuDialog(page)
-          .locator("button")
-          .filter({ hasText: /^\s*Chiudi\s*$/ }),
-      ).toHaveCount(0);
-      expect((await x.textContent()) ?? "").not.toContain("Chiudi");
-      await page.screenshot({
-        path: `test-results/m10-t15-ac4-x${start === "/" ? "-home" : "-group"}.png`,
-      });
-
-      // The X.
-      await x.click();
-      await expectMenuClosedWithFocusBack(page);
-
-      // Esc.
-      await openMenu(page);
-      await expect(closeX(page)).toBeFocused();
-      await page.keyboard.press("Escape");
-      await expectMenuClosedWithFocusBack(page);
-
-      // A tap on the backdrop, left of the drawer.
-      await openMenu(page);
-      await waitForDrawer(page);
-      await page.mouse.click(10, PHONE_HEIGHT / 2);
-      await expectMenuClosedWithFocusBack(page);
-      expect(pathnameOf(page)).toBe(start);
-    }
-  });
-});
-
 // ---- AC5 ------------------------------------------------------------------
 
 test.describe("M10-T15 the «Nuovo playgroup» page", () => {
@@ -1009,9 +449,9 @@ test.describe("M10-T15 the «Nuovo playgroup» page", () => {
     page,
   }) => {
     await loginAs(page, uniqueUserName("m10t15_create"));
+    // Direct URL (D-091: no menu); the home first gives Back a page to go to.
     await page.goto("/");
-    await openMenu(page);
-    await createGroupRow(page).click();
+    await page.goto(NEW_GROUP_PATH);
     await expect.poll(() => pathnameOf(page)).toBe(NEW_GROUP_PATH);
     const field = await expectNewGroupForm(page);
     await page.screenshot({ path: "test-results/m10-t15-ac5-new.png" });
@@ -1215,7 +655,6 @@ test.describe("M10-T15 new pages without a session", () => {
         "href",
         "/auth/discord/login",
       );
-      await expect(menuButton(tab)).toHaveCount(0);
       await tab.screenshot({
         path: `test-results/m10-t15-ac7-login${path.replaceAll("/", "-")}.png`,
       });
@@ -1556,53 +995,6 @@ test.describe("M10-T15 «Condividi» on the playgroup page", () => {
 // ---- AC11 -----------------------------------------------------------------
 
 test.describe("M10-T15 phone layout", () => {
-  test("M10-T15-AC11: the menu with a running draft and a 60-character name: no horizontal scroll, 44 px targets, the name wraps", async ({
-    page,
-    openContext,
-  }) => {
-    test.setTimeout(ONE_DRAFT_TIMEOUT_MS);
-    const run = await seedRunningDraft({
-      page,
-      openContext,
-      players: 2,
-      prefix: "m10t15_layout",
-    });
-    const long = await createGroupViaApi(page, longGroupName());
-    expect(long.name).toHaveLength(MAX_GROUP_NAME_LENGTH);
-    expect(long.name).not.toContain(" ");
-    expect(page.viewportSize()).toEqual({
-      width: PHONE_WIDTH,
-      height: PHONE_HEIGHT,
-    });
-
-    await page.goto("/");
-    const dialog = await openMenu(page);
-    await expect(draftsHeading(page)).toBeVisible();
-    await expect(draftRow(page, run.draftId)).toBeVisible();
-    const longRow = groupRow(page, long);
-    await expect(longRow).toBeVisible();
-    // The navigation-only menu of AC1 and AC4.
-    await expect(closeX(page)).toBeVisible();
-    await expect(createGroupRow(page)).toBeVisible();
-    await expect(settingsRow(page)).toBeVisible();
-    await waitForDrawer(page);
-
-    await expectNoHorizontalScroll(page, dialog, "menu");
-    await expectTappableHeights(dialog, "menu");
-    const menuBox = await boxOf(menuButton(page), "☰");
-    expect(menuBox.height, "☰ height").toBeGreaterThanOrEqual(TOUCH_MIN);
-    const rowSizes = await longRow.evaluate((element) => ({
-      scrollWidth: element.scrollWidth,
-      clientWidth: element.clientWidth,
-    }));
-    expect(
-      rowSizes.scrollWidth,
-      "the long name is not cut",
-    ).toBeLessThanOrEqual(rowSizes.clientWidth);
-    expect(await lineCount(longRow), "the long name wraps").toBeGreaterThan(1);
-    await page.screenshot({ path: "test-results/m10-t15-ac11-menu.png" });
-  });
-
   test("M10-T15-AC11: /gruppi/nuovo, with a long name and with the errors: no horizontal scroll, 44 px targets", async ({
     page,
   }) => {

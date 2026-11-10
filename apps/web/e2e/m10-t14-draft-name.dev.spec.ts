@@ -37,9 +37,9 @@ import {
 // - «Nuovo draft» on the playgroup page: one tap, one POST with no body,
 //   then /d/<id> with the field at the top (M10-T15-AC9).
 // - The draft title (name, else cube name) is the title of the draft in the
-//   home «I tuoi draft», in the menu «Draft in corso» and in the list of the
-//   playgroup page. Long names wrap: no horizontal scroll at 390×844. The
-//   field and «Salva» are at least 44 px tall.
+//   home «I tuoi draft» and in the list of the playgroup page (the menu ☰
+//   is gone, D-091, M10-T33). Long names wrap: no horizontal scroll at
+//   390×844. The field and «Salva» are at least 44 px tall.
 
 const PHONE_WIDTH = 390;
 const TOUCH_MIN = 44;
@@ -222,14 +222,6 @@ function cubeHeading(page: Page): Locator {
 
 function lobbyHeading(page: Page): Locator {
   return mainOf(page).getByRole("heading", { name: "Iscritti", exact: true });
-}
-
-function menuButton(page: Page): Locator {
-  return page.getByRole("button", { name: "Menu", exact: true });
-}
-
-function menuDialog(page: Page): Locator {
-  return page.getByRole("dialog", { name: "Menu", exact: true });
 }
 
 async function topOf(target: Locator, label: string): Promise<number> {
@@ -721,12 +713,6 @@ function homeDraftItem(page: Page, draftId: string): Locator {
     .filter({ has: page.locator(`a[href^="/d/${draftId}"]`) });
 }
 
-function menuDraftRow(page: Page, draftId: string): Locator {
-  return menuDialog(page).locator(
-    `a[href="/d/${draftId}"], a[href^="/d/${draftId}/"]`,
-  );
-}
-
 function groupDraftRow(page: Page, draftId: string): Locator {
   return mainOf(page).locator(`a[href="/d/${draftId}"]`);
 }
@@ -743,7 +729,7 @@ async function expectWraps(target: Locator, label: string): Promise<void> {
 }
 
 test.describe("M10-T14 the name in the lists", () => {
-  test("M10-T14-AC11: the home, the menu and the playgroup page show the draft name, else the cube name; long names wrap", async ({
+  test("M10-T14-AC11: the home and the playgroup page show the draft name, else the cube name; long names wrap", async ({
     page,
     openContext,
   }) => {
@@ -796,23 +782,6 @@ test.describe("M10-T14 the name in the lists", () => {
       "home: long name",
     );
     await expectNoHorizontalScroll(page, "home");
-
-    // Menu «Draft in corso».
-    await menuButton(page).click();
-    await expect(menuDialog(page)).toBeVisible();
-    const menuNamed = menuDraftRow(page, named.draftId);
-    await expect(menuNamed).toContainText(name);
-    await expect(menuNamed).not.toContainText(FIXTURE_CUBE_NAME);
-    await expect(menuDraftRow(page, unnamed.id)).toContainText(
-      FIXTURE_CUBE_NAME,
-    );
-    await expectWraps(
-      menuNamed.getByText(name, { exact: true }),
-      "menu: long name",
-    );
-    await expectNoHorizontalScroll(page, "menu");
-    await page.keyboard.press("Escape");
-    await expect(menuDialog(page)).toBeHidden();
 
     // Playgroup page.
     await page.goto(`/g/${named.groupId}`);

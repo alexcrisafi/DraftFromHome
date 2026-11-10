@@ -27,10 +27,10 @@ import { expect, loginAs, test, uniqueUserName } from "./fixtures";
 //   field with its text and shows the role="alert" «Nome non salvato.
 //   Riprova.». While the PATCH is in flight «Salva» is disabled; two taps
 //   make one PATCH.
-// - AC6: after a reload the new name shows in the menu ☰ (region
-//   «Playgroup»), in the home section «I tuoi playgroup» and in the back link
-//   «← <name>» of /d/<id> and /g/<id>/stats. At 390×844 a 60-character name
-//   without spaces causes no horizontal scroll.
+// - AC6: after a reload the new name shows in the home section «I tuoi
+//   playgroup» and in the back link «← <name>» of /d/<id> and
+//   /g/<id>/stats. At 390×844 a 60-character name without spaces causes no
+//   horizontal scroll. The menu ☰ is gone (D-091, M10-T33).
 
 const PHONE_WIDTH = 390;
 const TOUCH_MIN = 44;
@@ -230,16 +230,6 @@ async function expectPlaygroupBack(
     `Torna al playgroup ${name}`,
   );
   await expect(link).toHaveAttribute("href", `/g/${groupId}`);
-}
-
-function menuButton(page: Page): Locator {
-  return page.getByRole("button", { name: "Menu", exact: true });
-}
-
-function menuPlaygroups(page: Page): Locator {
-  return page
-    .getByRole("dialog", { name: "Menu", exact: true })
-    .getByRole("region", { name: "Playgroup", exact: true });
 }
 
 function homePlaygroups(page: Page): Locator {
@@ -521,7 +511,7 @@ test("M10-T16-AC5: while saving «Salva» is disabled and two taps send one PATC
 
 // ---- AC6: the new name everywhere, no horizontal scroll -----------------------
 
-test("M10-T16-AC6: after a rename and a reload the new name shows in the menu, in the home and in the back link of the draft and of the statistics", async ({
+test("M10-T16-AC6: after a rename and a reload the new name shows in the home and in the back link of the draft and of the statistics", async ({
   page,
 }) => {
   const group = await ownerGroup(page, "ac6_where");
@@ -536,18 +526,6 @@ test("M10-T16-AC6: after a rename and a reload the new name shows in the menu, i
 
   await page.reload();
   await expect(h1(page)).toHaveText(newName);
-
-  // Menu ☰, section «Playgroup».
-  await menuButton(page).click();
-  const menuSection = menuPlaygroups(page);
-  await expect(menuSection).toBeVisible();
-  await expect(
-    menuSection.getByRole("link", { name: newName, exact: true }),
-  ).toHaveAttribute("href", `/g/${group.id}`);
-  await expect(menuSection.getByText(group.name, { exact: true })).toHaveCount(
-    0,
-  );
-  await page.keyboard.press("Escape");
 
   // Home, «I tuoi playgroup».
   await page.goto("/");
@@ -567,7 +545,7 @@ test("M10-T16-AC6: after a rename and a reload the new name shows in the menu, i
   await expectPlaygroupBack(page, newName, group.id);
 });
 
-test("M10-T16-AC6: a 60-character name without spaces causes no horizontal scroll on the group page, its editor, the home, the menu, the draft and the statistics", async ({
+test("M10-T16-AC6: a 60-character name without spaces causes no horizontal scroll on the group page, its editor, the home, the draft and the statistics", async ({
   page,
 }) => {
   const group = await ownerGroup(page, "ac6_long", longName());
@@ -611,14 +589,6 @@ test("M10-T16-AC6: a 60-character name without spaces causes no horizontal scrol
     homePlaygroups(page).locator(`a[href="/g/${group.id}"]`),
   ).toContainText(renamed);
   await expectNoHorizontalScroll(page, "home");
-
-  // Menu.
-  await menuButton(page).click();
-  await expect(
-    menuPlaygroups(page).getByRole("link", { name: renamed, exact: true }),
-  ).toBeVisible();
-  await expectNoHorizontalScroll(page, "menu");
-  await page.keyboard.press("Escape");
 
   // Draft and statistics.
   await page.goto(`/d/${draftId}`);

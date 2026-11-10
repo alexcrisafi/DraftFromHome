@@ -255,7 +255,7 @@ Chi collega: solo il proprietario del gruppo (D-055, M10-T5).
 
 Design: Requisiti > Accesso. Dipende da: T1–T4. Test: e2e.
 
-- M2-T5-AC1: su telefono, un utente entra (dev-login), crea un playgroup (menu, poi pagina «Nuovo playgroup», D-065) e copia il link d'invito.
+- M2-T5-AC1: su telefono, un utente entra (dev-login), crea un playgroup (pagina «Nuovo playgroup», D-065) e copia il link d'invito. Con D-091 (M10-T33) si arriva a «Nuovo playgroup» da «+ Crea playgroup» in home.
 - M2-T5-AC2: un secondo utente apre il link, entra e si unisce al gruppo.
 - M2-T5-AC3: dopo il login il browser manda il fuso orario a `PUT /api/me`.
 - M2-T5-AC4: la pagina del gruppo mostra i membri e lo stato del canale: collegato o da collegare.
@@ -557,15 +557,15 @@ Design: D-052, API dell'app (DEV-011), Permessi. Dipende da: M2-T5, M4-T2, M6-T3
 
 Design: D-052. Dipende da: M10-T1. Test: e2e.
 
-- M10-T2-AC1: in ogni pagina il pulsante ☰ «Menu» apre un menu a destra accessibile (dialog: Esc, la X «Chiudi il menu» e un tocco sullo sfondo lo chiudono, il focus torna su ☰). Il contenuto è in M10-T15-AC1 (D-066). Ogni elemento toccabile è alto almeno 44 px.
+- ~~M10-T2-AC1: in ogni pagina il pulsante ☰ «Menu» apre un menu a destra accessibile (dialog: Esc, la X «Chiudi il menu» e un tocco sullo sfondo lo chiudono, il focus torna su ☰). Il contenuto è in M10-T15-AC1 (D-066). Ogni elemento toccabile è alto almeno 44 px.~~ Superato da D-091, vedi M10-T33.
 - ~~M10-T2-AC2: il menu mostra il fuso salvato e «Usa il fuso di questo telefono» lo aggiorna (A-040).~~ Superato da D-066: il fuso è nella pagina «Impostazioni», vedi M10-T15-AC8.
-- M10-T2-AC3: «Esci» nel menu chiude la sessione.
+- ~~M10-T2-AC3: «Esci» nel menu chiude la sessione.~~ Superato da D-091, vedi M10-T33.
 
 ### M10-T3 Menu con draft in corso e azioni dei gruppi
 
 Design: D-056. Dipende da: M10-T1, M10-T2. Test: e2e.
 
-- M10-T3-AC1: il menu mostra in alto «Draft in corso» con i draft di `GET /api/me/drafts`, ognuno con nome e stato come in home. Un tocco porta al pick se tocca all'utente, altrimenti al tavolo (lobby e in attesa) o al mazzo (finito). Senza draft la sezione non c'è.
+- ~~M10-T3-AC1: il menu mostra in alto «Draft in corso» con i draft di `GET /api/me/drafts`, ognuno con nome e stato come in home. Un tocco porta al pick se tocca all'utente, altrimenti al tavolo (lobby e in attesa) o al mazzo (finito). Senza draft la sezione non c'è.~~ Superato da D-091, vedi M10-T33.
 - ~~M10-T3-AC2: per ogni gruppo il menu ha il nome (verso la pagina del gruppo), «Nuovo draft», «Invita amici» e «Statistiche».~~ Superato da D-066/D-065, vedi M10-T15.
 - ~~M10-T3-AC3: «Nuovo draft» nel menu crea un draft nel gruppo e apre la sua pagina, con il menu chiuso.~~ Superato da D-066/D-065, vedi M10-T15.
 - ~~M10-T3-AC4: «Invita amici» nel menu crea un link d'invito del gruppo e lo passa alla condivisione del telefono (`navigator.share`). Dove la condivisione non c'è, copia il link e lo dice («Link copiato»). Un errore resta visibile nel menu.~~ Superato da D-066/D-065, vedi M10-T15.
@@ -757,7 +757,7 @@ Design: D-061, A-053, A-056 (cambia D-053); Requisiti > Schermata del pick. Dipe
 Design: D-062, A-054 (cambia M10-T3-AC5 e la creazione del gruppo in home di M2-T5), D-035. Dipende da: M10-T3, M2-T5. Test: e2e.
 
 - M10-T12-AC1: nella home (`main`) non ci sono il titolo «Nuovo gruppo», il campo «Nome del gruppo» né il pulsante «Crea gruppo».
-- M10-T12-AC2: senza playgroup, la home dice «Non sei ancora in un playgroup: crealo dal menu ☰ o apri un link d'invito.». (testo con «playgroup» da D-069)
+- ~~M10-T12-AC2: senza playgroup, la home dice «Non sei ancora in un playgroup: crealo dal menu ☰ o apri un link d'invito.». (testo con «playgroup» da D-069)~~ Superato da D-091, vedi M10-T33.
 - ~~M10-T12-AC3: nel menu, «Crea gruppo» è un pulsante con `aria-expanded`. Un tocco apre, dentro il menu, il campo «Nome del gruppo» già a fuoco e il pulsante «Crea»; il menu resta aperto. Un altro tocco chiude il modulo. Ogni volta che il menu si apre, il modulo è chiuso.~~ Superato da D-065, vedi M10-T15-AC5, AC6, AC11.
 - ~~M10-T12-AC4: «Crea», o Invio nel campo, crea il gruppo con il nome senza spazi ai bordi e apre `/g/<id>` con il menu chiuso. La pagina mostra il nome del gruppo e il focus torna su ☰.~~ Superato da D-065, vedi M10-T15-AC5, AC6, AC11.
 - ~~M10-T12-AC5: con il nome vuoto o di soli spazi non parte nessuna richiesta e nel menu compare «Scrivi un nome per il gruppo.». Il campo accetta al massimo 60 caratteri. Con un errore del server o di rete il menu resta aperto, il nome resta e compare «Non è stato possibile creare il gruppo. Riprova.». Durante l'invio «Crea» è disattivato: due tocchi fanno un solo `POST`.~~ Superato da D-065, vedi M10-T15-AC5, AC6, AC11.
@@ -926,6 +926,16 @@ D-094, A-077. Dipende da: M7-T1, M5-T3 (cron e promemoria). Test: unit, int.
 - M10-T36-AC3: `allowed_mentions` elenca esattamente gli utenti di quelle partite (niente `parse`), al massimo 50 (A-050); nessun altro viene menzionato. Il token del webhook non va mai nei log.
 - M10-T36-AC4: un solo messaggio per draft per giorno di promemoria, anche se il cron gira più volte nella stessa ora; un draft con torneo finito, senza partite o di un gruppo senza canale non riceve nulla. Un errore del webhook non blocca gli altri draft.
 
+### M10-T33 Via il menu ☰
+
+D-091 (supera D-056, D-066 e i task del menu M10-T3, M10-T15 per le parti sul menu). Dipende da: M10-T15, M10-T32. Test: e2e. Il test-author toglie o aggiorna i test degli AC del menu nello stesso task.
+
+- M10-T33-AC1: in nessuna pagina c'è più il pulsante ☰ né il pannello del menu.
+- M10-T33-AC2: in alto il logo «DraftFromHome» è un link alla home; l'avatar (con il nome, come oggi) è un link a «Impostazioni» (`/impostazioni`). Tutti e due alti almeno 44 px.
+- M10-T33-AC3: «Impostazioni» ha in fondo «Esci», che fa il logout come faceva il menu.
+- M10-T33-AC4: in home, «I tuoi playgroup» finisce con «+ Crea playgroup» verso `/gruppi/nuovo`; sparisce il testo «crealo dal menu». Senza playgroup resta «+ Crea playgroup».
+- M10-T33-AC5: le pagine tengono i loro link indietro (tavolo, playgroup); a 390×844 l'intestazione non ha scroll orizzontale anche con un nome lungo.
+
 ### M10-T14 Nome del draft
 
 Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messaggi nel canale; DEV-016. Dipende da: M3-T2, M10-T1, M10-T3, M10-T8. Test: unit, int, e2e.
@@ -940,7 +950,7 @@ Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messagg
 - M10-T14-AC8: in setup e in lobby l'admin vede in cima, sopra «Cubo», il campo «Nome del draft»: facoltativo, `maxlength=60`, il nome del cubo come suggerimento e il pulsante «Salva». «Salva», o Invio nel campo, manda un `PATCH`. Il titolo cambia subito e resta dopo un ricaricamento. Con il campo vuoto il titolo torna al nome del cubo, o a «Nuovo draft». Un errore mostra «Nome non salvato. Riprova.» e il testo resta. Durante l'invio «Salva» è disattivato. L'aggiornamento ogni 30 s non cancella il testo che si sta scrivendo.
 - M10-T14-AC9: chi non è admin non vede il campo, e dopo l'avvio non lo vede nessuno. Il titolo è il nome del draft per tutti i membri, anche sul tavolo e a draft finito.
 - M10-T14-AC10: «Nuovo draft» (pagina del playgroup) crea il draft con un tocco, come oggi (M10-T15-AC9), e apre la pagina con il campo in cima.
-- M10-T14-AC11: in home («I tuoi draft»), nel menu («Draft in corso») e nella lista della pagina del gruppo si vede il nome del draft; senza nome, il nome del cubo. I nomi lunghi vanno a capo. A 390×844 nessuno scroll orizzontale; campo e «Salva» sono alti almeno 44 px.
+- M10-T14-AC11: in home («I tuoi draft»), nel menu («Draft in corso») e nella lista della pagina del gruppo si vede il nome del draft; senza nome, il nome del cubo. I nomi lunghi vanno a capo. A 390×844 nessuno scroll orizzontale; campo e «Salva» sono alti almeno 44 px. Con D-091 (M10-T33) il menu non c'è più.
 
 ### M10-T15 Menu solo navigazione
 
@@ -950,28 +960,28 @@ Si fa in tre parti: M10-T15a (menu, pagine nuove, pagina del playgroup, AC1–AC
 
 Parte a: menu e pagine
 
-- M10-T15-AC1: il menu ha solo voci di navigazione, in quest'ordine: «Home»; «Draft in corso», se ci sono draft (come M10-T3-AC1); la sezione «Playgroup», con un link per playgroup (il nome, verso `/g/<id>`) e poi «Crea playgroup» verso `/gruppi/nuovo`; «Impostazioni» verso `/impostazioni`; in fondo il pulsante «Esci». Il titolo «Playgroup» c'è anche senza playgroup.
-- M10-T15-AC2: nel menu non ci sono più «Nuovo draft», «Invita amici», «Statistiche», campi di testo, «Crea» né il fuso orario. Nessun link a `/g/<id>/stats`. Aprire il menu e toccarne una voce non manda `POST` né `PUT`.
-- M10-T15-AC3: le voci sono tutte uguali: una riga larga quanto il menu, alta almeno 44 px, stesso colore e peso del testo, «›» a destra nascosto agli screen reader. «Crea playgroup» ha anche un «+» a sinistra, nascosto: il nome accessibile resta «Crea playgroup». La voce della pagina corrente ha `aria-current="page"`, anche per `/gruppi/nuovo` e `/impostazioni`. Un tocco apre la pagina e chiude il menu.
-- M10-T15-AC4: in alto a destra del menu, al posto di «Chiudi», c'è una X: nome accessibile «Chiudi il menu», almeno 44×44 px, a fuoco quando il menu si apre. La X, Esc e un tocco sullo sfondo chiudono il menu e il focus torna su ☰. Nel menu non c'è più un pulsante con il testo «Chiudi».
+- ~~M10-T15-AC1: il menu ha solo voci di navigazione, in quest'ordine: «Home»; «Draft in corso», se ci sono draft (come M10-T3-AC1); la sezione «Playgroup», con un link per playgroup (il nome, verso `/g/<id>`) e poi «Crea playgroup» verso `/gruppi/nuovo`; «Impostazioni» verso `/impostazioni`; in fondo il pulsante «Esci». Il titolo «Playgroup» c'è anche senza playgroup.~~ Superato da D-091, vedi M10-T33.
+- ~~M10-T15-AC2: nel menu non ci sono più «Nuovo draft», «Invita amici», «Statistiche», campi di testo, «Crea» né il fuso orario. Nessun link a `/g/<id>/stats`. Aprire il menu e toccarne una voce non manda `POST` né `PUT`.~~ Superato da D-091, vedi M10-T33.
+- ~~M10-T15-AC3: le voci sono tutte uguali: una riga larga quanto il menu, alta almeno 44 px, stesso colore e peso del testo, «›» a destra nascosto agli screen reader. «Crea playgroup» ha anche un «+» a sinistra, nascosto: il nome accessibile resta «Crea playgroup». La voce della pagina corrente ha `aria-current="page"`, anche per `/gruppi/nuovo` e `/impostazioni`. Un tocco apre la pagina e chiude il menu.~~ Superato da D-091, vedi M10-T33.
+- ~~M10-T15-AC4: in alto a destra del menu, al posto di «Chiudi», c'è una X: nome accessibile «Chiudi il menu», almeno 44×44 px, a fuoco quando il menu si apre. La X, Esc e un tocco sullo sfondo chiudono il menu e il focus torna su ☰. Nel menu non c'è più un pulsante con il testo «Chiudi».~~ Superato da D-091, vedi M10-T33.
 - M10-T15-AC5: `/gruppi/nuovo` ha il titolo «Nuovo playgroup», il campo «Nome del playgroup» (massimo 60 caratteri, già a fuoco) e il pulsante «Crea». «Crea», o Invio nel campo, crea il playgroup con il nome senza spazi ai bordi e apre `/g/<id>`, che mostra il nome. «Indietro» dalla pagina del playgroup non riapre il modulo.
 - M10-T15-AC6: con il nome vuoto o di soli spazi non parte nessuna richiesta e compare «Scrivi un nome per il playgroup.». Con un errore del server o di rete si resta sulla pagina, il nome resta e compare «Non è stato possibile creare il playgroup. Riprova.». I messaggi sono `role="alert"`. Durante l'invio «Crea» è disattivato: due tocchi fanno un solo `POST`.
 - M10-T15-AC7: senza sessione, `/gruppi/nuovo` e `/impostazioni` mostrano «Entra con Discord». Dopo l'accesso si torna alla stessa pagina (D-038).
 - M10-T15-AC8: `/impostazioni` ha il titolo «Impostazioni» e la sezione «Fuso orario» (A-040): mostra «Fuso orario: <fuso salvato>»; solo se il telefono è in un altro fuso mostra «Usa il fuso di questo telefono (<fuso>)», che lo salva con `PUT /api/me`; dopo il salvataggio il pulsante sparisce; un errore mostra «Non è stato possibile salvare il fuso orario.»; ricaricando la pagina non parte nessun `PUT` automatico.
 - M10-T15-AC9: la pagina del playgroup segue quest'ordine (D-067): il nome (h1); «Draft» con la lista e «Nuovo draft»; il link «Statistiche»; «Membri (N)»; «Invita amici»; «Canale Discord», per ultimo. «Nuovo draft» crea il draft e apre `/d/<id>`. «Statistiche» apre `/g/<id>/stats` ed è alto almeno 44 px.
 - M10-T15-AC10: dopo «Crea link d'invito», dove c'è `navigator.share`, accanto a «Copia link» compare «Condividi» (A-041): passa alla condivisione del telefono `{title: "DraftFromHome", text: "Entra nel playgroup <nome>", url}`; se chi tocca chiude il foglio non compare niente; se la condivisione fallisce il link si copia («Link copiato»), oppure si mostra selezionato («Copia il link a mano: è già selezionato.»). Senza `navigator.share` non c'è «Condividi» e «Copia link» resta come in M2-T5-AC1.
-- M10-T15-AC11: a 390×844 non c'è scroll orizzontale nel menu (con draft in corso e un playgroup con un nome di 60 caratteri senza spazi), in `/gruppi/nuovo` (anche con un errore) e in `/impostazioni`. Ogni link, pulsante e campo è alto almeno 44 px. I nomi lunghi vanno a capo.
+- M10-T15-AC11: a 390×844 non c'è scroll orizzontale nel menu (con draft in corso e un playgroup con un nome di 60 caratteri senza spazi), in `/gruppi/nuovo` (anche con un errore) e in `/impostazioni`. Ogni link, pulsante e campo è alto almeno 44 px. I nomi lunghi vanno a capo. Con D-091 (M10-T33) il menu non c'è più: vale per le pagine.
 
 Parte b: «playgroup» ovunque (D-069, A-066)
 
 - M10-T15-AC12: nessun testo visibile dell'app, nessun nome accessibile e nessun messaggio Discord dice più «gruppo» o «gruppi»: dicono «playgroup», maschile e invariabile. I nomi scelti dagli utenti restano come sono. Codice, API, rotte e documenti tecnici restano con «group».
-- M10-T15-AC13: i testi principali diventano «I tuoi playgroup»; «Non sei ancora in un playgroup: crealo dal menu ☰ o apri un link d'invito.»; «Unisciti al playgroup»; «Invito a un playgroup»; «Playgroup non trovato»; «Solo il proprietario del playgroup può cambiare il canale.»; «Nessun canale collegato: chiedi al proprietario del playgroup di collegarlo.»; il messaggio Discord «Canale collegato al playgroup **X**. Qui arriveranno le notifiche dei draft.».
+- M10-T15-AC13: i testi principali diventano «I tuoi playgroup»; «Non sei ancora in un playgroup: crealo dal menu ☰ o apri un link d'invito.»; «Unisciti al playgroup»; «Invito a un playgroup»; «Playgroup non trovato»; «Solo il proprietario del playgroup può cambiare il canale.»; «Nessun canale collegato: chiedi al proprietario del playgroup di collegarlo.»; il messaggio Discord «Canale collegato al playgroup **X**. Qui arriveranno le notifiche dei draft.». Con D-091 (M10-T33) la frase «crealo dal menu ☰» non c'è più: c'è «+ Crea playgroup» (M10-T33-AC4).
 
 Parte c: indietro, chiudi e cornice (D-073, D-074)
 
 - M10-T15-AC14: ogni pagina sotto un'altra ha in alto a sinistra, prima del titolo, un solo link «← <pagina di arrivo>», con la stessa classe e lo stesso aspetto ovunque, alto almeno 44 px: «← Home» da `/g/<id>`, `/gruppi/nuovo`, `/impostazioni` e dalle pagine di errore; «← <nome del playgroup>» da `/d/<id>` e `/g/<id>/stats`; «← Tavolo» da pick, pool, mazzo, liste, partite e replay. La freccia è nascosta agli screen reader; il nome accessibile è «Torna alla home», «Torna al playgroup <nome>» o «Torna al tavolo» (A-069). Le pagine di errore sotto il tavolo (pick, pool, mazzo, partite, replay) portano a «← Tavolo»; le altre a «← Home». La pagina d'invito con sessione ha «← Home»; senza sessione nessuna freccia. La home non ha la freccia. La pagina del pick di un draft finito ora porta al tavolo (M10-T25-AC4).
 - M10-T15-AC15: spariscono i link per tornare indietro in fondo o in mezzo alla pagina «Torna al tavolo», «Torna ai tuoi gruppi», «Torna al gruppo», «Torna alla home», «Vai al tavolo»: resta solo la freccia di AC14. Nella schermata del pick la freccia «← Tavolo» sostituisce «Torna al tavolo» in alto. Le azioni in avanti, come «Vai al tavolo» nella home (M10-T1-AC7), restano. La pagina del pick di un draft finito ora porta al tavolo (M10-T25-AC4).
-- M10-T15-AC16: i pannelli sopra la pagina (menu ☰, «Le mie carte», la carta a schermo intero del pick) si chiudono con la stessa X in alto a destra: stesso componente, almeno 44×44 px, nome accessibile «Chiudi …» («Chiudi il menu», «Chiudi le mie carte», «Chiudi la carta»). Esc chiude il pannello e il focus torna su chi l'ha aperto. Non c'è più un pulsante con il testo «Chiudi» né «Torna alla vista d'insieme».
+- M10-T15-AC16: i pannelli sopra la pagina (menu ☰, «Le mie carte», la carta a schermo intero del pick) si chiudono con la stessa X in alto a destra: stesso componente, almeno 44×44 px, nome accessibile «Chiudi …» («Chiudi il menu», «Chiudi le mie carte», «Chiudi la carta»). Esc chiude il pannello e il focus torna su chi l'ha aperto. Non c'è più un pulsante con il testo «Chiudi» né «Torna alla vista d'insieme». Con D-091 (M10-T33) il menu non c'è più.
 - M10-T15-AC17: con il viewport più largo di 480 px il contenuto dell'app sta in una colonna centrata larga al massimo 480 px, con bordo di 1 px nel colore dei divisori, angoli di 16 px e un'ombra leggera, su uno sfondo più scuro di quello della colonna. A 390×844 la colonna non ha bordo, angoli né ombra e occupa tutta la larghezza, senza scroll orizzontale; il contrasto dei testi resta almeno 4,5:1.
 
 ### M10-T16 Matita per rinominare il playgroup
@@ -983,7 +993,7 @@ Design: D-068, A-065; D-035, D-055; API dell'app. Dipende da: M10-T15. Test: int
 - M10-T16-AC3: nella pagina del playgroup il proprietario vede accanto al nome (h1) un pulsante matita, nome accessibile «Cambia il nome», almeno 44×44 px; la matita è nascosta agli screen reader. Gli altri membri non la vedono.
 - M10-T16-AC4: un tocco sulla matita mostra al posto del titolo il campo «Nome del playgroup» con il nome attuale, già a fuoco, `maxlength=60`, e i pulsanti «Salva» e «Annulla». «Salva», o Invio, manda il `PATCH`; il titolo mostra subito il nome nuovo e il focus torna sulla matita. «Annulla», o Esc, torna al titolo senza richieste.
 - M10-T16-AC5: con il nome vuoto o di soli spazi non parte nessuna richiesta e compare «Scrivi un nome per il playgroup.». Con un errore del server o di rete il campo resta con il testo e compare «Nome non salvato. Riprova.». I messaggi sono `role="alert"`. Durante l'invio «Salva» è disattivato: due tocchi fanno un solo `PATCH`.
-- M10-T16-AC6: dopo il salvataggio il nome nuovo si vede nel menu (sezione «Playgroup»), in home («I tuoi playgroup») e nella freccia «← <nome>» delle pagine del draft e delle statistiche, dopo un ricaricamento. A 390×844 con un nome di 60 caratteri senza spazi nessuno scroll orizzontale.
+- M10-T16-AC6: dopo il salvataggio il nome nuovo si vede nel menu (sezione «Playgroup»), in home («I tuoi playgroup») e nella freccia «← <nome>» delle pagine del draft e delle statistiche, dopo un ricaricamento. A 390×844 con un nome di 60 caratteri senza spazi nessuno scroll orizzontale. Con D-091 (M10-T33) il menu non c'è più.
 
 ### M10-T17 Simboli di mana
 

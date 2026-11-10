@@ -20,9 +20,9 @@ import {
 //   Names chosen by the users stay as they are: these tests use playgroup
 //   names without the word, so every hit is a text of the app. Routes keep
 //   «/gruppi/nuovo» (hrefs are not scanned).
-// - Main texts (AC13): the home heading «I tuoi playgroup»; without
-//   playgroups «Non sei ancora in un playgroup: crealo dal menu ☰ o apri un
-//   link d'invito.»; the invite page h1 «Invito a un playgroup» and button
+// - Main texts (AC13): the home heading «I tuoi playgroup» (the empty home
+//   note «… crealo dal menu ☰ …» is gone with the menu, D-091, M10-T33);
+//   the invite page h1 «Invito a un playgroup» and button
 //   «Unisciti al playgroup»; the 404 h1 «Playgroup non trovato»; for a
 //   member who is not the owner «Solo il proprietario del playgroup può
 //   cambiare il canale.» (channel linked) and «Nessun canale collegato:
@@ -45,8 +45,6 @@ const BASE64URL =
 const FORBIDDEN = /grupp[oi]/i;
 
 const HOME_HEADING = "I tuoi playgroup";
-const EMPTY_HOME_TEXT =
-  "Non sei ancora in un playgroup: crealo dal menu ☰ o apri un link d'invito.";
 const JOIN_BUTTON = "Unisciti al playgroup";
 const INVITE_TITLE = "Invito a un playgroup";
 const NOT_FOUND_TITLE = "Playgroup non trovato";
@@ -202,10 +200,6 @@ function loginLink(page: Page): Locator {
   return page.getByRole("link", { name: "Entra con Discord" });
 }
 
-function menuDialog(page: Page): Locator {
-  return page.getByRole("dialog", { name: "Menu", exact: true });
-}
-
 // ---- The scan ---------------------------------------------------------------
 
 // Every text of the page a user can see or hear: the title, the rendered
@@ -259,14 +253,6 @@ async function visitAndScan(
   await expectNoGruppo(page, label);
 }
 
-async function openMenu(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await expect(menuDialog(page)).toBeVisible();
-  await expect(
-    menuDialog(page).getByRole("link", { name: "Home", exact: true }),
-  ).toBeVisible();
-}
-
 async function failGet(page: Page, path: string): Promise<void> {
   await page.route(`**${path}`, async (route, request) => {
     if (request.method() !== "GET") {
@@ -284,7 +270,7 @@ async function failGet(page: Page, path: string): Promise<void> {
 // ---- AC12 -------------------------------------------------------------------
 
 test.describe("M10-T15 no «gruppo» in the app", () => {
-  test("M10-T15-AC12: the home without and with playgroups, with a load error and with the menu open", async ({
+  test("M10-T15-AC12: the home without and with playgroups and with a load error", async ({
     page,
     openContext,
   }) => {
@@ -292,16 +278,13 @@ test.describe("M10-T15 no «gruppo» in the app", () => {
     const ownerName = uniqueUserName("t15b_home");
     await loginAs(page, ownerName);
 
-    // Without playgroups, menu closed and open.
+    // Without playgroups.
     await visitAndScan(
       page,
       "/",
       (p) => mainOf(p).getByRole("heading", { level: 2 }).first(),
       "home without playgroups",
     );
-    await openMenu(page);
-    await expectNoGruppo(page, "menu without playgroups");
-    await page.keyboard.press("Escape");
 
     // The list of playgroups does not load.
     await failGet(page, "/api/groups");
@@ -327,13 +310,8 @@ test.describe("M10-T15 no «gruppo» in the app", () => {
       (p) => mainOf(p).getByRole("link", { name: group.name }),
       "home with a playgroup and a draft",
     );
-    await openMenu(page);
-    await expect(
-      menuDialog(page).getByRole("link", { name: group.name, exact: true }),
-    ).toBeVisible();
-    await expectNoGruppo(page, "menu with a playgroup and a draft");
     await page.screenshot({
-      path: "test-results/m10-t15b-ac12-menu.png",
+      path: "test-results/m10-t15b-ac12-home.png",
       fullPage: true,
     });
   });
@@ -554,7 +532,7 @@ test.describe("M10-T15 no «gruppo» in the app", () => {
 // ---- AC13 -------------------------------------------------------------------
 
 test.describe("M10-T15 the main «playgroup» texts", () => {
-  test("M10-T15-AC13: the home says «I tuoi playgroup» and, without playgroups, «Non sei ancora in un playgroup: …»", async ({
+  test("M10-T15-AC13: the home says «I tuoi playgroup», with and without playgroups", async ({
     page,
   }) => {
     await loginAs(page, uniqueUserName("t15b_texts_home"));
@@ -563,9 +541,6 @@ test.describe("M10-T15 the main «playgroup» texts", () => {
     await expect
       .soft(main.getByRole("heading", { name: HOME_HEADING, exact: true }))
       .toBeVisible();
-    const note = main.getByText(EMPTY_HOME_TEXT, { exact: true });
-    await expect.soft(note).toBeVisible();
-    await expect.soft(note).toHaveText(EMPTY_HOME_TEXT);
 
     const group = await createGroupViaApi(page);
     await page.goto("/");
@@ -573,7 +548,6 @@ test.describe("M10-T15 the main «playgroup» texts", () => {
     await expect
       .soft(main.getByRole("heading", { name: HOME_HEADING, exact: true }))
       .toBeVisible();
-    await expect.soft(main.getByText(EMPTY_HOME_TEXT)).toHaveCount(0);
   });
 
   test("M10-T15-AC13: the invite page is «Invito a un playgroup» with «Unisciti al playgroup»", async ({

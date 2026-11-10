@@ -1,6 +1,6 @@
 # Avanzamento
 
-Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo file. Un task è `done` quando `npm run check` è verde e la review di design è PASS. `ac:coverage` legge questa tabella.
+Stati: `todo`, `doing`, `blocked`, `done`, `superato (D-xxx)` (task sostituito da una decisione; non conta per `ac:coverage`). Solo l'orchestratore cambia questo file. Un task è `done` quando `npm run check` è verde e la review di design è PASS. `ac:coverage` legge questa tabella.
 
 | Task | Titolo | Stato | Commit | Note |
 | --- | --- | --- | --- | --- |
@@ -52,8 +52,8 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M9 | Deploy | doing | f6603ab | Primo deploy l'8/11 su https://draftfromhome.drafters.workers.dev (D1 `mtg-draft` in WEUR, segreti impostati, cron orario). App Discord «MTG Draft test» riusata. Da fare: cancellare il worker vecchio `mtg-draft`, ridurre le letture del polling prima di gruppi più grandi. |
 | D-053 | Pick rivisto e tavolo antracite (D-053, D-054) | done | | AC M4-T4-AC1..AC13 e M4-T3-AC8. Le righe degli AC sono finite per errore nel commit 3a54567. |
 | M10-T1 | Home con i draft in corso | done | | Motore `seatProgress`, `GET /api/me/drafts` (DEV-011), indice 0004 (DEV-010, da applicare in produzione), home con «I tuoi draft». A-038, A-039. |
-| M10-T2 | Menu | done | | Menu ☰ a destra in ogni pagina (D-052, A-040). Da fare dopo: header fisso in alto (☰ sparisce scorrendo), intestazione del menu fissa con molti gruppi, «Riprova» sull'errore dei gruppi. |
-| M10-T3 | Menu con draft in corso e azioni dei gruppi | done | | Menu ☰ con «Draft in corso» e, per gruppo, «Nuovo draft», «Invita amici» (condivisione del telefono, A-041 da provare su iPhone), «Statistiche»; «Crea gruppo» porta al modulo in home (D-056; da M10-T12 il modulo è nel menu). Da fare dopo: «Statistiche» su una riga a parte. |
+| M10-T2 | Menu | superato (D-091) | | Menu ☰ a destra in ogni pagina (D-052, A-040). Da fare dopo: header fisso in alto (☰ sparisce scorrendo), intestazione del menu fissa con molti gruppi, «Riprova» sull'errore dei gruppi. |
+| M10-T3 | Menu con draft in corso e azioni dei gruppi | superato (D-091) | | Menu ☰ con «Draft in corso» e, per gruppo, «Nuovo draft», «Invita amici» (condivisione del telefono, A-041 da provare su iPhone), «Statistiche»; «Crea gruppo» porta al modulo in home (D-056; da M10-T12 il modulo è nel menu). Da fare dopo: «Statistiche» su una riga a parte. |
 | M10-T4 | Notifiche a giri | done | | Messaggi nel canale per giro (D-051): inizio, «Tutti hanno scelto il pick k», nuovo round, fine; niente «tocca a te»; notte silenziosa se almeno uno dorme (A-042). Testi A-043, A-044. Nessuna migrazione. |
 | M10-T5 | Solo il proprietario collega il canale | done | | Collegare o cambiare il canale (OAuth e piano B) solo per il proprietario, 403 per gli altri (D-055). Flusso OAuth legato all'utente (DEV-012). Tutti i membri vedono stato e «Apri il canale su Discord». A-045. Da fare dopo: testo per `forbidden` nel pannello; icona sul link Discord. |
 | M10-T6 | Giocatori = iscritti | done | | Niente più «Giocatori» nella configurazione: il draft parte con gli iscritti, da 2 a 8 (D-050). Controllo del cubo sugli iscritti, avviso per 8. A-046, A-047, DEV-013. Nessuna migrazione. Da fare dopo: «Apri iscrizioni» disattivato con il cubo troppo piccolo per 2; avviso per 8 più visibile; nomi lunghi in lobby con ellissi. |
@@ -83,7 +83,7 @@ Stati: `todo`, `doing`, `blocked`, `done`. Solo l'orchestratore cambia questo fi
 | M10-T30 | Contapunti delle partite | todo (v2) | | D-087. Rimandato alla v2 (Alex, 10/11: la prossima settimana). |
 | M10-T31 | Tavolo: solo avatar, fumetto al tocco, via lo stato | done | 9341b2f | D-089, A-075, A-076. Sedie senza nome; tocco su un avatar apre un fumetto (nome e turno, «Tu» per sé) che si chiude da solo dopo 4 s; via il dettaglio sotto il tavolo e il chip dello stato col tavolo. |
 | M10-T32 | Partite da giocare in home | done | 165c6ae | D-090, A-079. Stato `matches` in `/me/drafts`: «Partita da giocare contro Marco» / «Partite da giocare: N» con «Partite». |
-| M10-T33 | Via il menu ☰ | todo | | D-091. |
+| M10-T33 | Via il menu ☰ | done | | D-091. Logo → home, avatar → «Impostazioni» (con «Esci»), «+ Crea playgroup» in home. Superati M10-T2, M10-T3 e gli AC del menu di M10-T12, M10-T15. |
 | M10-T34 | «Partite»: una lista sola | done | c9305a2 | D-092. Una lista per turno, «Tu» in grassetto nelle proprie partite, «Classifica» in fondo. |
 | M10-T35 | Risultati e classifica su Discord | done | 3d3a5d3 | D-093, A-080. Messaggio a ogni risultato (anche corretto) con la classifica in un blocco di codice; all'ultimo «Torneo finito! Vince …». |
 | M10-T36 | Promemoria partite martedì e sabato | done | 37098e8 | D-094, A-077, DEV-022. Alle 18 di Roma, un messaggio per draft con le partite da giocare e le menzioni dei giocatori; al massimo 6 per giro (i rimasti fuori vanno per primi la volta dopo). Migrazione 0008. |

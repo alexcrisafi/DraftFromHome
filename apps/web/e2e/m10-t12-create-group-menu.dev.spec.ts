@@ -5,19 +5,14 @@ import { expect, loginAs, test, uniqueUserName } from "./fixtures";
 // the home (D-062, A-054, D-035; changes the home form of M2-T5). No request
 // leaves localhost. M10-T12-AC3..AC6 are superseded by D-065: the group is
 // created on the page /gruppi/nuovo (M10-T15, m10-t15a-menu-pages.dev.spec.ts).
+// M10-T12-AC2 (the empty home pointing to the ☰ menu) is superseded by
+// D-091: see M10-T33-AC4 (m10-t33-no-menu.dev.spec.ts).
 //
 // UI contract (texts in Italian):
 // - The home (`main`) has no heading «Nuovo gruppo», no field «Nome del
 //   gruppo» and no button «Crea gruppo», with or without groups.
-// - Without groups the home says exactly «Non sei ancora in un playgroup:
-//   crealo dal menu ☰ o apri un link d'invito.»; the ☰ is in an
-//   aria-hidden span, the text content is unchanged.
 
 const PHONE_ZONE = "Europe/Rome";
-
-const EMPTY_HOME_TEXT =
-  "Non sei ancora in un playgroup: crealo dal menu ☰ o apri un link d'invito.";
-const OLD_EMPTY_HOME_TEXT = "Non sei ancora in nessun gruppo";
 
 test.use({ timezoneId: PHONE_ZONE });
 
@@ -100,26 +95,5 @@ test.describe("M10-T12 no group form in the home", () => {
     ).toBeVisible();
     await expectNoForm("with a group");
     await page.screenshot({ path: "test-results/m10-t12-ac1-home.png" });
-  });
-});
-
-// ---- AC2 ------------------------------------------------------------------
-
-test.describe("M10-T12 empty home", () => {
-  test("M10-T12-AC2: without groups the home points to the ☰ menu and to invite links", async ({
-    page,
-  }) => {
-    await loginAs(page, uniqueUserName("m10t12_emptyhome"));
-    await gotoHomeLoaded(page);
-    expect(await groupsViaApi(page)).toEqual([]);
-
-    const main = mainOf(page);
-    const note = main.getByText(EMPTY_HOME_TEXT, { exact: true });
-    await expect(note).toBeVisible();
-    await expect(note).toHaveText(EMPTY_HOME_TEXT);
-    // The ☰ is decoration: hidden from screen readers.
-    await expect(note.locator('[aria-hidden="true"]')).toHaveText("☰");
-    await expect(main.getByText(OLD_EMPTY_HOME_TEXT)).toHaveCount(0);
-    await page.screenshot({ path: "test-results/m10-t12-ac2-empty-home.png" });
   });
 });

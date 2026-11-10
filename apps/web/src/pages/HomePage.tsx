@@ -1,6 +1,6 @@
 // Home: login when logged out; when logged in the user's drafts (M10-T1,
-// D-052) and the groups (M2-T5). A group is created from the ☰ menu
-// (D-062, M10-T12).
+// D-052) and the groups (M2-T5). A group is created with «+ Crea playgroup»
+// at the end of the list (D-091, M10-T33).
 import { draftTitle } from "@mtg-draft/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
@@ -60,8 +60,8 @@ function GroupList({ user }: { user: User }) {
       )}
       {groups.status === "ok" && groups.data.length === 0 && (
         <p className="muted">
-          Non sei ancora in un playgroup: crealo dal menu{" "}
-          <span aria-hidden="true">☰</span> o apri un link d&apos;invito.
+          Non sei ancora in un playgroup: creane uno o apri un link
+          d&apos;invito.
         </p>
       )}
       {groups.status === "ok" && groups.data.length > 0 && (
@@ -71,6 +71,9 @@ function GroupList({ user }: { user: User }) {
           ))}
         </ul>
       )}
+      <Link href="/gruppi/nuovo" className="create-link">
+        <span aria-hidden="true">+</span> Crea playgroup
+      </Link>
     </section>
   );
 }
