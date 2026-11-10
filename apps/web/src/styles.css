@@ -492,6 +492,7 @@ select {
   position: relative;
   width: 100%;
   aspect-ratio: 6 / 7;
+  /* The bubbles open towards the inside, so nothing here is cut (D-089). */
   overflow-x: clip;
 }
 
@@ -525,10 +526,6 @@ select {
   line-height: 1;
 }
 
-.table {
-  --own-seat-width: 104px;
-}
-
 .seat {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -545,10 +542,6 @@ select {
   color: var(--color-text);
   font: inherit;
   cursor: pointer;
-}
-
-.seat[aria-expanded="true"] {
-  background: var(--color-badge-bg);
 }
 
 .seat-avatar {
@@ -588,58 +581,46 @@ select {
   box-shadow: none;
 }
 
-/* The own seat opens nothing (D-063). Wider than the others, so a name up
-   to 8 letters shows whole next to «(tu)» (A-063); it sits alone at the
-   bottom of the table, clear of its neighbours. */
-div.seat {
-  width: var(--own-seat-width);
-  cursor: default;
-}
-
-/* As wide as its text, never wider than the seat (M10-T13-AC8). Only the
-   name is cut with the ellipsis: «(tu)» always stays whole (D-063). */
-.seat-name {
-  display: flex;
-  align-items: baseline;
-  gap: 0.25em;
-  width: auto;
-  font-size: var(--font-sm);
-  font-weight: 600;
-  /* Taller than the glyphs, so the text stays inside the light box. */
-  line-height: 18px;
-}
-
-.seat-name-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow-wrap: normal;
-}
-
-.seat-you {
-  flex-shrink: 0;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-/* The name stays readable over the rim of the oval. */
-.seat-name {
-  max-width: 100%;
-  padding: 0 4px;
-  border-radius: var(--radius-sm);
-  background: rgba(245, 244, 240, 0.92);
-}
-
-.seat[data-lit="false"] .seat-name {
-  color: var(--color-muted);
-}
-
-.seat-detail {
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
+/* The bubble of a tapped seat (D-089): anchored at the seat point, opening
+   towards the inside of the table; it never takes a tap. Half the avatar
+   plus 6px from the seat point. */
+.seat-bubble {
+  position: absolute;
+  z-index: 2;
+  width: max-content;
+  max-width: 160px;
+  padding: 6px 10px;
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: #1d1d1f;
+  color: #ffffff;
+  font-size: var(--font-sm);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.seat-bubble-line {
+  display: block;
+}
+
+.seat-bubble-line:first-child {
+  font-weight: 600;
+}
+
+.seat-bubble[data-side="left"] {
+  transform: translate(calc(-100% - 26px), -50%);
+}
+
+.seat-bubble[data-side="right"] {
+  transform: translate(26px, -50%);
+}
+
+.seat-bubble[data-side="above"] {
+  transform: translate(-50%, calc(-100% - 26px));
+}
+
+.seat-bubble[data-side="below"] {
+  transform: translate(-50%, 26px);
 }
 
 /* The packs queued at a seat (D-063, A-063): centred at an offset from

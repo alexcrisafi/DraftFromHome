@@ -17,18 +17,15 @@ import {
 //
 // UI contract (texts in Italian), draft page /d/<id>:
 // - A seat is an element [data-seat="<seatNo>"][data-lit="true|false"]
-//   inside the element with aria-label «Tavolo» (M4-T3). Another player's
-//   seat is a <button>; the own seat is not interactive and has no detail
-//   (D-063, M10-T13-AC7).
-// - Tapping another seat opens its detail, the element named by the seat's
-//   aria-controls. Lit seat: «Tocca a <nome> da 3 h (pacchetto arrivato alle
-//   14:32).», another day in the user's time zone «… (pacchetto arrivato il
-//   7 nov alle 14:32).», under a minute «Tocca a <nome>: pacchetto appena
-//   arrivato.». Unlit seat: «Nessun pacchetto da scegliere.».
+//   inside the element with aria-label «Tavolo» (M4-T3). Every seat is a
+//   <button>, the own one too (D-089, M10-T31-AC3).
+// - Tapping a seat opens its bubble [data-seat-bubble="<seatNo>"]
+//   (aria-hidden, M10-T31). The detail under the table and its texts
+//   (M10-T10-AC2–AC4) are gone with D-089.
 // - Accessible name of a seat: «<nome>, di turno da 3 h, 2 pacchetti in
 //   coda», «<nome>, di turno: pacchetto appena arrivato, 1 pacchetto in
 //   coda» or «<nome>, ha scelto» (D-063, M10-T13-AC5); the own seat starts
-//   with «<nome> (tu), …» (M10-T13-AC6).
+//   with «<nome> (tu), …» (unchanged, M10-T31-AC7).
 //
 // Time: the test rewrites GET /table so `now` is a fixed instant and each
 // lit seat's head pack arrived `age` ms before it. The browser runs in
@@ -38,12 +35,9 @@ import {
 const SECOND_MS = 1_000;
 const MINUTE_MS = 60 * SECOND_MS;
 const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
 
 // 9 Nov 2026, 17:32 in Rome (CET, UTC+1).
 const SERVER_NOW = Date.UTC(2026, 10, 9, 16, 32, 0);
-// 10 Nov 2026, 00:20 in Rome; still 9 Nov (23:20) in UTC.
-const SERVER_NOW_AFTER_MIDNIGHT = Date.UTC(2026, 10, 9, 23, 20, 0);
 // The browser clock: another year, day and hour than the server.
 const BROWSER_NOW = new Date(Date.UTC(2027, 1, 3, 5, 7, 0));
 
@@ -112,19 +106,10 @@ async function openTable(page: Page, draftId: string): Promise<void> {
   await expect(seatsOf(page).first()).toBeVisible();
 }
 
-// Taps the seat and returns its detail (the element of aria-controls).
-async function openDetail(page: Page, seatNo: number): Promise<Locator> {
-  const seat = seatOf(page, seatNo);
-  await expect(seat).toHaveAttribute("aria-expanded", "false");
-  await seat.click();
-  await expect(seat).toHaveAttribute("aria-expanded", "true");
-  const id = await seat.getAttribute("aria-controls");
-  if (id === null || id === "") {
-    throw new Error(`seat ${seatNo} has no aria-controls`);
-  }
-  const detail = page.locator(`[id="${id}"]`);
-  await expect(detail).toBeVisible();
-  return detail;
+// Taps a seat (with D-089 a tap opens its aria-hidden bubble, M10-T31):
+// the accessible names must not change with it.
+async function tapSeat(page: Page, seatNo: number): Promise<void> {
+  await seatOf(page, seatNo).click();
 }
 
 async function seedThreePlayers(
@@ -148,173 +133,10 @@ async function seedThreePlayers(
 // M10-T10-AC1 (the wait under a lit seat) is struck by D-080: see
 // m10-t23-seat-timer-ring.
 
-// ---- AC2 / AC3 ------------------------------------------------------------
+// ---- AC2 / AC3 / AC4 -----------------------------------------------------
 
-test.describe("M10-T10 seat detail", () => {
-  test("M10-T10-AC2: the detail says «Tocca a <nome> da 3 h (pacchetto arrivato alle 14:32).», in the user's time zone", async ({
-    page,
-    openContext,
-  }) => {
-    const run = await seedThreePlayers(page, openContext, "m10t10_ac2");
-    const view = playerAt(run, 0).page;
-    const other = playerAt(run, 1);
-    const clock: ServerClock = {
-      now: SERVER_NOW,
-      ages: new Map([[other.seatNo, 3 * HOUR_MS]]),
-    };
-    await fakeServerClock(view, clock);
-
-    await openTable(view, run.draftId);
-    const detail = await openDetail(view, other.seatNo);
-    await expect(
-      detail.getByText(
-        `Tocca a ${nameOf(other)} da 3 h (pacchetto arrivato alle 14:32).`,
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await view.screenshot({
-      path: "test-results/m10-t10-ac2-same-day.png",
-      fullPage: true,
-    });
-  });
-
-  test("M10-T10-AC2: a pack of another day reads «(pacchetto arrivato il 7 nov alle 14:32).»", async ({
-    page,
-    openContext,
-  }) => {
-    const run = await seedThreePlayers(page, openContext, "m10t10_ac2_day");
-    const view = playerAt(run, 0).page;
-    const other = playerAt(run, 1);
-    // 7 Nov 14:32 in Rome, 2 days and 3 hours before the server time.
-    const clock: ServerClock = {
-      now: SERVER_NOW,
-      ages: new Map([[other.seatNo, 2 * DAY_MS + 3 * HOUR_MS]]),
-    };
-    await fakeServerClock(view, clock);
-
-    await openTable(view, run.draftId);
-    const detail = await openDetail(view, other.seatNo);
-    await expect(
-      detail.getByText(
-        `Tocca a ${nameOf(other)} da 2 g (pacchetto arrivato il 7 nov alle 14:32).`,
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await view.screenshot({
-      path: "test-results/m10-t10-ac2-other-day.png",
-      fullPage: true,
-    });
-  });
-
-  test("M10-T10-AC2: the day is the one of the user's time zone, across midnight in Rome", async ({
-    page,
-    openContext,
-  }) => {
-    const run = await seedThreePlayers(page, openContext, "m10t10_ac2_tz");
-    const view = playerAt(run, 0).page;
-    const other = playerAt(run, 1);
-    // Server time 10 Nov 00:20 in Rome; the pack arrived on 9 Nov 23:50 in
-    // Rome (22:50 UTC, the same UTC day as the server time).
-    const clock: ServerClock = {
-      now: SERVER_NOW_AFTER_MIDNIGHT,
-      ages: new Map([[other.seatNo, 30 * MINUTE_MS]]),
-    };
-    await fakeServerClock(view, clock);
-
-    await openTable(view, run.draftId);
-    const detail = await openDetail(view, other.seatNo);
-    await expect(
-      detail.getByText(
-        `Tocca a ${nameOf(other)} da 30 min (pacchetto arrivato il 9 nov alle 23:50).`,
-        { exact: true },
-      ),
-    ).toBeVisible();
-  });
-
-  test("M10-T10-AC3: under a minute the detail says «Tocca a <nome>: pacchetto appena arrivato.»", async ({
-    page,
-    openContext,
-  }) => {
-    const run = await seedThreePlayers(page, openContext, "m10t10_ac3");
-    const view = playerAt(run, 0).page;
-    const other = playerAt(run, 2);
-    const clock: ServerClock = {
-      now: SERVER_NOW,
-      ages: new Map([[other.seatNo, 10 * SECOND_MS]]),
-    };
-    await fakeServerClock(view, clock);
-
-    await openTable(view, run.draftId);
-    let detail = await openDetail(view, other.seatNo);
-    await expect(
-      detail.getByText(`Tocca a ${nameOf(other)}: pacchetto appena arrivato.`, {
-        exact: true,
-      }),
-    ).toBeVisible();
-
-    // 59 s is still under a minute.
-    clock.ages = new Map([[other.seatNo, 59 * SECOND_MS]]);
-    await openTable(view, run.draftId);
-    detail = await openDetail(view, other.seatNo);
-    await expect(
-      detail.getByText(`Tocca a ${nameOf(other)}: pacchetto appena arrivato.`, {
-        exact: true,
-      }),
-    ).toBeVisible();
-    await view.screenshot({
-      path: "test-results/m10-t10-ac3-just-arrived.png",
-      fullPage: true,
-    });
-  });
-});
-
-// ---- AC4 ------------------------------------------------------------------
-
-test.describe("M10-T10 unlit seat detail", () => {
-  test("M10-T10-AC4: an unlit seat says «Nessun pacchetto da scegliere.»; the own seat has no detail", async ({
-    page,
-    openContext,
-  }) => {
-    const run = await seedThreePlayers(page, openContext, "m10t10_ac4");
-    const viewer = playerAt(run, 0);
-    const other = playerAt(run, 1);
-    const view = viewer.page;
-    const clock: ServerClock = {
-      now: SERVER_NOW,
-      ages: new Map([[other.seatNo, 3 * HOUR_MS]]),
-    };
-    await fakeServerClock(view, clock);
-
-    // Another player picks and has no pack.
-    await pickViaApi(other.page, run.draftId);
-    await openTable(view, run.draftId);
-    await expect(seatOf(view, other.seatNo)).toHaveAttribute(
-      "data-lit",
-      "false",
-    );
-    const detail = await openDetail(view, other.seatNo);
-    await expect(
-      detail.getByText("Nessun pacchetto da scegliere.", { exact: true }),
-    ).toBeVisible();
-    await expect(detail).not.toContainText("Tocca a");
-    await view.screenshot({
-      path: "test-results/m10-t10-ac4-unlit.png",
-      fullPage: true,
-    });
-
-    // The own seat opens no detail (D-063, M10-T13-AC7).
-    await seatOf(view, other.seatNo).click();
-    await expect(seatOf(view, other.seatNo)).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
-    const own = seatOf(view, viewer.seatNo);
-    await expect(own).not.toHaveAttribute("aria-expanded");
-    await own.click();
-    await expect(view.locator("#seat-detail")).toHaveCount(0);
-    await expect(view.getByText(/Tocca a te/)).toHaveCount(0);
-  });
-});
+// M10-T10-AC2, AC3 and AC4 (the detail under the table) are struck by D-089:
+// see m10-t31-seat-bubble.
 
 // ---- AC5 ------------------------------------------------------------------
 
@@ -355,8 +177,8 @@ test.describe("M10-T10 accessible names", () => {
     await expect(seatOf(view, third.seatNo)).toHaveAccessibleName(
       `${nameOf(third)}, di turno: pacchetto appena arrivato${queuePart(1)}`,
     );
-    // With a detail open, too.
-    await openDetail(view, third.seatNo);
+    // With a bubble open, too.
+    await tapSeat(view, third.seatNo);
     await expectNoOldTexts(view);
 
     // The viewer picks (its pack goes to the second seat, round 1: seat + 1),
@@ -383,7 +205,7 @@ test.describe("M10-T10 accessible names", () => {
     await expect(seatOf(view, third.seatNo)).toHaveAccessibleName(
       `${nameOf(third)}, di turno: pacchetto appena arrivato${queuePart(3)}`,
     );
-    await openDetail(view, third.seatNo);
+    await tapSeat(view, third.seatNo);
     await expectNoOldTexts(view);
   });
 });

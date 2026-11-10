@@ -338,7 +338,7 @@ Design: Motore del draft > Pick: procedura del server; API dell'app; Permessi e 
 
 Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parallelo con: T4. Test: e2e e revisione UI.
 
-- M4-T3-AC1: il tavolo è ovale, con una sedia per giocatore e il nome sotto ogni sedia.
+- M4-T3-AC1: il tavolo è ovale, con una sedia per giocatore e il nome sotto ogni sedia. Con D-089 (M10-T31) il nome non c'è più sotto la sedia: si vede nel fumetto al tocco.
 - M4-T3-AC2: la sedia è accesa se il giocatore ha pacchetti in coda, spenta altrimenti.
 - ~~M4-T3-AC3: sotto ogni sedia accesa si vede sempre da quanto tempo il giocatore deve scegliere, per esempio «3 h» (A-012, formato di D-060: M10-T10-AC1).~~ Superato da D-080, vedi M10-T23.
 - ~~M4-T3-AC4: la barra mostra pacchetto e pick in corso, direzione, carte prese, carte rimaste e pacchetti in coda.~~ Superato da D-063, vedi M10-T13.
@@ -735,9 +735,9 @@ Parte d: barra e pagina del pick
 Design: D-060 (cambia A-012), A-055; Requisiti > Vista del tavolo; tempi d'attesa (D-041). Dipende da: M4-T3, D-053. Test: e2e.
 
 - ~~M10-T10-AC1: sotto ogni sedia accesa si vede sempre solo il tempo d'attesa, senza «da»: «ora» sotto il minuto, poi «N min», «N h», «N g», arrotondati per difetto (59 s → «ora», 60 s → «1 min», 60 min → «1 h», 24 h → «1 g»). Si calcola con l'ora del server. Una sedia spenta non mostra il tempo.~~ Superato da D-080, vedi M10-T23.
-- M10-T10-AC2: toccando una sedia accesa, il dettaglio dice «Tocca a Marco da 3 h (pacchetto arrivato alle 14:32).». L'ora è nel fuso dell'utente. Se il pacchetto è arrivato in un altro giorno: «… (pacchetto arrivato il 7 nov alle 14:32).» (A-055).
-- M10-T10-AC3: sotto il minuto il dettaglio dice «Tocca a Marco: pacchetto appena arrivato.».
-- M10-T10-AC4: su una sedia spenta resta «Nessun pacchetto da scegliere.». (La propria sedia non ha più dettaglio: D-063, M10-T13-AC7.)
+- ~~M10-T10-AC2: toccando una sedia accesa, il dettaglio dice «Tocca a Marco da 3 h (pacchetto arrivato alle 14:32).». L'ora è nel fuso dell'utente. Se il pacchetto è arrivato in un altro giorno: «… (pacchetto arrivato il 7 nov alle 14:32).» (A-055).~~ Superato da D-089, vedi M10-T31.
+- ~~M10-T10-AC3: sotto il minuto il dettaglio dice «Tocca a Marco: pacchetto appena arrivato.».~~ Superato da D-089, vedi M10-T31.
+- ~~M10-T10-AC4: su una sedia spenta resta «Nessun pacchetto da scegliere.». (La propria sedia non ha più dettaglio: D-063, M10-T13-AC7.)~~ Superato da D-089, vedi M10-T31.
 - M10-T10-AC5: il nome accessibile della sedia è «Marco, di turno da 3 h», «Marco, di turno: pacchetto appena arrivato» oppure «Marco, ha scelto»; sulla propria sedia c'è anche «(tu)». Nella pagina non compaiono più «Deve scegliere», «deve scegliere» né «da poco».
 
 ### M10-T11 Tocco veloce nella griglia del pick
@@ -768,14 +768,14 @@ Design: D-062, A-054 (cambia M10-T3-AC5 e la creazione del gruppo in home di M2-
 Design: D-063, A-063 (cambiano M4-T3-AC4, A-011, A-017, M10-T10-AC4, AC5); Requisiti > Vista del tavolo, Barra informazioni; D-054. Dipende da: M4-T3, M10-T10, D-053. Test: e2e.
 
 - M10-T13-AC1 (la riga cambia con D-075, vedi M10-T19-AC1): sotto il tavolo, per chi gioca, c'è una sola riga sempre visibile: «Pacchetto 2 di 3 · Pick 5 di 15», con i valori di `GET /table`. Con pick 2 conta le scelte (A-011). Alla barriera e a draft finito vale «Pick M di M» (A-017). La riga si aggiorna con il tavolo. Chi non gioca non ha la riga. A draft finito il centro dice «Il draft è finito!» (M10-T25-AC4).
-- M10-T13-AC2: la pagina non mostra più «Carte in mano», «Direzione», «verso <nome>» né «Carte prese». «Pacchetti in coda» compare solo nel dettaglio di un'altra sedia. Senza pacchetti da scegliere non ci sono «In attesa di un pacchetto» né «Scegli le carte», e la propria sedia è spenta. «Le mie carte (N)» resta (M4-T3-AC7).
+- M10-T13-AC2: la pagina non mostra più «Carte in mano», «Direzione», «verso <nome>» né «Carte prese». «Pacchetti in coda» compare solo nel dettaglio di un'altra sedia. Senza pacchetti da scegliere non ci sono «In attesa di un pacchetto» né «Scegli le carte», e la propria sedia è spenta. «Le mie carte (N)» resta (M4-T3-AC7). Con D-089 (M10-T31) il dettaglio non c'è più: «Pacchetti in coda» non compare.
 - M10-T13-AC3: accanto a ogni sedia con pacchetti in coda, verso il centro, c'è una pila con un dorso per pacchetto, al massimo 3 dorsi sovrapposti; oltre i 3 compare «+N», con N = pacchetti − 3 (1 → 1 dorso; 3 → 3 dorsi; 5 → 3 dorsi e «+2»). Con la coda vuota non si disegna niente. Il pacchetto in mano conta.
 - M10-T13-AC4: la pila è più vicina al centro del tavolo della sua sedia, e la sedia più vicina alla pila è la sua. A 390×844, con 8 giocatori, le pile non si sovrappongono tra loro, alle sedie né alle scritte al centro. Nessuno scroll orizzontale. «+N» ha contrasto almeno 4,5:1 con lo sfondo (D-054).
-- M10-T13-AC5: il nome accessibile della sedia dice anche i pacchetti: «Marco, di turno da 3 h, 2 pacchetti in coda» oppure «Marco, di turno: pacchetto appena arrivato, 1 pacchetto in coda». Con la coda vuota resta «Marco, ha scelto». La pila è nascosta agli screen reader. Il dettaglio di una sedia dice ancora «Pacchetti in coda: N».
-- M10-T13-AC6: sopra l'avatar della propria sedia non c'è più l'etichetta «tu». Sotto, il nome dice «Crispy (tu)», e «(tu)» resta visibile anche quando un nome lungo è tagliato con i puntini. Il nome accessibile comincia con «Crispy (tu), …». Chi non gioca non vede «(tu)».
-- M10-T13-AC7: la propria sedia non si tocca: non è un pulsante, Tab non la raggiunge, non ha `aria-expanded` e un tocco non apre nessun dettaglio. Le altre sedie aprono e chiudono il dettaglio come prima. Chi non gioca può toccare tutte le sedie.
-- M10-T13-AC8: il riquadro chiaro del nome è largo quanto il testo più il margine interno, mai più largo della sedia. Con un nome corto non resta un pezzo di riquadro vuoto sul tavolo.
-- M10-T13-AC9: nel dettaglio di una sedia «alle 14:32» non va mai a capo tra «alle» e l'ora (spazio non separabile).
+- M10-T13-AC5: il nome accessibile della sedia dice anche i pacchetti: «Marco, di turno da 3 h, 2 pacchetti in coda» oppure «Marco, di turno: pacchetto appena arrivato, 1 pacchetto in coda». Con la coda vuota resta «Marco, ha scelto». La pila è nascosta agli screen reader. Il dettaglio di una sedia dice ancora «Pacchetti in coda: N». Con D-089 (M10-T31) l'ultima frase sul dettaglio non vale più.
+- ~~M10-T13-AC6: sopra l'avatar della propria sedia non c'è più l'etichetta «tu». Sotto, il nome dice «Crispy (tu)», e «(tu)» resta visibile anche quando un nome lungo è tagliato con i puntini. Il nome accessibile comincia con «Crispy (tu), …». Chi non gioca non vede «(tu)».~~ Superato da D-089, vedi M10-T31.
+- ~~M10-T13-AC7: la propria sedia non si tocca: non è un pulsante, Tab non la raggiunge, non ha `aria-expanded` e un tocco non apre nessun dettaglio. Le altre sedie aprono e chiudono il dettaglio come prima. Chi non gioca può toccare tutte le sedie.~~ Superato da D-089, vedi M10-T31.
+- ~~M10-T13-AC8: il riquadro chiaro del nome è largo quanto il testo più il margine interno, mai più largo della sedia. Con un nome corto non resta un pezzo di riquadro vuoto sul tavolo.~~ Superato da D-089, vedi M10-T31.
+- ~~M10-T13-AC9: nel dettaglio di una sedia «alle 14:32» non va mai a capo tra «alle» e l'ora (spazio non separabile).~~ Superato da D-089, vedi M10-T31.
 
 ### M10-T19 Pacchetto solo al centro del tavolo
 
@@ -819,7 +819,7 @@ D-080. Dipende da M10-T9. Test: unit, e2e.
 
 - M10-T23-AC1: al tavolo, una sedia con un pacchetto aperto e il timer in corso (`deadline` di `/table`) ha attorno al cerchio un anello color ambra, lo stesso colore della barra del pick (`#c2610a`). La parte piena è il tempo che resta sui 15 minuti; si svuota con il tempo e a zero l'anello sparisce. Mentre l'anello ambra c'è, prende il posto dell'anello blu della sedia accesa (A-073).
 - M10-T23-AC2: le sedie senza pacchetto aperto non hanno anello. Il centro del draft finito dice «Il draft è finito!» (M10-T25-AC4).
-- M10-T23-AC3: sotto la sedia non c'è più il tempo d'attesa («ora», «3 h», «12 min»). Nel dettaglio della sedia non c'è più «X min rimasti per scegliere»; resta la riga del turno di M10-T10-AC2 («Tocca a Marco da 3 h (pacchetto arrivato …)»). Il nome accessibile della sedia non cambia (M10-T13-AC5).
+- M10-T23-AC3: sotto la sedia non c'è più il tempo d'attesa («ora», «3 h», «12 min»). Nel dettaglio della sedia non c'è più «X min rimasti per scegliere»; resta la riga del turno di M10-T10-AC2 («Tocca a Marco da 3 h (pacchetto arrivato …)»). Il nome accessibile della sedia non cambia (M10-T13-AC5). Con D-089 (M10-T31) il dettaglio non c'è più.
 - M10-T23-AC4: l'anello è decorativo (`aria-hidden`). A 390×844 nessuno scroll orizzontale e nessuno spostamento delle sedie con o senza anello; l'anello segue l'ora del server (D-041) e si aggiorna senza richieste in più.
 
 ### M10-T24 Via il filtro «Tipo» da «Le mie carte»
@@ -838,6 +838,19 @@ D-082. Dipende da M10-T9. Test: e2e.
 - M10-T25-AC2: se con quel pick il draft finisce, l'app va da sola alla lista delle proprie carte (`/d/:id/pool`).
 - M10-T25-AC3: con pacchetti in coda resta «Apri il prossimo pacchetto» (D-076, M10-T9-AC30).
 - M10-T25-AC4: a draft finito (Alex, 10/11, «less is more»): il centro del tavolo dice «Il draft è finito!» (al posto di «Draft finito»), e la frase non compare in nessun altro punto: via «Il draft è finito.» sotto il tavolo, e la pagina del pick di un draft finito porta da sola al tavolo. Sotto il tavolo non c'è più la riga «Pick X di Y».
+
+### M10-T31 Tavolo: solo avatar, fumetto al tocco, via lo stato
+
+D-089 (supera D-063 sulla propria sedia, M10-T10-AC2–AC4, M10-T13-AC6–AC9; annota M4-T3-AC1, M10-T13-AC2, AC5, M10-T23-AC3). Dipende da: M10-T13, M10-T21, M10-T23, M10-T25. Test: unit, e2e e revisione UI. Il test-author aggiorna i test degli AC superati nello stesso task.
+
+- M10-T31-AC1: al tavolo sotto le sedie non c'è più il nome, né «(tu)». Ogni sedia è solo l'avatar, con l'anello blu o ambra (M10-T23) e la pila dei pacchetti (M10-T13-AC3, AC4), che restano come oggi.
+- M10-T31-AC2: un tocco su un avatar apre accanto un piccolo fumetto scuro, senza sfondo dietro e senza cambiare l'aspetto della sedia. La prima riga è il nome. Se la sedia è di turno, la seconda riga è «di turno da 3 h · 2 in coda», oppure, sotto il minuto, «pacchetto appena arrivato · 1 in coda» (A-075). Il tempo si calcola con l'ora del server (D-041, D-060). Una sedia spenta mostra solo il nome.
+- M10-T31-AC3: anche la propria sedia si tocca: è un pulsante, Tab la raggiunge, e il fumetto dice «Tu» al posto del nome, con la stessa seconda riga. Chi non gioca tocca tutte le sedie.
+- M10-T31-AC4: il fumetto si chiude con un tocco fuori, con un altro tocco sullo stesso avatar e con Esc (A-076). Un tocco su un altro avatar chiude quello aperto e apre il nuovo. Dopo 4 secondi si chiude da solo; ogni apertura fa ripartire i 4 secondi. Il polling non lo chiude.
+- M10-T31-AC5: non c'è più il riquadro del dettaglio sotto il tavolo: niente «Tocca a …», «Nessun pacchetto da scegliere.» né «Pacchetti in coda: N».
+- M10-T31-AC6: a 390×844, con 8 giocatori e nomi di 32 caratteri, il fumetto di ogni sedia sta tutto dentro lo schermo: sulle sedie di destra si apre a sinistra, su quelle di sinistra a destra, quelle al centro verso il centro del tavolo. Un nome lungo va a capo. Nessuno scroll orizzontale, contrasto del testo almeno 4,5:1.
+- M10-T31-AC7: le sedie tengono il nome accessibile di M10-T10-AC5 e M10-T13-AC5. Il fumetto è nascosto agli screen reader (`aria-hidden`); le sedie non hanno `aria-expanded` né `aria-controls`.
+- M10-T31-AC8: con il tavolo (draft in corso e finito) sotto il titolo non c'è più il chip dello stato («In corso», «Finito»). In preparazione e in lobby il chip resta. La pagina del gruppo non cambia.
 
 ### M10-T14 Nome del draft
 

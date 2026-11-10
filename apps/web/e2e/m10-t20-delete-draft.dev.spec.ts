@@ -321,7 +321,12 @@ async function openDraft(
 ): Promise<void> {
   await page.goto(`/d/${draftId}`);
   await expect(mainOf(page).getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(statusBadge(page, status)).toBeVisible();
+  if (status === "running" || status === "done") {
+    // With the table there is no status chip any more (D-089, M10-T31-AC8).
+    await expect(page.locator('[aria-label="Tavolo"]')).toBeVisible();
+  } else {
+    await expect(statusBadge(page, status)).toBeVisible();
+  }
 }
 
 async function openDialog(page: Page): Promise<Locator> {

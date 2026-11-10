@@ -72,7 +72,7 @@ Un round inizia solo quando tutti i giocatori hanno finito il round precedente.
 
 ### Vista del tavolo
 
-- Un tavolo ovale con le sedie dei giocatori intorno. Sotto ogni sedia c'è il nome del giocatore (username).
+- Un tavolo ovale con le sedie dei giocatori intorno. Sotto ogni sedia c'era il nome del giocatore (username); con D-089 il nome si vede in un fumetto toccando l'avatar.
 - Sedia accesa: il giocatore deve ancora scegliere.
 - Sedia spenta: il giocatore ha già scelto.
 - Su ogni sedia: da quanto tempo il giocatore deve scegliere.

@@ -1,12 +1,11 @@
 // The oval table of a started draft (M4-T3; requirements: Vista del tavolo;
 // A-012, A-021, D-040, D-041). One seat per player around the oval: the
-// own seat at the bottom, named «Crispy (tu)», the others clockwise in seat
+// own seat at the bottom, the others clockwise in seat
 // order. A seat is lit while its player has packs in the queue and has a
 // stack with one pack back per queued pack (D-063, A-063); while its pack
 // is open, an amber ring around it empties with the pick timer (D-080).
-// A tap on another seat opens its detail: whose turn it is, since when,
-// when the pack arrived in the user's time zone (A-055) and the packs in
-// the queue. The own seat is not interactive (D-063). Players also get the
+// A seat is only the avatar: a tap opens a small bubble with the name and
+// the turn (D-089, A-075), which closes by itself after 4 s (M10-T31-AC4). Players also get the
 // pick line (D-075; the pack is at the centre) and the way to the pick
 // screen. At the end players get their pool and deck, the admin the lists
 // of everyone (M6-T4, D-042), every member the matches, the standings
@@ -26,13 +25,14 @@ import {
   type DraftPlayer,
   type TableResponse,
   type TableSeat,
-  type User,
 } from "../api";
 import { displayName } from "../names";
 import { remainingMs, timerRatio } from "../pick-timer";
 import { useExpireOnUnauthorized } from "../session";
 import {
-  arrivalPhrase,
+  BUBBLE_CLOSE_MS,
+  bubbleLines,
+  bubblePlacement,
   directionSymbol,
   formatWait,
   isJustArrived,
@@ -40,6 +40,7 @@ import {
   packStackOffset,
   queuePhrase,
   seatPositions,
+  type BubbleSide,
   type StackOffset,
 } from "../table-layout";
 import { POLL_INTERVAL_MS, usePolling } from "../use-polling";
@@ -47,8 +48,6 @@ import { Avatar } from "./Avatar";
 import { InfoLine } from "./InfoLine";
 import { MyCardsButton, PickedCardsDialog } from "./PickedCards";
 import { PlaneswalkerSymbol } from "./PlaneswalkerSymbol";
-
-const SEAT_DETAIL_ID = "seat-detail";
 
 type SeatNames = Map<number, { name: string; avatarUrl: string | null }>;
 
@@ -70,9 +69,9 @@ function seatName(names: SeatNames, seatNo: number): string {
 }
 
 type SeatWait = {
-  // When the head pack arrived, server time.
-  arrivedAt: number;
-  // The text under the seat: «ora», «5 min», «3 h», «2 g» (D-060).
+  // How long the head pack has waited, from the server time.
+  ageMs: number;
+  // The wait in the accessible name: «ora», «5 min», «3 h», «2 g» (D-060).
   text: string;
   justArrived: boolean;
 };
@@ -84,7 +83,7 @@ function waitOf(seat: TableSeat, now: number): SeatWait | null {
   // Computed with the server time (D-041).
   const ageMs = Math.max(0, now - seat.headArrivedAt);
   return {
-    arrivedAt: seat.headArrivedAt,
+    ageMs,
     text: formatWait(ageMs),
     justArrived: isJustArrived(ageMs),
   };
@@ -176,18 +175,48 @@ function PackStack({
   );
 }
 
+// The bubble a tap on a seat opens, anchored at the seat point (D-089).
+// Not part of the accessibility tree: the seat's own name says the same.
+function SeatBubble({
+  seatNo,
+  side,
+  left,
+  top,
+  lines,
+}: {
+  seatNo: number;
+  side: BubbleSide;
+  left: number;
+  top: number;
+  lines: string[];
+}) {
+  return (
+    <div
+      className="seat-bubble"
+      data-seat-bubble={seatNo}
+      data-side={side}
+      aria-hidden="true"
+      style={{ left: `${left}%`, top: `${top}%` }}
+    >
+      {lines.map((line, i) => (
+        <span key={i} className="seat-bubble-line">
+          {line}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function DraftTable({
   draftId,
   status,
   players,
-  user,
   isAdmin,
 }: {
   draftId: string;
   status: "running" | "done";
   // Null while the list is loading.
   players: DraftPlayer[] | null;
-  user: User;
   isAdmin: boolean;
 }) {
   const [table, setTable] = useState<TableResponse | null>(null);
@@ -247,6 +276,36 @@ export function DraftTable({
     return () => clearInterval(id);
   }, [ticking, startedAt]);
 
+  // While a bubble is open: it closes after BUBBLE_CLOSE_MS (restarted on
+  // every opening), on a tap outside the seats and on Esc (A-076). A new
+  // table answer does not touch it.
+  useEffect(() => {
+    if (openSeat === null) {
+      return;
+    }
+    const close = (): void => setOpenSeat(null);
+    const timer = setTimeout(close, BUBBLE_CLOSE_MS);
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("[data-seat]") !== null) {
+        return;
+      }
+      close();
+    };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        close();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openSeat]);
+
   if (table === null) {
     return failed ? (
       <p role="alert" className="error">
@@ -262,10 +321,33 @@ export function DraftTable({
   const count = table.seats.length;
   const positions = seatPositions(count, mySeatNo);
   const done = table.status === "done";
-  const detailSeat =
+
+  // The bubble of the open seat, next to its avatar (D-089).
+  let bubble: ReactElement | null = null;
+  const bubblePosition =
     openSeat === null
       ? undefined
-      : table.seats.find((seat) => seat.seatNo === openSeat);
+      : positions.find((position) => position.seatNo === openSeat);
+  const bubbleSeat = openSeat === null ? undefined : table.seats[openSeat];
+  if (openSeat !== null && bubblePosition !== undefined && bubbleSeat) {
+    const wait = waitOf(bubbleSeat, table.now);
+    const lines = bubbleLines({
+      name: seatName(names, openSeat),
+      isMe: openSeat === mySeatNo,
+      lit: wait !== null,
+      ageMs: wait?.ageMs ?? null,
+      queueLength: bubbleSeat.queueLength,
+    });
+    bubble = (
+      <SeatBubble
+        seatNo={openSeat}
+        side={bubblePlacement(bubblePosition)}
+        left={bubblePosition.leftPercent}
+        top={bubblePosition.topPercent}
+        lines={lines}
+      />
+    );
+  }
 
   function toggle(seatNo: number): void {
     setOpenSeat((current) => (current === seatNo ? null : seatNo));
@@ -296,58 +378,14 @@ export function DraftTable({
           const name = seatName(names, seat.seatNo);
           const wait = waitOf(seat, table.now);
           const isMe = seat.seatNo === mySeatNo;
-          const expanded = openSeat === seat.seatNo;
           const state = seatState(wait, seat.queueLength);
           const label = `${name}${isMe ? " (tu)" : ""}, ${state}`;
           const style = {
             left: `${position.leftPercent}%`,
             top: `${position.topPercent}%`,
           };
-          // The own seat is a group named by its aria-label: its visible
-          // name is hidden, so a screen reader reads them once.
-          const ownHidden = isMe ? true : undefined;
           const ring = seatRing(seat, table.now, startedAt, perfNow);
-          const content = (
-            <>
-              <span className="seat-avatar">
-                <Avatar
-                  name={name}
-                  url={names.get(seat.seatNo)?.avatarUrl ?? null}
-                />
-                {ring}
-              </span>
-              <span className="seat-name" aria-hidden={ownHidden}>
-                <span className="seat-name-text">{name}</span>
-                {isMe && (
-                  <>
-                    {" "}
-                    <span className="seat-you">(tu)</span>
-                  </>
-                )}
-              </span>
-              <PackStack
-                seatNo={seat.seatNo}
-                packs={seat.queueLength}
-                offset={packStackOffset(position)}
-              />
-            </>
-          );
-          // The own seat opens nothing (D-063): the same facts are under
-          // the table.
-          return isMe ? (
-            <div
-              key={seat.seatNo}
-              role="group"
-              className="seat"
-              data-seat={seat.seatNo}
-              data-lit={seat.lit ? "true" : "false"}
-              data-timer={ring === null ? "false" : "true"}
-              aria-label={label}
-              style={style}
-            >
-              {content}
-            </div>
-          ) : (
+          return (
             <button
               key={seat.seatNo}
               type="button"
@@ -355,26 +393,28 @@ export function DraftTable({
               data-seat={seat.seatNo}
               data-lit={seat.lit ? "true" : "false"}
               data-timer={ring === null ? "false" : "true"}
-              aria-expanded={expanded}
-              aria-controls={expanded ? SEAT_DETAIL_ID : undefined}
               aria-label={label}
               style={style}
               onClick={() => toggle(seat.seatNo)}
             >
-              {content}
+              <span className="seat-avatar">
+                <Avatar
+                  name={name}
+                  url={names.get(seat.seatNo)?.avatarUrl ?? null}
+                />
+                {ring}
+              </span>
+              <PackStack
+                seatNo={seat.seatNo}
+                packs={seat.queueLength}
+                offset={packStackOffset(position)}
+              />
             </button>
           );
         })}
+        {bubble}
       </div>
       {table.me !== null && !done && <InfoLine info={table.me.info} />}
-      {detailSeat !== undefined && detailSeat.seatNo !== mySeatNo && (
-        <SeatDetail
-          seat={detailSeat}
-          name={seatName(names, detailSeat.seatNo)}
-          now={table.now}
-          timeZone={user.timezone}
-        />
-      )}
       {table.me === null ? (
         <p className="muted">Non giochi in questo draft.</p>
       ) : (
@@ -433,46 +473,4 @@ export function DraftTable({
       )}
     </section>
   );
-}
-
-// The detail of another seat (the own seat has none, D-063).
-function SeatDetail({
-  seat,
-  name,
-  now,
-  timeZone,
-}: {
-  seat: TableSeat;
-  name: string;
-  now: number;
-  timeZone: string;
-}) {
-  const wait = waitOf(seat, now);
-  return (
-    <div id={SEAT_DETAIL_ID} className="seat-detail stack-tight">
-      <p className="list-title">{name}</p>
-      {wait === null ? (
-        <p className="muted">Nessun pacchetto da scegliere.</p>
-      ) : (
-        // The turn line; the time left is only the ring (D-080).
-        <p>{turnText(name, wait, now, timeZone)}</p>
-      )}
-      <p className="muted">{`Pacchetti in coda: ${seat.queueLength}`}</p>
-    </div>
-  );
-}
-
-// «Tocca a Marco da 3 h (pacchetto arrivato alle 14:32).» or, under a
-// minute, «Tocca a Marco: pacchetto appena arrivato.» (D-060, A-055).
-function turnText(
-  who: string,
-  wait: SeatWait,
-  now: number,
-  timeZone: string,
-): string {
-  if (wait.justArrived) {
-    return `Tocca a ${who}: pacchetto appena arrivato.`;
-  }
-  const arrival = arrivalPhrase(wait.arrivedAt, now, timeZone);
-  return `Tocca a ${who} da ${wait.text} (pacchetto arrivato ${arrival}).`;
 }

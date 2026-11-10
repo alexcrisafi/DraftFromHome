@@ -42,10 +42,11 @@ import {
 // - While the amber ring is shown, the blue ring of the lit seat (the
 //   box-shadow in --color-primary on `.seat .avatar`) is not (A-073). A lit
 //   seat without a timer keeps the blue ring.
-// - No wait under the seats (no `.seat-wait`, no «ora», «3 h», «12 min»);
-//   the detail has no «X min rimasti per scegliere» and keeps «Tocca a
-//   <nome> da 3 h (pacchetto arrivato alle 14:32).» (M10-T10-AC2). The
-//   accessible names stay as in M10-T13-AC5.
+// - No wait under the seats (no `.seat-wait`, no «ora», «3 h», «12 min»)
+//   and no «X min rimasti per scegliere» anywhere. With D-089 (M10-T31) the
+//   detail is gone: a tap opens the seat's bubble
+//   [data-seat-bubble="<seatNo>"], whose turn line reads «di turno da 3 h ·
+//   1 in coda». The accessible names stay as in M10-T13-AC5.
 // - Seats and avatars do not move with or without the ring; at 390×844 no
 //   horizontal scroll.
 //
@@ -265,21 +266,6 @@ async function openTable(page: Page, draftId: string): Promise<void> {
     page.off("requestfailed", onDone);
   }
   await expect(seatsOf(page).first()).toBeVisible();
-}
-
-// Taps another seat and returns its detail (the element of aria-controls).
-async function openDetail(page: Page, seatNo: number): Promise<Locator> {
-  const seat = seatOf(page, seatNo);
-  await expect(seat).toHaveAttribute("aria-expanded", "false");
-  await seat.click();
-  await expect(seat).toHaveAttribute("aria-expanded", "true");
-  const id = await seat.getAttribute("aria-controls");
-  if (id === null || id === "") {
-    throw new Error(`seat ${seatNo} has no aria-controls`);
-  }
-  const detail = page.locator(`[id="${id}"]`);
-  await expect(detail).toBeVisible();
-  return detail;
 }
 
 // ---- Geometry and style -----------------------------------------------------
@@ -595,7 +581,7 @@ test.describe("M10-T23 seats without an open pack", () => {
 // ---- AC3 --------------------------------------------------------------------
 
 test.describe("M10-T23 no wait text", () => {
-  test("M10-T23-AC3: no wait under the seats, no «X min rimasti per scegliere» in the detail; the turn line and the accessible names stay", async ({
+  test("M10-T23-AC3: no wait under the seats, no «X min rimasti per scegliere»; the turn line (now in the bubble, D-089) and the accessible names stay", async ({
     page,
     openContext,
   }) => {
@@ -630,31 +616,33 @@ test.describe("M10-T23 no wait text", () => {
       `${nameOf(third)}, di turno: pacchetto appena arrivato, 1 pacchetto in coda`,
     );
 
-    // The detail of a seat with 7 minutes left: only the turn line.
-    const detail = await openDetail(view, second.seatNo);
-    await expect(
-      detail.getByText(
-        `Tocca a ${nameOf(second)} da 3 h (pacchetto arrivato alle 14:32).`,
-        { exact: true },
-      ),
-    ).toBeVisible();
+    // The bubble of a seat with 7 minutes left: the name and the turn line
+    // only (D-089).
+    await seatOf(view, second.seatNo).click();
+    const bubble = tableOf(view).locator(
+      `[data-seat-bubble="${second.seatNo}"]`,
+    );
+    await expect(bubble).toBeVisible();
+    await expect(bubble).toContainText(nameOf(second));
+    await expect(bubble).toContainText("di turno da 3 h · 1 in coda");
     // No wait under the seats.
     await expect(view.locator(".seat-wait")).toHaveCount(0);
     for (const player of run.players) {
       const seat = seatOf(view, player.seatNo);
       await expect(seat).toHaveAttribute("data-lit", "true");
-      await expect(
-        seat.getByText(nameOf(player), { exact: true }),
-      ).toBeVisible();
+      // No name under the seat either (D-089, M10-T31-AC1).
+      await expect(seat.getByText(nameOf(player), { exact: true })).toHaveCount(
+        0,
+      );
       await expect(seat.getByText(WAIT_TEXT)).toHaveCount(0);
       await expect(seat).not.toContainText(/\b(ora|3 h|12 min)\b/);
     }
 
-    await expect(detail).not.toContainText("rimasti per scegliere");
-    await expect(detail).not.toContainText(/\d+ min rimast/);
+    await expect(bubble).not.toContainText("rimasti per scegliere");
+    await expect(bubble).not.toContainText(/\d+ min rimast/);
     await expect(view.getByText(/rimasti per scegliere/)).toHaveCount(0);
     await view.screenshot({
-      path: "test-results/m10-t23-ac3-detail.png",
+      path: "test-results/m10-t23-ac3-bubble.png",
       fullPage: true,
     });
   });

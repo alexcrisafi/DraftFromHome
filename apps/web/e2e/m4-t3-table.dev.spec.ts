@@ -20,16 +20,13 @@ import {
 // UI contract (texts in Italian), draft page /d/<id> with status running or
 // done, for every member of the group:
 // - an element with aria-label «Tavolo» holds one seat per player. A seat is
-//   an element [data-seat="<seatNo>"][data-lit="true|false"], with the
-//   avatar initials and, below them, the display name of the player (A-021:
-//   global name, else username). The DOM text holds the full name; CSS may
-//   cut it. Another player's seat is a <button>; the own seat is not
-//   interactive (D-063, M10-T13-AC7).
-// - The own seat sits at the bottom and its name reads «<nome> (tu)», with
-//   «(tu)» in its own element (D-063, M10-T13-AC6); the other seats follow
-//   in seat order, clockwise (D-041).
-// - Tapping another seat toggles a detail: aria-expanded "false" ↔ "true"
-//   (A-012).
+//   a <button> [data-seat="<seatNo>"][data-lit="true|false"] with only the
+//   avatar: no name and no «(tu)» under it (D-089, M10-T31-AC1). A tap
+//   opens its bubble [data-seat-bubble="<seatNo>"], whose first line is the
+//   display name of the player (A-021: global name, else username), «Tu» on
+//   the own seat (M10-T31-AC2, AC3).
+// - The own seat sits at the bottom; the other seats follow in seat order,
+//   clockwise (D-041).
 // - The oval rim is [data-testid="table-oval"], border-radius 50%.
 // - Players only: one line under the table, «Pick p di P» (D-063,
 //   M10-T13-AC1, D-075 / M10-T19-AC1; the old info bar, M4-T3-AC4, is
@@ -135,7 +132,7 @@ function screenAngle(
 // ---- AC1 ------------------------------------------------------------------
 
 test.describe("M4-T3 oval table", () => {
-  test("M4-T3-AC1: the table is an oval with one seat per player and the name under each seat", async ({
+  test("M4-T3-AC1: the table is an oval with one seat per player; the name is no longer under the seat but in the bubble on a tap (D-089)", async ({
     page,
     openContext,
   }) => {
@@ -160,23 +157,26 @@ test.describe("M4-T3 oval table", () => {
     // An oval, not a circle.
     expect(Math.abs(ovalBox.width / ovalBox.height - 1)).toBeGreaterThan(0.1);
 
-    // One seat per player, each with the display name below the avatar.
+    // One seat per player, with no name under it (D-089): the name is the
+    // first line of the bubble that a tap opens («Tu» on the own seat).
     await expect(seatsOf(view)).toHaveCount(run.players.length);
     for (const player of run.players) {
       const seat = seatOf(view, player.seatNo);
       await expect(seat).toHaveCount(1);
-      const name = seat.getByText(displayNameOf(player.name), { exact: true });
-      await expect(name).toBeVisible();
-      const seatBox = await boxOf(seat);
-      const nameBox = await boxOf(name);
-      expect(centreOf(nameBox).y).toBeGreaterThan(centreOf(seatBox).y);
-    }
-
-    // The own seat's name carries «(tu)» (D-063); the others do not.
-    for (const player of run.players) {
       await expect(
-        seatOf(view, player.seatNo).getByText("(tu)", { exact: true }),
-      ).toHaveCount(player.seatNo === viewer.seatNo ? 1 : 0);
+        seat.getByText(displayNameOf(player.name), { exact: true }),
+      ).toHaveCount(0);
+      await expect(seat.getByText("(tu)", { exact: true })).toHaveCount(0);
+      await seat.click();
+      const bubble = tableOf(view).locator(
+        `[data-seat-bubble="${player.seatNo}"]`,
+      );
+      await expect(bubble).toBeVisible();
+      await expect(bubble).toContainText(
+        player.seatNo === viewer.seatNo ? "Tu" : displayNameOf(player.name),
+      );
+      await seat.click();
+      await expect(bubble).toHaveCount(0);
     }
 
     // The seat centres lie on an ellipse around the centre of the oval:
@@ -423,7 +423,7 @@ test.describe("M4-T3 refresh", () => {
 // ---- AC6 ------------------------------------------------------------------
 
 test.describe("M4-T3 phone width", () => {
-  test("M4-T3-AC6: at 390×844 the page has no horizontal scroll, with 8 players and long names", async ({
+  test("M4-T3-AC6: at 390×844 the page has no horizontal scroll, with 8 players and long names (in the bubbles, D-089)", async ({
     page,
     openContext,
   }) => {
@@ -448,9 +448,7 @@ test.describe("M4-T3 phone width", () => {
     await expect(infoLineOf(page)).toBeVisible();
     for (const player of run.players) {
       const seat = seatOf(page, player.seatNo);
-      await expect(
-        seat.getByText(displayNameOf(player.name), { exact: true }),
-      ).toBeVisible();
+      await expect(seat).toBeVisible();
       const box = await boxOf(seat);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(PHONE_WIDTH);

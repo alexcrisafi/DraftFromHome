@@ -153,9 +153,11 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
       <section className="stack">
         <GroupBackLink groupId={draft.groupId} groupName={draft.groupName} />
         <h1>{draftTitle(draft.name, draft.cube.name) ?? "Nuovo draft"}</h1>
-        <p>
-          <span className="badge">{DRAFT_STATUS_TEXT[draft.status]}</span>
-        </p>
+        {beforeStart && (
+          <p>
+            <span className="badge">{DRAFT_STATUS_TEXT[draft.status]}</span>
+          </p>
+        )}
       </section>
       {isAdmin && beforeStart && (
         <DraftNameForm draft={draft} onSaved={applyDraft} />
@@ -202,7 +204,6 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
           draftId={draftId}
           status={draft.status}
           players={players}
-          user={user}
           isAdmin={isAdmin}
         />
       )}

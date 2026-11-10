@@ -1,6 +1,6 @@
 // Pure helpers of the oval table (M4-T3, D-041): where each seat and its
-// pack stack sit (D-063, A-063), how a wait, a queue and an arrival time
-// read (D-060, A-055) and which arrow shows the passing direction.
+// pack stack sit (D-063, A-063), how a wait and a queue read (D-060), what the
+// bubble of a seat says and where it opens (D-089) and which arrow shows the passing direction.
 import type { PassDirection } from "./api";
 
 // Seat centres on an ellipse, in % of the table box. The seats sit a little
@@ -44,7 +44,7 @@ export const TABLE_HEIGHT_PER_WIDTH = 7 / 6;
 // stack, three pack backs (.seat-packs) with the «+N» badge sticking out
 // of their top-right corner (.pack-more, A-063).
 export const SEAT_BOX_WIDTH_PX = 84;
-export const SEAT_BOX_HEIGHT_PX = 76;
+export const SEAT_BOX_HEIGHT_PX = 58;
 export const STACK_WIDTH_PX = 24;
 export const STACK_HEIGHT_PX = 19;
 // How far «+N» sticks out of the backs, up and to the right (.pack-more,
@@ -131,67 +131,49 @@ export function formatWait(ms: number): string {
   return `${Math.floor(ms / DAY_MS)} g`;
 }
 
-// The days of the month that elide the article (A-055): «l'8 nov», «l'11 nov».
-const ELIDED_DAYS: ReadonlySet<string> = new Set(["8", "11"]);
-
-type ZonedParts = {
-  date: string;
-  day: string;
-  month: string;
-  time: string;
+export type BubbleLines = {
+  name: string;
+  isMe: boolean;
+  lit: boolean;
+  // The age of the head pack from the server time, null without one.
+  ageMs: number | null;
+  queueLength: number;
 };
 
-function zonedFormat(timeZone: string): Intl.DateTimeFormat {
-  const options: Intl.DateTimeFormatOptions = {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  };
-  try {
-    return new Intl.DateTimeFormat("it-IT", { ...options, timeZone });
-  } catch {
-    // An unknown time zone: the browser's one.
-    return new Intl.DateTimeFormat("it-IT", options);
+// The lines of the bubble a tap on a seat opens (D-089, A-075): the name,
+// «Tu» on the own seat, then on a lit seat «di turno da 3 h · 2 in coda» or
+// «pacchetto appena arrivato · 1 in coda».
+export function bubbleLines(input: BubbleLines): string[] {
+  const first = input.isMe ? "Tu" : input.name;
+  if (!input.lit || input.ageMs === null) {
+    return [first];
   }
+  const turn = isJustArrived(input.ageMs)
+    ? "pacchetto appena arrivato"
+    : `di turno da ${formatWait(input.ageMs)}`;
+  return [first, `${turn} · ${input.queueLength} in coda`];
 }
 
-function zonedParts(at: number, format: Intl.DateTimeFormat): ZonedParts {
-  const parts = new Map<string, string>();
-  for (const part of format.formatToParts(at)) {
-    parts.set(part.type, part.value);
+export type BubbleSide = "left" | "right" | "above" | "below";
+
+// Seats this far from the vertical axis (in % of the table width) open
+// sideways; the ones in the middle open towards the table centre.
+const BUBBLE_SIDE_THRESHOLD_PERCENT = 8;
+
+// Where a seat's bubble opens, always towards the inside of the table so it
+// stays on the phone screen (D-089, M10-T31-AC6).
+export function bubblePlacement(position: SeatPosition): BubbleSide {
+  if (position.leftPercent > 50 + BUBBLE_SIDE_THRESHOLD_PERCENT) {
+    return "left";
   }
-  const part = (type: Intl.DateTimeFormatPartTypes): string =>
-    parts.get(type) ?? "";
-  return {
-    date: `${part("year")}-${part("month")}-${part("day")}`,
-    day: part("day"),
-    month: part("month"),
-    // Hours always with two digits (A-055): «09:05».
-    time: `${part("hour").padStart(2, "0")}:${part("minute").padStart(2, "0")}`,
-  };
+  if (position.leftPercent < 50 - BUBBLE_SIDE_THRESHOLD_PERCENT) {
+    return "right";
+  }
+  return position.topPercent > 50 ? "above" : "below";
 }
 
-// «alle» and the time never break apart (M10-T13-AC9).
-const AT = "alle\u00a0";
-
-// When a pack arrived, in the user's time zone (D-060, A-055): «alle 14:32»
-// on the same calendar date as `now`, else «il 7 nov alle 14:32».
-export function arrivalPhrase(
-  at: number,
-  now: number,
-  timeZone: string,
-): string {
-  const format = zonedFormat(timeZone);
-  const arrival = zonedParts(at, format);
-  if (arrival.date === zonedParts(now, format).date) {
-    return `${AT}${arrival.time}`;
-  }
-  const article = ELIDED_DAYS.has(arrival.day) ? "l'" : "il ";
-  return `${article}${arrival.day} ${arrival.month} ${AT}${arrival.time}`;
-}
+// A bubble closes by itself this long after it opened (D-089, M10-T31-AC4).
+export const BUBBLE_CLOSE_MS = 4_000;
 
 // Direction 1 passes to seat + 1, which is clockwise on this table.
 export function directionSymbol(direction: PassDirection): string {

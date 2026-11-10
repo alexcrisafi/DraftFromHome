@@ -26,12 +26,12 @@ import {
 //   «Ritirati» button for one who has (DELETE /join); the panel follows the
 //   answer at once;
 // - admin only: an «Avvia draft» button (POST /start), see M10-T6-AC11.
-// - After the start the badge reads «In corso» (DRAFT_STATUS_TEXT), with no
-//   cube import, «Sincronizza», configuration or lobby buttons. A member's
+// - After the start the page shows the table (aria-label «Tavolo»): no
+//   status chip any more (D-089, M10-T31-AC8), no lobby badge, no cube
+//   import, «Sincronizza», configuration or lobby buttons. A member's
 //   page loads the draft again when it returns to the foreground (D-041).
 
 const LOBBY_BADGE = "In attesa dei giocatori";
-const RUNNING_BADGE = "In corso";
 // D-050: «Giocatori» is not a field any more; it must not come back.
 const CONFIG_LABELS = [
   "Giocatori",
@@ -66,6 +66,12 @@ function button(page: Page, name: string): Locator {
 
 function badge(page: Page, text: string): Locator {
   return page.getByText(text, { exact: true }).first();
+}
+
+// The running draft shows the table (M4-T3); the status chip is gone with
+// D-089 (M10-T31-AC8).
+function tableOf(page: Page): Locator {
+  return page.locator('[aria-label="Tavolo"]');
 }
 
 function waitForDraftCall(
@@ -203,7 +209,7 @@ test.describe("M4-T6 after the start", () => {
     const started = waitForDraftCall(page, "POST", draftId, "start");
     await button(page, "Avvia draft").click();
     expect((await started).status()).toBe(200);
-    await expect(badge(page, RUNNING_BADGE)).toBeVisible();
+    await expect(tableOf(page)).toBeVisible();
     await expect(badge(page, LOBBY_BADGE)).toHaveCount(0);
     await expectNoSetupOrLobbyControls(page);
     await page.screenshot({
@@ -213,7 +219,7 @@ test.describe("M4-T6 after the start", () => {
 
     // The same after a reload.
     await page.goto(`/d/${draftId}`);
-    await expect(badge(page, RUNNING_BADGE)).toBeVisible();
+    await expect(tableOf(page)).toBeVisible();
     await expectNoSetupOrLobbyControls(page);
   });
 
@@ -250,7 +256,7 @@ test.describe("M4-T6 after the start", () => {
     );
     await returnToForeground(member.page);
     expect((await reloaded).status()).toBe(200);
-    await expect(badge(member.page, RUNNING_BADGE)).toBeVisible();
+    await expect(tableOf(member.page)).toBeVisible();
     await expect(badge(member.page, LOBBY_BADGE)).toHaveCount(0);
     await expectNoSetupOrLobbyControls(member.page);
     await member.page.screenshot({
