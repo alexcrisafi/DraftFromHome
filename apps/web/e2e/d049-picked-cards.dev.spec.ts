@@ -15,6 +15,7 @@ import {
   type RunningDraft,
   type SeededPlayer,
 } from "./fixtures";
+import { expectedManaCostLabel } from "./mana-label";
 
 // Acceptance tests for D-049 (M4-T4-AC7, AC8, AC9 and M4-T3-AC7),
 // Playwright project "dev": the cards picked so far, during the draft
@@ -577,8 +578,13 @@ test.describe("D-049 picked cards on the pick screen", () => {
     );
     for (const [i, card] of expected.entries()) {
       const row = listRows(dialog).nth(i);
+      // The cost is shown with mana symbols (D-071, M10-T17-AC3): its
+      // accessible name is the reading of manaCostLabel.
       if (card.manaCost !== null && card.manaCost !== "") {
-        await expect(row, `cost of ${card.name}`).toContainText(card.manaCost);
+        await expect(
+          row.getByTestId("mana-cost"),
+          `cost of ${card.name}`,
+        ).toHaveAccessibleName(expectedManaCostLabel(card.manaCost));
       }
       if (card.typeLine !== null && card.typeLine !== "") {
         await expect(row, `type of ${card.name}`).not.toContainText(

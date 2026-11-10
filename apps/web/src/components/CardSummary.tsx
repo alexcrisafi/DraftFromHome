@@ -2,6 +2,7 @@
 // of the draft screens do not need the images. `showType: false` leaves
 // only name and cost (the compact list of D-049).
 import type { PoolCard } from "../api";
+import { ManaCost } from "./ManaCost";
 
 export function CardSummary({
   card,
@@ -17,7 +18,9 @@ export function CardSummary({
           {card.name}
         </span>
         {card.manaCost !== null && card.manaCost !== "" && (
-          <span className="card-summary-cost">{card.manaCost}</span>
+          <span className="card-summary-cost">
+            <ManaCost cost={card.manaCost} />
+          </span>
         )}
       </span>
       {showType && card.typeLine !== null && (

@@ -358,7 +358,7 @@ Design: Requisiti > Schermata del pick; Import del cubo > Immagini. Dipende da: 
 - M4-T4-AC5: una risposta 409 ricarica il pacchetto senza mostrare errori all'utente.
 - M4-T4-AC6: le immagini vengono solo da `cards.scryfall.io`, senza tagli né sovrapposizioni (D-024).
 - M4-T4-AC7: nella schermata del pick un pulsante «Le mie carte (N)» mostra quante carte sono state scelte finora e le apre, ordinate per colore e costo come il pool (A-023, D-049).
-- M4-T4-AC8: le carte scelte si vedono in griglia di immagini, con le stesse regole di M4-T4-AC6 (carta di testo se manca l'immagine); un interruttore passa a una lista compatta con nome e costo e ritorno. A 390×844 nessuno scroll orizzontale.
+- M4-T4-AC8: le carte scelte si vedono in griglia di immagini, con le stesse regole di M4-T4-AC6 (carta di testo se manca l'immagine); un interruttore passa a una lista compatta con nome e costo (con i simboli di mana, D-071, M10-T17-AC3) e ritorno. A 390×844 nessuno scroll orizzontale.
 - M4-T4-AC9: chiudendo le carte scelte (la X «Chiudi le mie carte» o Esc, D-073) si torna alla stessa vista (d'insieme o carta singola), con la stessa carta e la stessa selezione. Nessun pick inviato.
 - M4-T4-AC10: la schermata del pick si apre sempre sulla vista d'insieme: tutte le carte del pacchetto in griglia, nessuna selezione. Vale anche per il pacchetto successivo e dopo una risposta 409 (D-053).
 - M4-T4-AC11: dopo «Seleziona» si torna subito alla vista d'insieme; lo stesso dopo «Deseleziona», che toglie la selezione (D-053, D-061).
@@ -844,9 +844,9 @@ Design: D-068, A-065; D-035, D-055; API dell'app. Dipende da: M10-T15. Test: int
 
 Design: D-071, A-067; D-054. Dipende da: M10-T15. Test: unit, e2e.
 
-- M10-T17-AC1: `parseManaCost(cost)` (web, pura) divide un costo come `{2}{W}{U}` in simboli. Riconosce W, U, B, R, G, C, i numeri da 0 a 20, X, gli ibridi (`{W/U}`, `{2/W}`), i phyrexiani (`{W/P}`, `{W/U/P}`), la neve `{S}`. Un simbolo che non conosce resta un pezzo di testo con le graffe. Un costo vuoto dà una lista vuota. Le carte a due facce con « // » danno due costi separati.
+- M10-T17-AC1: `parseManaCost(cost)` (web, pura) divide un costo come `{2}{W}{U}` in simboli. Riconosce W, U, B, R, G, C, i numeri da 0 a 20, X, gli ibridi (`{W/U}`, `{2/W}`), i phyrexiani (`{W/P}`, `{W/U/P}`), la neve `{S}`. Un simbolo che non conosce resta un pezzo di testo con le graffe. Un costo vuoto dà una lista vuota. Le carte a due facce con « // » danno due costi separati; a schermo li separa «//», nella lettura «oppure».
 - M10-T17-AC2: `manaCostLabel(cost)` dà la lettura per esteso in italiano, per esempio «2, bianco, blu»; ibridi «bianco o blu»; phyrexiani «bianco phyrexiano»; X «X»; neve «neve»; incolore «incolore».
-- M10-T17-AC3: nella vista a lista di «Le mie carte» e ovunque l'app mostra un costo (pool, mazzo, liste di tutti) il costo è una fila di simboli SVG dentro l'app, alti come il testo. Nessuna richiesta di rete per i simboli. Il testo `{W}` non si vede più, salvo per i simboli sconosciuti.
+- M10-T17-AC3: nella vista a lista di «Le mie carte» e ovunque l'app mostra un costo (pool, mazzo, la carta di testo quando manca l'immagine) il costo è una fila di simboli SVG dentro l'app, alti come il testo. Nessuna richiesta di rete per i simboli. Il testo `{W}` non si vede più, salvo per i simboli sconosciuti.
 - M10-T17-AC4: per gli screen reader il costo ha il nome di `manaCostLabel` e i singoli simboli sono nascosti. I simboli colorati si distinguono sullo sfondo chiaro (contorno o cerchio come nelle carte). A 390×844 un costo lungo (`{X}{X}{W}{W}{U}{U}{B}{B}`) non crea scroll orizzontale.
 - M10-T17-AC5: la provenienza dei glifi (font «Mana» di Andrew Gioia, SIL OFL 1.1; simboli © Wizards of the Coast) è scritta nel file dei simboli, come per D-054.
 

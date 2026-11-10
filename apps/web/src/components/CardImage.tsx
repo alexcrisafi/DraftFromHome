@@ -7,6 +7,7 @@
 // the text card shows under it.
 import { useState } from "react";
 import type { PackCard } from "../api";
+import { ManaCost } from "./ManaCost";
 
 // The only host the app loads card images from (design: Immagini).
 export const CARD_IMAGE_HOST = "cards.scryfall.io";
@@ -37,7 +38,7 @@ function CardText({
     <div className="card-text" aria-hidden={placeholder ? true : undefined}>
       <span className="card-text-name">{card.name}</span>
       {card.manaCost !== null && card.manaCost !== "" && (
-        <span>{card.manaCost}</span>
+        <ManaCost cost={card.manaCost} />
       )}
       {card.typeLine !== null && card.typeLine !== "" && (
         <span className="muted">{card.typeLine}</span>

@@ -8,6 +8,7 @@
     "scripts/**/*.ts",
     "*.config.ts",
     "apps/*/*.config.ts",
-    "apps/web/e2e/**/*.ts"
+    "apps/web/e2e/**/*.ts",
+    "apps/web/test/**/*.ts"
   ]
 }

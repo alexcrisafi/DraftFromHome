@@ -929,20 +929,46 @@ html:has(dialog[open]) {
 
 .card-summary-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
 }
 
 .card-summary-name {
+  flex: 1 1 8rem;
   min-width: 0;
   font-weight: 600;
 }
 
+/* The cost stays on one line; when it does not fit next to the name it
+   drops under it. */
 .card-summary-cost {
   flex-shrink: 0;
-  font-family: ui-monospace, Menlo, Consolas, monospace;
+  max-width: 100%;
   font-size: var(--font-sm);
+}
+
+.card-summary-cost .mana-cost,
+.card-summary-cost .mana-face {
+  flex-wrap: nowrap;
+}
+
+/* Mana symbols (D-071): a row of 1em SVG discs that wraps inside its box. */
+.mana-cost,
+.mana-face {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+}
+
+.mana-symbol {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  vertical-align: -0.125em;
 }
 
 .card-summary-type {
