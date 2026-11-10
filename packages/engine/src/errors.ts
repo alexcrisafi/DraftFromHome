@@ -17,7 +17,7 @@ export type EngineError =
     }
   | {
       code: "INVALID_INPUT";
-      field: "seed" | "cardIdxs" | "userIds" | "seatNo";
+      field: "seed" | "cardIdxs" | "userIds" | "seatNo" | "cards";
     }
   | { code: "INVALID_LOG"; index: number; reason: InvalidLogReason }
   // Pick request errors (D-033). HTTP mapping is done by the worker.

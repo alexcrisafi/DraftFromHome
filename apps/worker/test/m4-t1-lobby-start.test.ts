@@ -135,6 +135,9 @@ type PlayerRow = {
   seat_no: number | null;
   joined_at: number;
   last_reminder_at: number | null;
+  // DEV-015 (M10-T9, D-059).
+  open_pick_no: number | null;
+  opened_at: number | null;
 };
 
 type CubeCardRow = Record<string, unknown>;
@@ -539,6 +542,9 @@ describe("M4-T1 lobby", () => {
         seat_no: null,
         joined_at: expect.any(Number),
         last_reminder_at: null,
+        // DEV-015 (M10-T9, D-059): no open pack timer.
+        open_pick_no: null,
+        opened_at: null,
       },
     ]);
     const joinedAt = rows[0]?.joined_at ?? 0;

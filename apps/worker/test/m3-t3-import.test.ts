@@ -125,6 +125,8 @@ type CubeCardRow = {
   colors: string;
   image_url: string | null;
   back_image_url: string | null;
+  // DEV-015 (M10-T9, D-059): the CubeCobra elo of the first call.
+  elo: number | null;
 };
 
 // A row with `colors` parsed, so the comparison does not depend on JSON
@@ -460,6 +462,8 @@ function pendingRow(
     colors: [],
     image_url: null,
     back_image_url: null,
+    // DEV-015 (M10-T9, D-059): elo comes from the first call.
+    elo: card.elo ?? null,
   };
 }
 
@@ -477,6 +481,8 @@ function foundRow(
   draftId: string,
   cardIdx: number,
   card: ScryfallCard,
+  // DEV-015 (M10-T9, D-059): the elo of the first call, kept by the batches.
+  elo: number | null = null,
 ): CardRow {
   const [front, back] = card.card_faces ?? [];
   const topImage = card.image_uris?.normal;
@@ -493,6 +499,7 @@ function foundRow(
     image_url: topImage ?? front?.image_uris?.normal ?? null,
     back_image_url:
       topImage === undefined ? (back?.image_uris?.normal ?? null) : null,
+    elo,
   };
 }
 
@@ -501,7 +508,7 @@ function importedCubeRows(draftId: string): CardRow[] {
   return CUBE_CARDS.flatMap((card, i) =>
     card.scryfallId === NOT_FOUND_SCRYFALL_ID
       ? []
-      : [foundRow(draftId, i, scryfallCard(card.scryfallId))],
+      : [foundRow(draftId, i, scryfallCard(card.scryfallId), card.elo ?? null)],
   );
 }
 
@@ -891,7 +898,12 @@ describe("M3-T3 cube import in the Worker", () => {
     ]);
     expect(await cubeRows(table.draftId)).toEqual(
       newCards.map((card, i) =>
-        foundRow(table.draftId, i, scryfallCard(card.scryfallId)),
+        foundRow(
+          table.draftId,
+          i,
+          scryfallCard(card.scryfallId),
+          card.elo ?? null,
+        ),
       ),
     );
     expectRecent(
@@ -1140,6 +1152,8 @@ describe("M3-T3 cube import in the Worker", () => {
             colors: data.colors,
             image_url: data.imageUrl,
             back_image_url: data.backImageUrl,
+            // DEV-015 (M10-T9, D-059): elo comes from the first call.
+            elo: card.elo ?? null,
           },
         ];
       }),

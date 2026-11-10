@@ -2,8 +2,9 @@ import { err, ok, type EngineResult } from "./errors";
 import { createRng, shuffle } from "./random";
 
 /**
- * RNG stream of the seats (D-027, D-029). Stream names must not contain ":",
- * the separator between stream and seed in `createRng`.
+ * RNG stream of the seats (D-027, D-029). Fixed stream names have no ":", the
+ * separator between stream and seed in `createRng`; only the autopick stream
+ * (`autopick:<seat>:<seatPickNo>`, M10-T9) has them, built from integers.
  */
 const SEATS_STREAM = "seats";
 

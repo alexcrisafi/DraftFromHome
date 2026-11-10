@@ -37,9 +37,12 @@ import {
 type Json = Record<string, unknown>;
 type Parsed = { name: string; cards: CompactCard[] };
 
+// M10-T9 (D-059, DEV-015): the compact card also has `elo`, from
+// `details.elo` or null (M10-T9-AC1).
 const COMPACT_KEYS = [
   "cmc",
   "colors",
+  "elo",
   "layout",
   "name",
   "parsedCost",
@@ -172,6 +175,8 @@ describe("M3-T1 parseCubeJson", () => {
         colors: details.colors,
         parsedCost: details.parsed_cost,
         layout: details.layout,
+        // M10-T9 (D-059, DEV-015): elo from details.elo, null when absent.
+        elo: typeof details.elo === "number" ? details.elo : null,
       });
       // The shared schema of a compact card agrees, with no extra keys.
       expect(compactCardSchema.safeParse(compact).success, `card ${i}`).toBe(

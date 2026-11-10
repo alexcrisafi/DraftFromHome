@@ -11,7 +11,7 @@ Una web app per fare draft asincroni di Magic: The Gathering tra amici. L'app si
 
 - Solo cubi. I set sono fuori ambito.
 - Il cubo si importa solo da un link CubeCobra.
-- Nessun timer sulla scelta. L'app manda solo promemoria.
+- Un timer di 15 minuti sulla scelta, che parte quando il giocatore apre il pacchetto; allo zero l'app sceglie al suo posto (D-059). Finché non apre il pacchetto, l'app manda solo promemoria.
 - Login e notifiche solo con Discord.
 - Nessuna gestione dei giocatori che abbandonano.
 - Un solo gruppo di amici. Il modello regge già più gruppi e più draft in contemporanea, per una distribuzione futura.
@@ -121,7 +121,7 @@ Un round inizia solo quando tutti i giocatori hanno finito il round precedente.
 
 - Supporto ai set.
 - Import del cubo da testo e da Archidekt.
-- Timer configurabile sulla scelta, che parte quando il giocatore apre la notifica.
+- Timer configurabile sulla scelta.
 - Regole del draft più flessibili.
 - Gestione del torneo: svizzera o eliminazione diretta.
 - Classifica generale nel tempo.

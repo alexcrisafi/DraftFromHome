@@ -40,3 +40,10 @@ export { roundRobin } from "./round-robin";
 export type { Pairing } from "./round-robin";
 export { POINTS_DRAW, POINTS_WIN, standings } from "./standings";
 export type { StandingMatch, StandingPlayer, StandingRow } from "./standings";
+export {
+  AUTOPICK_COLOR_BONUS,
+  AUTOPICK_DEFAULT_ELO,
+  PICK_TIMER_MS,
+  autopickChoice,
+} from "./autopick";
+export type { AutopickCard } from "./autopick";

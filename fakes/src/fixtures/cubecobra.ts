@@ -64,6 +64,9 @@ export type CubeCobraCard = {
     image_small: string;
     image_normal: string;
     image_flip?: string;
+    // CubeCobra rating of the card (M10-T9, D-059, A-057). A float, absent on
+    // some cards, like the real API.
+    elo?: number;
   };
 };
 
@@ -103,6 +106,17 @@ export type CubeJson = {
   };
 };
 
+// M10-T9 (D-059, A-057): `details.elo` on two cards out of three, as a float
+// between 800 and 1800; the others have no elo. Derived from the collector
+// number, so a duplicate has the same elo.
+export function fixtureElo(card: FixtureCard): number | undefined {
+  const n = Number(card.collectorNumber);
+  if (n % 3 === 0) {
+    return undefined;
+  }
+  return 800 + ((n * 7919) % 1000) + (n % 4) * 0.25;
+}
+
 function cubeCard(
   card: FixtureCard,
   board: CubeCobraCard["board"],
@@ -110,6 +124,7 @@ function cubeCard(
 ): CubeCobraCard {
   const [front, back] = card.faces;
   const content = `${CUBECOBRA_CONTENT}/${card.id}`;
+  const elo = fixtureElo(card);
   const isDoubleFaced = back !== undefined && card.layout === "transform";
   // Transform and adventure: the front face name. Split: "A // B".
   const name =
@@ -153,6 +168,7 @@ function cubeCard(
       image_small: `${content}/small.jpg`,
       image_normal: `${content}/normal.jpg`,
       ...(isDoubleFaced && { image_flip: `${content}/back.jpg` }),
+      ...(elo !== undefined && { elo }),
     },
   };
 }

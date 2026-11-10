@@ -136,6 +136,9 @@ export const draftPlayers = sqliteTable(
     seatNo: integer("seat_no"),
     joinedAt: integer("joined_at").notNull(),
     lastReminderAt: integer("last_reminder_at"),
+    // Migration 0006 (M10-T9, D-059): the pack the player opened and when.
+    openPickNo: integer("open_pick_no"),
+    openedAt: integer("opened_at"),
   },
   (t) => [
     primaryKey({ columns: [t.draftId, t.userId] }),
@@ -144,6 +147,10 @@ export const draftPlayers = sqliteTable(
     uniqueIndex("draft_players_draft_seat_uq").on(t.draftId, t.seatNo),
     // Migration 0004 (M10-T1, DEV-010): the drafts of a user for the home.
     index("draft_players_user_idx").on(t.userId),
+    // Migration 0006 (M10-T9, DEV-015): the open timers, for the cron.
+    index("draft_players_open_timer_idx")
+      .on(t.openedAt)
+      .where(sql`${t.openedAt} IS NOT NULL`),
   ],
 );
 
@@ -164,6 +171,8 @@ export const cubeCards = sqliteTable(
     colors: text("colors").notNull().default("[]"),
     imageUrl: text("image_url"),
     backImageUrl: text("back_image_url"),
+    // CubeCobra elo, saved by the first import call (M10-T9, A-057).
+    elo: real("elo"),
   },
   (t) => [
     primaryKey({ columns: [t.draftId, t.cardIdx] }),

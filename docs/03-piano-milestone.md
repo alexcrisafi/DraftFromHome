@@ -682,7 +682,7 @@ Design: D-058; Integrazione Discord > Messaggi nel canale, Promemoria e fascia n
 
 Design: D-059 (cambia D-011 e i requisiti «Nessun timer sulla scelta»); Motore del draft > Pick: procedura del server; Modello dati; API dell'app; Permessi e sicurezza; Integrazione Discord > Messaggi nel canale, Promemoria e fascia notturna; Import del cubo > CubeCobra. A-001, A-027, A-042, A-057…A-062, D-024, D-025, D-027, D-032, D-033, D-037, D-040, D-043, D-044, D-051, D-060, DEV-015. Dipende da: M3-T1, M3-T3, M4-T2, M4-T4, M5-T3, M5-T4, M10-T4, M10-T8. Test: unit, int, e2e.
 
-Si fa in quattro parti: M10-T9a (motore ed elo, AC1–AC8), M10-T9b (timer e autopick nel server, AC9–AC17), M10-T9c (cron e promemoria, AC18–AC21), M10-T9d (barra e pagina del pick, AC22–AC28). Gli AC restano `M10-T9-ACn`; il task è `done` dopo la parte d.
+Si fa in quattro parti: M10-T9a (motore ed elo, AC1–AC8), M10-T9b1 (apertura del pacchetto e forma delle risposte, AC9–AC11), M10-T9b2 (endpoint, autopick e messaggio, AC12–AC17), M10-T9c (cron e promemoria, AC18–AC21), M10-T9d (barra e pagina del pick, AC22–AC28). Gli AC restano `M10-T9-ACn`; il task è `done` dopo la parte d.
 
 «Aprire il pacchetto» vuol dire che il server manda alla sedia le carte del pacchetto in testa con `GET /pack`. Il pacchetto si identifica con `seatPickNo` (decisioni della sedia + 1).
 

@@ -15,7 +15,11 @@ const DRAFT_EDITABLE =
 export type CubeList = {
   cubecobraId: string;
   cubeName: string;
-  cards: readonly { scryfallId: string; name: string }[];
+  cards: readonly {
+    scryfallId: string;
+    name: string;
+    elo?: number | null;
+  }[];
 };
 
 // Replaces the copy of the cube in one transaction: the draft gets the cube
@@ -28,7 +32,7 @@ export async function replaceCubeCards(
   cube: CubeList,
 ): Promise<boolean> {
   const cards = JSON.stringify(
-    cube.cards.map((card) => [card.scryfallId, card.name]),
+    cube.cards.map((card) => [card.scryfallId, card.name, card.elo ?? null]),
   );
   const [updated] = await db.batch([
     db
@@ -44,8 +48,9 @@ export async function replaceCubeCards(
       .bind(draftId, SETUP, LOBBY),
     db
       .prepare(
-        `INSERT INTO cube_cards (draft_id, card_idx, scryfall_id, name)
-         SELECT ?1, j.key, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]')
+        `INSERT INTO cube_cards (draft_id, card_idx, scryfall_id, name, elo)
+         SELECT ?1, j.key, json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'),
+                json_extract(j.value, '$[2]')
          FROM json_each(?4) AS j
          WHERE ${DRAFT_EDITABLE}`,
       )

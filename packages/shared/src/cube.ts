@@ -37,6 +37,21 @@ const parsedCost = z
   .max(PARSED_COST_MAX_ITEMS);
 const cardLayout = z.string().min(1).max(CARD_LAYOUT_MAX);
 
+// CubeCobra elo (M10-T9, D-059, A-057): a finite number in [0, ELO_MAX].
+export const ELO_MAX = 10000;
+const cardElo = z.number().finite().min(0).max(ELO_MAX).nullable().optional();
+
+// Anything that is not a finite number in range becomes null: the elo never
+// makes a cube fail.
+function normalizeElo(value: unknown): number | null {
+  return typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= ELO_MAX
+    ? value
+    : null;
+}
+
 // The compact card that the browser sends to the Worker.
 export const compactCardSchema = z.strictObject({
   scryfallId: z.guid(),
@@ -46,6 +61,7 @@ export const compactCardSchema = z.strictObject({
   colors: cardColors,
   parsedCost,
   layout: cardLayout,
+  elo: cardElo,
 });
 export type CompactCard = z.infer<typeof compactCardSchema>;
 
@@ -66,6 +82,7 @@ const cubeJsonSchema = z.object({
           colors: cardColors,
           parsed_cost: parsedCost,
           layout: cardLayout,
+          elo: z.unknown().optional(),
         }),
       }),
     ),
@@ -144,6 +161,7 @@ export function parseCubeJson(json: unknown): CubeResult<ParsedCube> {
         colors: details.colors,
         parsedCost: details.parsed_cost,
         layout: details.layout,
+        elo: normalizeElo(details.elo),
       })),
     },
   };

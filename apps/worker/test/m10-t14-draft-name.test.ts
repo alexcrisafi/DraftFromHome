@@ -233,7 +233,11 @@ describe("M10-T14 migration 0005", () => {
     expect(column?.dflt_value).toBeNull();
 
     const names = env.TEST_MIGRATIONS.map((m) => m.name);
-    expect(names.at(-1)).toBe("0005_drafts_name.sql");
+    // DEV-015 (M10-T9, D-059): 0006 comes after 0005, so 0005 is no longer
+    // the last migration; it stays the one right after 0004.
+    expect(names[names.indexOf("0004_draft_players_user_idx.sql") + 1]).toBe(
+      "0005_drafts_name.sql",
+    );
     const { results: applied } = await env.DB.prepare(
       "SELECT name FROM d1_migrations ORDER BY id",
     ).all<{ name: string }>();
