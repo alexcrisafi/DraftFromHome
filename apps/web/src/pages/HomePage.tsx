@@ -1,6 +1,7 @@
 // Home: login when logged out; when logged in the user's drafts (M10-T1,
 // D-052) and the groups (M2-T5). A group is created from the ☰ menu
 // (D-062, M10-T12).
+import { draftTitle } from "@mtg-draft/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -146,7 +147,11 @@ function DraftAction({ draft }: { draft: MyDraft }) {
         </Link>
       );
     case "lobby":
-      return null;
+      return (
+        <Link href={href} className="button">
+          Apri il draft
+        </Link>
+      );
     case "deck":
       return (
         <Link href={href} className="button">
@@ -160,7 +165,9 @@ function DraftItem({ draft }: { draft: MyDraft }) {
   return (
     <li className="home-draft">
       <div className="home-draft-text">
-        <span className="list-title">{draft.cubeName ?? "Draft"}</span>
+        <span className="list-title">
+          {draftTitle(draft.name, draft.cubeName) ?? "Draft"}
+        </span>
         <span className="muted home-draft-group">{draft.groupName}</span>
         <span className="home-draft-state">{myDraftStateText(draft)}</span>
       </div>

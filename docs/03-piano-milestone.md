@@ -794,7 +794,7 @@ Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messagg
 - M10-T14-AC7: `draftTitle(name, cubeName)` (shared, pura) dà il nome, se non è vuoto dopo il trim, altrimenti il nome del cubo, altrimenti `null`.
 - M10-T14-AC8: in setup e in lobby l'admin vede in cima, sopra «Cubo», il campo «Nome del draft»: facoltativo, `maxlength=60`, il nome del cubo come suggerimento e il pulsante «Salva». «Salva», o Invio nel campo, manda un `PATCH`. Il titolo cambia subito e resta dopo un ricaricamento. Con il campo vuoto il titolo torna al nome del cubo, o a «Nuovo draft». Un errore mostra «Nome non salvato. Riprova.» e il testo resta. Durante l'invio «Salva» è disattivato. L'aggiornamento ogni 30 s non cancella il testo che si sta scrivendo.
 - M10-T14-AC9: chi non è admin non vede il campo, e dopo l'avvio non lo vede nessuno. Il titolo è il nome del draft per tutti i membri, anche sul tavolo e a draft finito.
-- M10-T14-AC10: «Nuovo draft» (pagina del playgroup) crea il draft con un tocco, come oggi (M10-T3-AC3), e apre la pagina con il campo in cima.
+- M10-T14-AC10: «Nuovo draft» (pagina del playgroup) crea il draft con un tocco, come oggi (M10-T15-AC9), e apre la pagina con il campo in cima.
 - M10-T14-AC11: in home («I tuoi draft»), nel menu («Draft in corso») e nella lista della pagina del gruppo si vede il nome del draft; senza nome, il nome del cubo. I nomi lunghi vanno a capo. A 390×844 nessuno scroll orizzontale; campo e «Salva» sono alti almeno 44 px.
 
 ### M10-T15 Menu solo navigazione

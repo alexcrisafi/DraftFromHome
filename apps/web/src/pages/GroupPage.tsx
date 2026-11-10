@@ -1,5 +1,6 @@
 // Group page /g/:id: members, Discord channel (M2-T4), invites and drafts
 // (M2-T5), and the link to the statistics (M8-T3).
+import { draftTitle } from "@mtg-draft/shared";
 import { useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
@@ -288,7 +289,8 @@ function DraftList({
             <li key={draft.id}>
               <Link href={`/d/${draft.id}`} className="list-link">
                 <span className="list-title">
-                  {draft.cubeName ?? "Cubo da scegliere"}
+                  {draftTitle(draft.name, draft.cubeName) ??
+                    "Cubo da scegliere"}
                 </span>
                 <span className="badge">{DRAFT_STATUS_TEXT[draft.status]}</span>
               </Link>

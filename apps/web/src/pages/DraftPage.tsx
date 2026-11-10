@@ -3,6 +3,7 @@
 // sees the lobby panel: who joined, join and leave, and the admin starts.
 // The page loads the draft again every 30 seconds and when it returns to
 // the foreground. A started or finished draft shows the table (M4-T3).
+import { draftTitle } from "@mtg-draft/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GroupBackLink, HomeBackLink } from "../components/BackLink";
 import {
@@ -20,6 +21,7 @@ import {
   isCubeImportPending,
   WAIT_FOR_IMPORT_TEXT,
 } from "../components/CubePanel";
+import { DraftNameForm } from "../components/DraftNameForm";
 import { DraftTable } from "../components/DraftTable";
 import { LobbyPanel } from "../components/LobbyPanel";
 import { LoginGate } from "../components/LoginGate";
@@ -149,11 +151,14 @@ function DraftScreen({ initial, user }: { initial: DraftView; user: User }) {
     <>
       <section className="stack">
         <GroupBackLink groupId={draft.groupId} groupName={draft.groupName} />
-        <h1>{draft.cube.name ?? "Nuovo draft"}</h1>
+        <h1>{draftTitle(draft.name, draft.cube.name) ?? "Nuovo draft"}</h1>
         <p>
           <span className="badge">{DRAFT_STATUS_TEXT[draft.status]}</span>
         </p>
       </section>
+      {isAdmin && beforeStart && (
+        <DraftNameForm draft={draft} onSaved={applyDraft} />
+      )}
       {draft.status === "lobby" && (
         <LobbyPanel
           draft={draft}

@@ -102,6 +102,8 @@ export const drafts = sqliteTable(
       .default("setup"),
     cubecobraId: text("cubecobra_id"),
     cubeName: text("cube_name"),
+    // M10-T14: optional name given by the admin.
+    name: text("name"),
     cubeSyncedAt: integer("cube_synced_at"),
     players: integer("players").notNull(),
     packsPerPlayer: integer("packs_per_player").notNull(),

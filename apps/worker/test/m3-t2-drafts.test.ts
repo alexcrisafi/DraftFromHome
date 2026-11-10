@@ -69,6 +69,8 @@ type CubeCheck = {
 type DraftView = {
   id: string;
   groupId: string;
+  // DEV-016: the draft name chosen by the admin, null without one.
+  name: string | null;
   adminUserId: string;
   adminPlays: boolean;
   status: "setup" | "lobby" | "running" | "done";
@@ -86,6 +88,8 @@ type DraftView = {
 
 type DraftSummary = {
   id: string;
+  // DEV-016: the draft name chosen by the admin, null without one.
+  name: string | null;
   status: DraftView["status"];
   cubeName: string | null;
   adminUserId: string;
@@ -104,6 +108,8 @@ type InviteView = { token: string; url: string; expiresAt: number };
 type DraftRow = {
   id: string;
   group_id: string;
+  // DEV-016: migration 0005.
+  name: string | null;
   admin_user_id: string;
   admin_plays: number;
   status: string;
@@ -433,6 +439,8 @@ describe("M3-T2 draft creation and configuration", () => {
       groupId: group.id,
       // DEV-017: the playgroup name for the back link.
       groupName: "AC1 Cube",
+      // DEV-016: a new draft has no name.
+      name: null,
       adminUserId: admin.userId,
       adminPlays: DEFAULT_DRAFT_SETTINGS.adminPlays,
       status: "setup",
@@ -449,6 +457,8 @@ describe("M3-T2 draft creation and configuration", () => {
     expect(row).toEqual({
       id: view.id,
       group_id: group.id,
+      // DEV-016: a new draft has no name.
+      name: null,
       admin_user_id: admin.userId,
       admin_plays: DEFAULT_DRAFT_SETTINGS.adminPlays ? 1 : 0,
       status: "setup",
@@ -476,6 +486,8 @@ describe("M3-T2 draft creation and configuration", () => {
     expect(((await groupRes.json()) as GroupView).drafts).toEqual([
       {
         id: view.id,
+        // DEV-016: a new draft has no name.
+        name: null,
         status: "setup",
         cubeName: null,
         adminUserId: admin.userId,
@@ -504,6 +516,8 @@ describe("M3-T2 draft creation and configuration", () => {
     expect(((await res.json()) as GroupView).drafts).toEqual([
       {
         id: newer.id,
+        // DEV-016: no name set.
+        name: null,
         status: "setup",
         cubeName: null,
         adminUserId: admin.userId,
@@ -511,6 +525,8 @@ describe("M3-T2 draft creation and configuration", () => {
       },
       {
         id: older.id,
+        // DEV-016: no name set.
+        name: null,
         status: "setup",
         cubeName: CUBE_NAME,
         adminUserId: owner.userId,
@@ -1167,6 +1183,8 @@ describe("M3-T2 draft creation and configuration", () => {
     expect(((await groupRes.json()) as GroupView).drafts).toEqual([
       {
         id: draft.id,
+        // DEV-016: no name set.
+        name: null,
         status: "lobby",
         cubeName: CUBE_NAME,
         adminUserId: admin.userId,

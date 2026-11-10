@@ -59,7 +59,12 @@ export async function findGroupName(
 export type DraftPatch = Partial<
   Pick<
     Draft,
-    "adminPlays" | "status" | "packsPerPlayer" | "packSize" | "picksPerPass"
+    | "adminPlays"
+    | "status"
+    | "packsPerPlayer"
+    | "packSize"
+    | "picksPerPass"
+    | "name"
   >
 >;
 
@@ -97,6 +102,7 @@ export type DraftSummary = {
   id: string;
   status: Draft["status"];
   cubeName: string | null;
+  name: string | null;
   adminUserId: string;
   createdAt: number;
 };
@@ -111,6 +117,7 @@ export async function listGroupDrafts(
       id: drafts.id,
       status: drafts.status,
       cubeName: drafts.cubeName,
+      name: drafts.name,
       adminUserId: drafts.adminUserId,
       createdAt: drafts.createdAt,
     })

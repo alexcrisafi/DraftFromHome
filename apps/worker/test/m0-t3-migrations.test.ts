@@ -6,12 +6,13 @@ import { describe, expect, it } from "vitest";
 // binding `env.DB`. A setup file applies `env.TEST_MIGRATIONS` before the
 // tests, the same way wrangler applies `apps/worker/migrations/`.
 
-// 0001 creates the schema; later migrations (0002 onwards) only add indexes
-// so far, so the table and column checks below still hold (D-039).
+// 0001 creates the schema; later migrations (0002 onwards) add indexes and,
+// with 0005, the column drafts.name (DEV-016). The checks below are on the
+// schema after every migration (D-039).
 const FIRST_MIGRATION = "0001_init.sql";
 
-// Expected schema: design "Modello dati" plus DEV-001 (groups.webhook_status)
-// and DEV-002 (group_invites.revoked_at).
+// Expected schema: design "Modello dati" plus DEV-001 (groups.webhook_status),
+// DEV-002 (group_invites.revoked_at) and DEV-016 (drafts.name).
 const EXPECTED_TABLES: Readonly<Record<string, readonly string[]>> = {
   users: ["id", "discord_id", "username", "display_name", "avatar", "timezone"],
   sessions: ["id", "user_id", "expires_at"],
@@ -37,6 +38,8 @@ const EXPECTED_TABLES: Readonly<Record<string, readonly string[]>> = {
   drafts: [
     "id",
     "group_id",
+    // DEV-016: the draft name, added by migration 0005 (M10-T14).
+    "name",
     "admin_user_id",
     "admin_plays",
     "status",

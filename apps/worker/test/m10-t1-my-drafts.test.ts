@@ -26,7 +26,8 @@ import {
 // Contract:
 // - Session required: 401 {error: "unauthorized"} without one.
 // - 200 with a JSON array (like GET /api/groups) of
-//     {id, groupId, groupName, cubeName, status, state}
+//     {id, groupId, groupName, name, cubeName, status, state}
+//   (`name`: the draft name, null without one, DEV-016)
 //   status: "lobby" | "running" | "done"; state:
 //     {kind: "pick", packs}            running, caller's queue not empty
 //     {kind: "waiting", from}          running, caller's queue empty; from =
@@ -70,6 +71,8 @@ type HomeDraft = {
   id: string;
   groupId: string;
   groupName: string;
+  // DEV-016: the draft name chosen by the admin, null without one.
+  name: string | null;
   cubeName: string | null;
   status: "lobby" | "running" | "done";
   state: HomeState;
@@ -371,6 +374,8 @@ describe("M10-T1 GET /api/me/drafts: which drafts", () => {
         id: pickNew,
         groupId: alpha,
         groupName: "M10 Alpha",
+        // DEV-016: seeded drafts have no name.
+        name: null,
         cubeName: SEED_CUBE_NAME,
         status: "running",
         state: { kind: "pick", packs: 1 },
@@ -379,6 +384,8 @@ describe("M10-T1 GET /api/me/drafts: which drafts", () => {
         id: pickOld,
         groupId: beta,
         groupName: "M10 Beta",
+        // DEV-016: seeded drafts have no name.
+        name: null,
         cubeName: SEED_CUBE_NAME,
         status: "running",
         state: { kind: "pick", packs: 1 },
@@ -387,6 +394,8 @@ describe("M10-T1 GET /api/me/drafts: which drafts", () => {
         id: waiting,
         groupId: alpha,
         groupName: "M10 Alpha",
+        // DEV-016: seeded drafts have no name.
+        name: null,
         cubeName: SEED_CUBE_NAME,
         status: "running",
         state: { kind: "waiting", from: await holderOf(rival) },
@@ -395,6 +404,8 @@ describe("M10-T1 GET /api/me/drafts: which drafts", () => {
         id: lobby,
         groupId: alpha,
         groupName: "M10 Alpha",
+        // DEV-016: seeded drafts have no name.
+        name: null,
         cubeName: SEED_CUBE_NAME,
         status: "lobby",
         state: { kind: "lobby" },
@@ -403,6 +414,8 @@ describe("M10-T1 GET /api/me/drafts: which drafts", () => {
         id: recentDone,
         groupId: beta,
         groupName: "M10 Beta",
+        // DEV-016: seeded drafts have no name.
+        name: null,
         cubeName: SEED_CUBE_NAME,
         status: "done",
         state: { kind: "deck" },
@@ -656,7 +669,16 @@ describe("M10-T1 GET /api/me/drafts: privacy", () => {
     // Exact shapes: nothing beyond the contract.
     for (const item of body) {
       expect(Object.keys(item).sort()).toStrictEqual(
-        ["cubeName", "groupId", "groupName", "id", "state", "status"].sort(),
+        // DEV-016: `name` too.
+        [
+          "cubeName",
+          "groupId",
+          "groupName",
+          "id",
+          "name",
+          "state",
+          "status",
+        ].sort(),
       );
       const stateKeys = Object.keys(item.state).sort();
       if (item.state.kind === "pick") {

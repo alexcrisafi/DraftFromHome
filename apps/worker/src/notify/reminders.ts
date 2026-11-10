@@ -43,7 +43,7 @@ import {
 import type { ExternalFetch } from "../externals";
 import type { GroupChannel } from "../groups/store";
 import { isNightHour } from "../time-zone";
-import { buildReminderMessage } from "./messages";
+import { buildReminderMessage, msgDraft } from "./messages";
 
 export type ReminderDeps = {
   externalFetch: ExternalFetch;
@@ -97,6 +97,7 @@ export function dueSeats(
 type RunningDraft = {
   id: string;
   cubeName: string | null;
+  name: string | null;
   players: number;
   packsPerPlayer: number;
   packSize: number;
@@ -147,6 +148,7 @@ async function loadRunningDrafts(db: D1Database) {
       .select({
         id: drafts.id,
         cubeName: drafts.cubeName,
+        name: drafts.name,
         players: drafts.players,
         packsPerPlayer: drafts.packsPerPlayer,
         packSize: drafts.packSize,
@@ -316,7 +318,7 @@ export async function runReminders(
       }
       const sent = await sender.send(
         buildReminderMessage(
-          { id: draft.id, name: draft.cubeName, baseUrl },
+          msgDraft(draft, baseUrl),
           seats.map((seat) => seat.discordId),
         ),
       );

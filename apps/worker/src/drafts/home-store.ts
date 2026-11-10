@@ -25,6 +25,7 @@ export type HomeDraft = {
   groupId: string;
   groupName: string;
   cubeName: string | null;
+  name: string | null;
   status: "lobby" | "running" | "done";
   state: HomeState;
 };
@@ -40,7 +41,7 @@ const RUNNING_IDS = `(SELECT me.draft_id FROM draft_players me
 // running drafts with their seat, done drafts with their seat, finished
 // since ?2 and without their deck. Only drafts of groups they belong to.
 const DRAFTS_SQL = `SELECT d.id, d.group_id, g.name AS group_name, d.cube_name,
-  d.status, d.created_at, d.started_at, d.players, d.packs_per_player,
+  d.name, d.status, d.created_at, d.started_at, d.players, d.packs_per_player,
   d.pack_size, d.picks_per_pass, dp.seat_no
 FROM draft_players dp
 JOIN drafts d ON d.id = dp.draft_id
@@ -82,6 +83,7 @@ type DraftRow = {
   group_id: string;
   group_name: string;
   cube_name: string | null;
+  name: string | null;
   status: "lobby" | "running" | "done";
   created_at: number;
   started_at: number | null;
@@ -217,6 +219,7 @@ export async function listHomeDrafts(
         groupId: row.group_id,
         groupName: row.group_name,
         cubeName: row.cube_name,
+        name: row.name,
         status: row.status,
         state,
       },

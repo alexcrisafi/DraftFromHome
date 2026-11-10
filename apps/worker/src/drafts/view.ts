@@ -11,6 +11,8 @@ export type DraftView = {
   groupName: string;
   adminUserId: string;
   adminPlays: boolean;
+  // M10-T14: the name given by the admin, null when none.
+  name: string | null;
   status: Draft["status"];
   // D-050: players is null until the start, then drafts.players.
   config: Omit<DraftConfig, "players"> & { players: number | null };
@@ -72,6 +74,7 @@ export function toDraftView(
     groupName,
     adminUserId: draft.adminUserId,
     adminPlays: draft.adminPlays === 1,
+    name: draft.name,
     status: draft.status,
     config: { ...config, players: started ? draft.players : null },
     cube: {

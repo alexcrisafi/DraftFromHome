@@ -5,6 +5,7 @@
 // The drawer is a native <dialog> opened with showModal(), mounted only while
 // open, like the picked cards dialog (D-049): every open loads the groups
 // and the drafts.
+import { draftTitle } from "@mtg-draft/shared";
 import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { Link, useLocation } from "wouter";
 import { isApiError, listGroups, listMyDrafts } from "../api";
@@ -155,7 +156,9 @@ export function MenuDrawer({
                   {...linkProps(myDraftHref(draft), "menu-link menu-draft")}
                 >
                   <span className="menu-draft-text">
-                    <span>{draft.cubeName ?? "Draft"}</span>
+                    <span>
+                      {draftTitle(draft.name, draft.cubeName) ?? "Draft"}
+                    </span>
                     <span className="muted menu-draft-line">
                       {draft.groupName}
                     </span>

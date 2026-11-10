@@ -6,6 +6,8 @@ import { cubeShortfall, validateConfig } from "@mtg-draft/engine";
 import {
   DEFAULT_DRAFT_SETTINGS,
   DRAFT_CONFIG_LIMITS,
+  MAX_DRAFT_NAME_LENGTH,
+  normalizeDraftName,
   PLAYER_LIMITS,
 } from "@mtg-draft/shared";
 import { Hono, type Context } from "hono";
@@ -52,6 +54,13 @@ export const draftPatchSchema = z.strictObject({
   packSize: limitedInt(DRAFT_CONFIG_LIMITS.packSize).optional(),
   picksPerPass: limitedInt(DRAFT_CONFIG_LIMITS.picksPerPass).optional(),
   adminPlays: z.boolean().optional(),
+  // M10-T14: trimmed and collapsed; blank or null removes the name.
+  name: z
+    .string()
+    .nullable()
+    .transform((raw) => (raw === null ? null : normalizeDraftName(raw)))
+    .pipe(z.string().max(MAX_DRAFT_NAME_LENGTH).nullable())
+    .optional(),
   status: z.literal("lobby").optional(),
 });
 
@@ -103,6 +112,7 @@ async function postDraft(c: UserContext): Promise<Response> {
     status: "setup",
     cubecobraId: null,
     cubeName: null,
+    name: null,
     cubeSyncedAt: null,
     players: PLACEHOLDER_PLAYERS,
     packsPerPlayer: DEFAULT_DRAFT_SETTINGS.packsPerPlayer,
@@ -158,7 +168,7 @@ async function patchDraft(
   if (!body.ok) {
     return body.response;
   }
-  const { adminPlays, status, ...configPatch } = body.data;
+  const { adminPlays, status, name, ...configPatch } = body.data;
   // The pack rules do not depend on the players: they are checked for the
   // smallest table (D-050).
   const config = {
@@ -191,6 +201,9 @@ async function patchDraft(
   const patch: DraftPatch = { ...configPatch };
   if (adminPlays !== undefined) {
     patch.adminPlays = adminPlays ? 1 : 0;
+  }
+  if (name !== undefined) {
+    patch.name = name;
   }
   if (status !== undefined) {
     patch.status = status;

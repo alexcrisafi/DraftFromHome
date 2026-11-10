@@ -26,6 +26,7 @@ import {
   buildDraftStartedMessage,
   buildPickDoneMessage,
   buildRoundStartedMessage,
+  msgDraft,
   silentAtNight,
   type MsgDraft,
   type WebhookMessage,
@@ -105,17 +106,15 @@ export function discordDraftEvents(
       return;
     }
     const recipients = await listSeatRecipients(env.DB, draft.id);
-    const msgDraft: NoticeDraft = {
-      id: draft.id,
-      name: draft.cubeName,
-      baseUrl,
+    const noticeDraft: NoticeDraft = {
+      ...msgDraft(draft, baseUrl),
       totalRounds: draft.packsPerPlayer,
     };
     const timeZones = recipients.map((recipient) => recipient.timeZone);
     for (const notice of notices) {
       // Silent for the whole table when it is night for a player (A-042).
       const message = silentAtNight(
-        buildNoticeMessage(msgDraft, notice, recipients),
+        buildNoticeMessage(noticeDraft, notice, recipients),
         timeZones,
         Date.now(),
       );

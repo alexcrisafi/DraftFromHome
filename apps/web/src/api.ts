@@ -25,6 +25,8 @@ export type DraftSummary = {
   id: string;
   status: DraftStatus;
   cubeName: string | null;
+  // M10-T14: the name given by the admin; the title is draftTitle().
+  name: string | null;
   adminUserId: string;
   createdAt: number;
 };
@@ -74,6 +76,7 @@ export type DraftView = {
   groupName: string;
   adminUserId: string;
   adminPlays: boolean;
+  name: string | null;
   status: DraftStatus;
   config: DraftConfig;
   cube: {
@@ -96,7 +99,11 @@ export type DraftView = {
   createdAt: number;
 };
 
-export type DraftPatch = Partial<PackConfig> & { status?: "lobby" };
+export type DraftPatch = Partial<PackConfig> & {
+  status?: "lobby";
+  // Blank or null removes the name (M10-T14).
+  name?: string | null;
+};
 
 export type NotFoundCard = {
   cardIdx: number;
@@ -218,6 +225,7 @@ export type MyDraft = {
   groupId: string;
   groupName: string;
   cubeName: string | null;
+  name: string | null;
   status: "lobby" | "running" | "done";
   state: MyDraftState;
 };

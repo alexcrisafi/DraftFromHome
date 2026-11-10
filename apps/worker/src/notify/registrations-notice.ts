@@ -17,6 +17,7 @@ import type { ExternalFetch } from "../externals";
 import { findGroupChannel, listOpenRecipients } from "../groups/store";
 import {
   buildRegistrationsOpenMessage,
+  msgDraft,
   MAX_REGISTRATION_MENTIONS,
   silentAtNight,
 } from "./messages";
@@ -64,7 +65,7 @@ export async function notifyRegistrationsOpen(
   // not count (A-042, A-049).
   const message = silentAtNight(
     buildRegistrationsOpenMessage(
-      { id: draft.id, name: draft.cubeName, baseUrl },
+      msgDraft(draft, baseUrl),
       recipients.map((recipient) => recipient.discordId),
     ),
     recipients.map((recipient) => recipient.timeZone),

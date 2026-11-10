@@ -5,6 +5,7 @@
 // `allowed_mentions` with exactly the mentioned users, and names from users
 // are made harmless, so a draft or group name cannot mention anyone or add
 // links.
+import { draftTitle } from "@mtg-draft/shared";
 import {
   NIGHT_SILENCE_RULE,
   SILENT_AT_NIGHT,
@@ -34,6 +35,19 @@ export type MsgDraft = {
   // APP_BASE_URL without the trailing slash.
   baseUrl: string;
 };
+
+// The draft as the messages name it: the draft name, else the cube name,
+// else none (M10-T14, D-064).
+export function msgDraft(
+  draft: { id: string; name: string | null; cubeName: string | null },
+  baseUrl: string,
+): MsgDraft {
+  return {
+    id: draft.id,
+    name: draftTitle(draft.name, draft.cubeName),
+    baseUrl,
+  };
+}
 
 const ZERO_WIDTH_SPACE = "​";
 
@@ -74,7 +88,7 @@ function uniqueIds(discordIds: string[]): string[] {
 }
 
 // " **name**", or "" for a draft without a name.
-function draftTitle(draft: MsgDraft): string {
+function boldName(draft: MsgDraft): string {
   return draft.name === null || draft.name.trim() === ""
     ? ""
     : ` **${safeName(draft.name)}**`;
@@ -91,7 +105,7 @@ export function buildDraftStartedMessage(
   const users = uniqueIds(discordIds);
   return message(
     line(
-      `Il draft${draftTitle(draft)} è iniziato!`,
+      `Il draft${boldName(draft)} è iniziato!`,
       mentions(users),
       draftLink(draft),
     ),
@@ -114,7 +128,7 @@ export function buildPickDoneMessage(
   const users = uniqueIds(wave.discordIds);
   return message(
     line(
-      `Tutti hanno scelto il pick ${String(wave.pickNo)}! Via al pick ${String(wave.pickNo + 1)} (round ${String(wave.round)} di ${String(wave.totalRounds)}) nel draft${draftTitle(draft)}.`,
+      `Tutti hanno scelto il pick ${String(wave.pickNo)}! Via al pick ${String(wave.pickNo + 1)} (round ${String(wave.round)} di ${String(wave.totalRounds)}) nel draft${boldName(draft)}.`,
       mentions(users),
       draftLink(draft),
     ),
@@ -130,7 +144,7 @@ export function buildReminderMessage(
   return message(
     line(
       mentions(users),
-      `promemoria: avete pacchetti in attesa nel draft${draftTitle(draft)}.`,
+      `promemoria: avete pacchetti in attesa nel draft${boldName(draft)}.`,
       draftLink(draft),
     ),
     users,
@@ -150,7 +164,7 @@ export function buildRoundStartedMessage(
   const users = uniqueIds(round.discordIds);
   return message(
     line(
-      `Inizia il round ${String(round.round)} di ${String(round.totalRounds)} nel draft${draftTitle(draft)}.`,
+      `Inizia il round ${String(round.round)} di ${String(round.totalRounds)} nel draft${boldName(draft)}.`,
       mentions(users),
       draftLink(draft),
     ),
@@ -173,7 +187,7 @@ export function buildRegistrationsOpenMessage(
   const users = uniqueIds(discordIds).slice(0, MAX_REGISTRATION_MENTIONS);
   return message(
     line(
-      `Iscrizioni aperte per il draft${draftTitle(draft)}: partecipa!`,
+      `Iscrizioni aperte per il draft${boldName(draft)}: partecipa!`,
       mentions(users),
       draftLink(draft),
     ),
@@ -184,7 +198,7 @@ export function buildRegistrationsOpenMessage(
 // No mentions (A-036).
 export function buildDraftDoneMessage(draft: MsgDraft): WebhookMessage {
   return message(
-    `Il draft${draftTitle(draft)} è finito: costruite i mazzi! ${draftLink(draft)}`,
+    `Il draft${boldName(draft)} è finito: costruite i mazzi! ${draftLink(draft)}`,
     [],
   );
 }
