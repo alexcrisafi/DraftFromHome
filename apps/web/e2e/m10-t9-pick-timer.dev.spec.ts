@@ -2,7 +2,9 @@ import type { Locator, Page, Request, Route } from "@playwright/test";
 import {
   expect,
   getPackViaApi,
+  getTableViaApi,
   pickViaApi,
+  returnToForeground,
   seedRunningDraft,
   test,
   type RunningDraft,
@@ -531,15 +533,23 @@ test.afterEach(async () => {
 
 async function routeOn(
   page: Page,
-  url: string,
+  url: string | ((url: URL) => boolean),
   handler: (route: Route) => Promise<void>,
 ): Promise<void> {
   routedPages.add(page);
   await page.route(url, handler);
 }
 
+// GET /pack with or without a query (?peek=1, D-076). A string glob must
+// match the whole URL, query included (Playwright 1.65 compiles it to an
+// anchored regex), so "**/api/drafts/*/pack" would miss the peek reads: the
+// path is matched instead.
+function isPackUrl(url: URL): boolean {
+  return /^\/api\/drafts\/[^/]+\/pack$/.test(url.pathname);
+}
+
 async function fakePackTimer(page: Page, fake: FakeTimer): Promise<void> {
-  await routeOn(page, "**/api/drafts/*/pack", async (route) => {
+  await routeOn(page, isPackUrl, async (route) => {
     if (route.request().method() !== "GET") {
       await route.fallback();
       return;
@@ -606,6 +616,55 @@ function watchRequests(
     }
   });
   return seen;
+}
+
+function at<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) {
+    throw new Error(`no item at ${String(index)}`);
+  }
+  return item;
+}
+
+// The query of a request: "" for a plain GET /pack (the link, the tap),
+// "?peek=1" for a read that must not open a pack (D-076).
+function searchOf(request: Request): string {
+  return new URL(request.url()).search;
+}
+
+// Every GET /pack seen since `from` (at least one) is a peek.
+async function expectOnlyPeeks(
+  seen: Seen,
+  from: number,
+  what: string,
+): Promise<void> {
+  await expect
+    .poll(() => seen.requests.length, { message: `${what}: a GET /pack` })
+    .toBeGreaterThan(from);
+  expect(
+    seen.requests.slice(from).map(searchOf),
+    `${what}: every GET /pack is a peek`,
+  ).toEqual(seen.requests.slice(from).map(() => "?peek=1"));
+}
+
+// The deadline GET /table gives for a seat (M10-T9-AC28), from the server:
+// page.request is not routed by page.route. null: the seat's head pack is
+// not open.
+async function seatDeadline(
+  page: Page,
+  draftId: string,
+  seatNo: number,
+): Promise<number | null> {
+  const table: TableBody = await getTableViaApi(page, draftId);
+  const seats = table.seats as TableSeatWithDeadline[];
+  const seat = seats.find((s) => s.seatNo === seatNo);
+  if (seat === undefined) {
+    throw new Error(`no seat ${String(seatNo)} on the table`);
+  }
+  expect(seat, `seat ${String(seatNo)} has a deadline field`).toHaveProperty(
+    "deadline",
+  );
+  return seat.deadline;
 }
 
 type Gate = { opened: Promise<void>; open: () => void };
@@ -977,7 +1036,7 @@ test.describe("M10-T9 at zero", () => {
     expect(autopicks).toHaveLength(2);
   });
 
-  test("M10-T9-AC24: a 409 stale_pick reloads the pack without errors (M4-T4-AC5)", async ({
+  test("M10-T9-AC24 M10-T9-AC30: a 409 stale_pick reloads with peek, without errors: «Apri il prossimo pacchetto», no cards, no bar, the next pack not opened; the tap opens it with 15 minutes (D-076)", async ({
     page,
     openContext,
   }) => {
@@ -1005,9 +1064,8 @@ test.describe("M10-T9 at zero", () => {
     await advance(view, fake, 6 * SECOND_MS);
     await expect.poll(() => autopicks.length).toBe(1);
 
-    // Pick 1 made from another device; the next pack has its 15 minutes.
+    // Pick 1 made from another device; the next pack is not opened.
     await pickViaApi(view, run.draftId);
-    fake.deadline = fake.serverNow + PICK_TIMER_MS;
     const readsBefore = packReads.requests.length;
     release.open();
     const answer = await staleAnswer;
@@ -1016,14 +1074,38 @@ test.describe("M10-T9 at zero", () => {
       "stale_pick",
     );
 
+    // The reload reads with peek: the next pack waits behind its button.
     await expect
       .poll(() => packReads.requests.length)
       .toBeGreaterThan(readsBefore);
+    await expectNextPackState(view, 1);
+    await expect(view.getByRole("alert")).toHaveCount(0);
+    await expect(view.getByText(/errore/i)).toHaveCount(0);
+    await expectOnlyPeeks(packReads, readsBefore, "after the 409");
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).toBeNull();
+
+    // No poll opens it either.
+    await advance(view, fake, MORE_THAN_A_POLL_MS);
+    await expectNextPackState(view, 1);
+    await expectOnlyPeeks(packReads, readsBefore, "after a poll");
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).toBeNull();
+    expect(autopicks).toHaveLength(1);
+
+    // The tap opens pick 2 with a plain GET /pack: 15 minutes from the tap.
+    fake.deadline = fake.serverNow + PICK_TIMER_MS;
+    const readsBeforeTap = packReads.requests.length;
+    await view.clock.resume();
+    await nextPackButton(view).click();
     await expect(headerText(view, 1, 2)).toBeVisible();
     await expect(gridItems(view)).toHaveCount(4);
     await expectBarAt(view, 15);
-    await expect(view.getByRole("alert")).toHaveCount(0);
-    await expect(view.getByText(/errore/i)).toHaveCount(0);
+    const tapReads = packReads.requests.slice(readsBeforeTap);
+    expect(tapReads.length, "the tap reads the pack").toBeGreaterThan(0);
+    expect(searchOf(at(tapReads, 0)), "the tap opens the pack: no peek").toBe(
+      "",
+    );
+    const deadline = await seatDeadline(view, run.draftId, player.seatNo);
+    expect(deadline, "the server opened pick 2").not.toBeNull();
     expect(autopicks).toHaveLength(1);
   });
 });
@@ -1245,6 +1327,235 @@ test.describe("M10-T9 next pack", () => {
     await expectBarAt(view, 15);
     expect(packReads.requests.length).toBeGreaterThan(reads);
     await expect(nextPackButton(view)).toHaveCount(0);
+  });
+});
+
+// ---- AC30 -------------------------------------------------------------------
+
+// The waiting state after «Conferma» on the last pack in hand.
+async function confirmToWaiting(page: Page): Promise<void> {
+  await selectFromGrid(page, 0);
+  await confirmButton(page).click();
+  await expect(waitingHeading(page)).toBeVisible();
+  await expect(timerBar(page)).toHaveCount(0);
+}
+
+// Moves the paused browser clock past a 30 s poll and waits for its reads.
+async function pastAPoll(page: Page, draftId: string): Promise<void> {
+  await settleAfter(page, `/api/drafts/${draftId}/pack`, async () => {
+    await page.clock.runFor(MORE_THAN_A_POLL_MS);
+  });
+}
+
+// The tap on «Apri il prossimo pacchetto»: one plain GET /pack (no peek)
+// that opens pick `pick` with its cards and a full timer.
+async function tapOpensPick(
+  page: Page,
+  seen: Seen,
+  pick: number,
+  cards: number,
+): Promise<void> {
+  const from = seen.requests.length;
+  await page.clock.resume();
+  await nextPackButton(page).click();
+  await expect(headerText(page, 1, pick)).toBeVisible();
+  await expect(gridItems(page)).toHaveCount(cards);
+  await expectBarAt(page, 15);
+  const reads = seen.requests.slice(from);
+  expect(reads.length, "the tap reads the pack").toBeGreaterThan(0);
+  expect(searchOf(at(reads, 0)), "the tap opens the pack: no peek").toBe("");
+}
+
+test.describe("M10-T9 no pack opens without a tap (D-076)", () => {
+  test("M10-T9-AC30: a 409 stale_pick on «Conferma» reloads with peek: «Hai un altro pacchetto (1 in coda).», no cards, no bar, open_pick_no not moved; the tap opens it", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9e_stale", THREE);
+    const player = playerAt(run, 0);
+    const view = player.page;
+    await pickViaApi(upstreamOfFirst(run).page, run.draftId);
+    const packReads = watchRequests(view, run.draftId, "GET", "/pack");
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await expectBarAt(view, 15);
+    // Pick 1 made from another device; this page still shows it.
+    await pickViaApi(view, run.draftId);
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).toBeNull();
+
+    await selectFromGrid(view, 0);
+    const readsBefore = packReads.requests.length;
+    const stale = view.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        pathnameOf(response.url()) === `/api/drafts/${run.draftId}/picks`,
+    );
+    await confirmButton(view).click();
+    const answer = await stale;
+    expect(answer.status()).toBe(409);
+    expect(((await answer.json()) as { error: string }).error).toBe(
+      "stale_pick",
+    );
+
+    await expectNextPackState(view, 1);
+    await expect(view.getByRole("alert")).toHaveCount(0);
+    await expectOnlyPeeks(packReads, readsBefore, "the reload after the 409");
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).toBeNull();
+    await view.screenshot({ path: "test-results/m10-t9-ac30-stale.png" });
+
+    await tapOpensPick(view, packReads, 2, 4);
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).not.toBeNull();
+  });
+
+  test("M10-T9-AC30: on the waiting screen the 30 s poll, with peek, shows «Apri il prossimo pacchetto» when a pack arrives and does not open it", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9e_wait_poll", THREE);
+    const player = playerAt(run, 0);
+    const view = player.page;
+    const packReads = watchRequests(view, run.draftId, "GET", "/pack");
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await confirmToWaiting(view);
+    const readsBefore = packReads.requests.length;
+
+    // A poll with nothing in the queue: still waiting.
+    await pastAPoll(view, run.draftId);
+    await expect(waitingHeading(view)).toBeVisible();
+    await expectOnlyPeeks(packReads, readsBefore, "poll while waiting");
+
+    // The upstream seat passes a pack: the next poll shows the button.
+    await pickViaApi(upstreamOfFirst(run).page, run.draftId);
+    await pastAPoll(view, run.draftId);
+    await expectNextPackState(view, 1);
+    await expectOnlyPeeks(packReads, readsBefore, "poll with a pack");
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).toBeNull();
+    await view.screenshot({ path: "test-results/m10-t9-ac30-arrived.png" });
+
+    // More polls do not open it.
+    await pastAPoll(view, run.draftId);
+    await expectNextPackState(view, 1);
+    await expectOnlyPeeks(packReads, readsBefore, "later polls");
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).toBeNull();
+
+    await tapOpensPick(view, packReads, 2, 4);
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).not.toBeNull();
+  });
+
+  test("M10-T9-AC30: on the waiting screen the return to the foreground reads with peek and shows the button, not the pack", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9e_wait_fg", THREE);
+    const player = playerAt(run, 0);
+    const view = player.page;
+    const packReads = watchRequests(view, run.draftId, "GET", "/pack");
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await confirmToWaiting(view);
+    await pickViaApi(upstreamOfFirst(run).page, run.draftId);
+
+    const readsBefore = packReads.requests.length;
+    await settleAfter(view, `/api/drafts/${run.draftId}/pack`, async () => {
+      await returnToForeground(view);
+    });
+    await expectNextPackState(view, 1);
+    await expectOnlyPeeks(packReads, readsBefore, "back in the foreground");
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).toBeNull();
+
+    await tapOpensPick(view, packReads, 2, 4);
+  });
+
+  test("M10-T9-AC30: a pack on screen picked from another device: the poll, with peek, shows the button instead of opening the next pack", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9e_other", THREE);
+    const player = playerAt(run, 0);
+    const view = player.page;
+    await pickViaApi(upstreamOfFirst(run).page, run.draftId);
+    const packReads = watchRequests(view, run.draftId, "GET", "/pack");
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await expect(headerText(view, 1, 1)).toBeVisible();
+    const readsBefore = packReads.requests.length;
+
+    // A poll while the pack runs: the same pack, still with its bar.
+    await pastAPoll(view, run.draftId);
+    await expect(headerText(view, 1, 1)).toBeVisible();
+    await expect(gridItems(view)).toHaveCount(5);
+    await expect(timerBar(view)).toBeVisible();
+    await expectOnlyPeeks(packReads, readsBefore, "poll on a running pack");
+
+    // Pick 1 made on another device.
+    await pickViaApi(view, run.draftId);
+    await pastAPoll(view, run.draftId);
+    await expectNextPackState(view, 1);
+    await expectOnlyPeeks(packReads, readsBefore, "poll after the pick");
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).toBeNull();
+
+    await tapOpensPick(view, packReads, 2, 4);
+  });
+
+  test("M10-T9-AC30: a pack already opened on another device and running is shown, with its bar, by the poll on the waiting screen", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9e_elsew", THREE);
+    const player = playerAt(run, 0);
+    const view = player.page;
+    const packReads = watchRequests(view, run.draftId, "GET", "/pack");
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await confirmToWaiting(view);
+    await pickViaApi(upstreamOfFirst(run).page, run.draftId);
+    // Another device of the same player opens pick 2 (plain GET /pack).
+    const opened = await getPackViaApi(view, run.draftId);
+    expect(opened.pack).not.toBeNull();
+    const deadline = await seatDeadline(view, run.draftId, player.seatNo);
+    expect(deadline).not.toBeNull();
+
+    const readsBefore = packReads.requests.length;
+    await pastAPoll(view, run.draftId);
+    await expect(headerText(view, 1, 2)).toBeVisible();
+    await expect(gridItems(view)).toHaveCount(4);
+    await expect(timerBar(view)).toBeVisible();
+    await expect(nextPackButton(view)).toHaveCount(0);
+    await expect(waitingHeading(view)).toHaveCount(0);
+    await expectOnlyPeeks(packReads, readsBefore, "poll");
+    // The peek did not move the timer.
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).toBe(deadline);
+  });
+
+  test("M10-T9-AC30: entering with the link sends GET /pack without peek and opens the head pack, also with more packs in the queue (M10-T9-AC25)", async ({
+    page,
+    openContext,
+  }) => {
+    const run = await seed(page, openContext, "m10t9e_link", THREE);
+    const player = playerAt(run, 0);
+    const view = player.page;
+    await pickViaApi(upstreamOfFirst(run).page, run.draftId);
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).toBeNull();
+    const packReads = watchRequests(view, run.draftId, "GET", "/pack");
+    await installClock(view);
+
+    await openPick(view, run.draftId);
+    await expect(headerText(view, 1, 1)).toBeVisible();
+    await expect(gridItems(view)).toHaveCount(5);
+    await expectBarAt(view, 15);
+    await expect(nextPackButton(view)).toHaveCount(0);
+    expect(packReads.requests.length).toBeGreaterThan(0);
+    expect(
+      searchOf(at(packReads.requests, 0)),
+      "the link opens the pack: no peek",
+    ).toBe("");
+    expect(await seatDeadline(view, run.draftId, player.seatNo)).not.toBeNull();
   });
 });
 

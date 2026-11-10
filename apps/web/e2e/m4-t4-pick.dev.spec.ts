@@ -222,6 +222,15 @@ async function currentName(page: Page): Promise<string> {
   return alt;
 }
 
+// The next GET /pack of the page, with or without a query.
+function packRead(page: Page, draftId: string): Promise<Request> {
+  return page.waitForRequest(
+    (request) =>
+      request.method() === "GET" &&
+      pathnameOf(request.url()) === `/api/drafts/${draftId}/pack`,
+  );
+}
+
 function picksRequest(page: Page, draftId: string): Promise<Request> {
   return page.waitForRequest(
     (request) =>
@@ -690,7 +699,7 @@ test.describe("M4-T4 after the confirm", () => {
     });
   });
 
-  test("M4-T4-AC4: after the confirm with an empty queue the screen waits, and shows the next pack back in the foreground", async ({
+  test("M4-T4-AC4 M10-T9-AC30: after the confirm with an empty queue the screen waits; back in the foreground, with a pack in the queue, it shows «Apri il prossimo pacchetto», which opens the next pack", async ({
     page,
     openContext,
   }) => {
@@ -721,10 +730,24 @@ test.describe("M4-T4 after the confirm", () => {
       fullPage: true,
     });
 
-    // The upstream seat picks; the page shows the pack when it comes back,
-    // in the overview with nothing selected.
+    // The upstream seat picks; back in the foreground the page reads with
+    // peek and shows the button, not the cards (D-076, M10-T9-AC30).
     await pickViaApi(upstreamOfFirst(run).page, run.draftId);
+    const foregroundRead = packRead(view, run.draftId);
     await returnToForeground(view);
+    expect(new URL((await foregroundRead).url()).search).toBe("?peek=1");
+    await expect(
+      view.getByText(NEXT_PACK_TEXT_ONE, { exact: true }),
+    ).toBeVisible();
+    await expect(visibleCardImages(view)).toHaveCount(0);
+    await expect(gridItems(view)).toHaveCount(0);
+    await expect(view.getByText(WAITING_TEXT)).toHaveCount(0);
+    await expect(view.getByRole("alert")).toHaveCount(0);
+
+    // The tap opens pick 2, in the overview with nothing selected.
+    const tapRead = packRead(view, run.draftId);
+    await button(view, NEXT_PACK_BUTTON).click();
+    expect(new URL((await tapRead).url()).search).toBe("");
     await expect(headerText(view, 1, 2)).toBeVisible();
     await expectOverview(view, 4);
     await expectGridSelection(view, []);
@@ -736,7 +759,7 @@ test.describe("M4-T4 after the confirm", () => {
 // ---- AC5 ------------------------------------------------------------------
 
 test.describe("M4-T4 stale pick", () => {
-  test("M4-T4-AC5: a 409 answer reloads the pack without showing an error", async ({
+  test("M4-T4-AC5 M10-T9-AC30: a 409 answer reloads the pack without showing an error; the next pack waits behind «Apri il prossimo pacchetto»", async ({
     page,
     openContext,
   }) => {
@@ -790,7 +813,19 @@ test.describe("M4-T4 stale pick", () => {
     );
     await confirmButton(tabA).click();
     expect((await stale).status()).toBe(409);
-    expect((await reloaded).status()).toBe(200);
+    const reload = await reloaded;
+    expect(reload.status()).toBe(200);
+    // D-076 (M10-T9-AC30): the reload reads with peek; pick 2 is not open
+    // yet, so it waits behind its button, with no cards and no error.
+    expect(new URL(reload.url()).search).toBe("?peek=1");
+    await expect(
+      tabA.getByText(NEXT_PACK_TEXT_ONE, { exact: true }),
+    ).toBeVisible();
+    await expect(visibleCardImages(tabA)).toHaveCount(0);
+    await expect(gridItems(tabA)).toHaveCount(0);
+    await expect(tabA.getByRole("alert")).toHaveCount(0);
+    await expect(tabA.getByText(/errore/i)).toHaveCount(0);
+    await button(tabA, NEXT_PACK_BUTTON).click();
 
     // The new pack, in the overview, nothing selected, no error.
     await expect(headerText(tabA, 1, 2)).toBeVisible();

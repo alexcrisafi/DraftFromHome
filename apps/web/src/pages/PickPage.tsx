@@ -7,12 +7,13 @@
 // with the focus on that card. The player selects exactly n = picks_per_pass
 // cards and confirms; «Conferma» stays at the bottom of the screen in both
 // views. A 409 reloads the pack
-// silently. The page reloads the pack every 30 seconds and back in the
-// foreground. «Le mie carte (N)» opens the cards picked so far over the pack
+// silently. The page checks the pack every 30 seconds and back in the
+// foreground with GET /pack?peek=1, which never opens a pack (D-076). «Le mie carte (N)» opens the cards picked so far over the pack
 // (D-049). M10-T9 (D-059): the pack in hand has a 15-minute timer, shown by
 // a burning bar. At zero the page sends the complete selection (A-061) or
 // asks for an autopick. After a pick the next pack opens only with «Apri il
-// prossimo pacchetto».
+// prossimo pacchetto». Only the page entry and that tap open a pack (D-076,
+// M10-T9-AC25); a pack that arrives meanwhile waits behind the same button.
 import {
   useCallback,
   useEffect,
@@ -27,6 +28,7 @@ import {
   getDraft,
   getPack,
   isApiError,
+  peekPack,
   postAutopick,
   postPick,
   type PackResponse,
@@ -57,7 +59,9 @@ type Screen =
   // `startedAt`: performance.now() when the answer came (M10-T9-AC23).
   | { kind: "pack"; body: PackBody; startedAt: number }
   // After a pick or an autopick: `queued` packs wait behind a button.
-  | { kind: "picked"; queued: number; autopicked: boolean }
+  // `peeked`: found by a peek, not after the user's own pick; the poll
+  // goes on then (it was running), and still never opens the pack.
+  | { kind: "picked"; queued: number; autopicked: boolean; peeked?: true }
   // `note`: the autopick text, kept when the last pick left nothing to open.
   | { kind: "waiting"; note: string | null }
   | { kind: "done" }
@@ -182,47 +186,64 @@ function PickScreen({ draftId }: { draftId: string }) {
     );
   }, []);
 
-  const load = useCallback(() => {
-    const current = ++ticket.current;
-    getPack(draftId).then(
-      (body) => {
-        if (ticket.current !== current) {
-          return;
-        }
-        if (body.pack === null) {
-          if (body.picked !== undefined) {
-            // The pack was expired: the server picked for the player.
-            showPicked(body);
+  // `peek`: read only (poll, foreground, reload); without it the answer may
+  // open the head pack (page entry, «Apri il prossimo pacchetto»).
+  const load = useCallback(
+    (peek: boolean) => {
+      const current = ++ticket.current;
+      (peek ? peekPack : getPack)(draftId).then(
+        (body) => {
+          if (ticket.current !== current) {
             return;
           }
-          showNoPack(current);
-          return;
-        }
-        setScreen({ kind: "pack", body, startedAt: performance.now() });
-      },
-      (reason: unknown) => {
-        if (ticket.current !== current || handleError(reason)) {
-          return;
-        }
-        // A failed poll keeps what is on screen.
-        setScreen((previous) =>
-          previous.kind === "loading" ? { kind: "error" } : previous,
-        );
-      },
-    );
-  }, [draftId, handleError, showNoPack, showPicked]);
+          if (body.pack === null) {
+            if (body.picked !== undefined) {
+              // The pack was expired: the server picked for the player.
+              showPicked(body);
+              return;
+            }
+            if (body.queued !== undefined && body.queued > 0) {
+              // A pack waits: it opens only with a tap (D-076).
+              setScreen({
+                kind: "picked",
+                queued: body.queued,
+                autopicked: false,
+                peeked: true,
+              });
+              return;
+            }
+            showNoPack(current);
+            return;
+          }
+          setScreen({ kind: "pack", body, startedAt: performance.now() });
+        },
+        (reason: unknown) => {
+          if (ticket.current !== current || handleError(reason)) {
+            return;
+          }
+          // A failed poll keeps what is on screen.
+          setScreen((previous) =>
+            previous.kind === "loading" ? { kind: "error" } : previous,
+          );
+        },
+      );
+    },
+    [draftId, handleError, showNoPack, showPicked],
+  );
 
   useEffect(() => {
-    load();
+    load(false);
   }, [load]);
 
   const final =
     screen.kind === "done" ||
     screen.kind === "not_found" ||
     screen.kind === "not_player";
-  // No poll opens the next pack behind the user's back (D-059).
-  const nextPackWaits = screen.kind === "picked" && screen.queued > 0;
-  usePolling(load, POLL_INTERVAL_MS, !final && !nextPackWaits);
+  // After a pick the poll stops behind the button (D-059); no poll ever
+  // opens a pack (D-076).
+  const nextPackWaits =
+    screen.kind === "picked" && screen.queued > 0 && !screen.peeked;
+  usePolling(() => load(true), POLL_INTERVAL_MS, !final && !nextPackWaits);
 
   switch (screen.kind) {
     case "loading":
@@ -269,7 +290,7 @@ function PickScreen({ draftId }: { draftId: string }) {
             <button
               type="button"
               className="button button-primary"
-              onClick={load}
+              onClick={() => load(false)}
             >
               Apri il prossimo pacchetto
             </button>
@@ -289,7 +310,7 @@ function PickScreen({ draftId }: { draftId: string }) {
           startedAt={screen.startedAt}
           onPicked={showPicked}
           onRealign={realign}
-          onReload={load}
+          onReload={() => load(true)}
           onError={handleError}
         />
       );

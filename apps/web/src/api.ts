@@ -434,7 +434,8 @@ export type PackCard = {
 // GET /api/drafts/:id/pack and POST /api/drafts/:id/picks (D-040). `pickNo`
 // counts decisions (A-011).
 export type PackResponse =
-  | { pack: null; picked?: undefined }
+  // `queued`: only on a peek answer (D-076), the packs waiting in the queue.
+  | { pack: null; picked?: undefined; queued?: number }
   // An expired pack was autopicked by GET /pack: answers like a pick.
   | PickedResponse
   | {
@@ -475,6 +476,14 @@ export type PickInput = { seatPickNo: number; cardIdxs: number[] };
 
 export function getPack(draftId: string): Promise<PackResponse> {
   return request<PackResponse>("GET", `/api/drafts/${segment(draftId)}/pack`);
+}
+
+// GET /pack?peek=1 (D-076): reads without opening a pack or autopicking.
+export function peekPack(draftId: string): Promise<PackResponse> {
+  return request<PackResponse>(
+    "GET",
+    `/api/drafts/${segment(draftId)}/pack?peek=1`,
+  );
 }
 
 export function postPick(

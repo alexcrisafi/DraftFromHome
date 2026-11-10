@@ -8,6 +8,7 @@ import {
   packView,
   replay,
   tableView,
+  type DraftState,
 } from "@mtg-draft/engine";
 import { DRAFT_CONFIG_LIMITS } from "@mtg-draft/shared";
 import { Hono, type Context } from "hono";
@@ -18,7 +19,12 @@ import { runAutopick, type AutopickResult } from "../drafts/autopick";
 import { engineErrorResponse } from "../drafts/engine-http";
 import { commitPick } from "../drafts/picks-store";
 import { loadPlay, pickedBody, seatPackBody } from "../drafts/play";
-import { listOpenTimers, openPack, timerOf } from "../drafts/timer-store";
+import {
+  listOpenTimers,
+  openPack,
+  readTimer,
+  timerOf,
+} from "../drafts/timer-store";
 import { guardStartedDraft, requireSeat } from "../drafts/guard";
 import { newMatchRows } from "../matches/schedule";
 import { autopickNotices, committedPickNotices } from "../notify/draft-events";
@@ -135,9 +141,18 @@ async function packResponse(
   }
   const { draft, players } = guarded;
   const seatNo = requireSeat(guarded.seatNo);
+  // peek is exactly "1" or absent (D-076); anything else is a bad request.
+  const peekValues = c.req.queries("peek");
+  const peeking = peekValues !== undefined;
+  if (peeking && (peekValues.length !== 1 || peekValues[0] !== "1")) {
+    return c.json({ error: "invalid_request" }, 400);
+  }
   const state = replay(await loadPlay(c.env.DB, draft));
   if (!state.ok) {
     return engineErrorResponse(c, state.error);
+  }
+  if (peeking) {
+    return peekResponse(c, draft.id, state.value, seatNo);
   }
   // Only a head pack is opened; without one nothing is written (D-059).
   const view = packView(state.value, seatNo);
@@ -174,6 +189,37 @@ async function packResponse(
   return c.json(
     await seatPackBody(c.env.DB, draft.id, state.value, seatNo, timer, now),
   );
+}
+
+// GET /pack?peek=1 (D-076): never writes. A head pack open and running is
+// the plain body; otherwise {pack: null, queued} with the packs waiting
+// (an expired or unopened head pack counts).
+async function peekResponse(
+  c: UserContext,
+  draftId: string,
+  state: DraftState,
+  seatNo: number,
+): Promise<Response> {
+  const view = packView(state, seatNo);
+  if (!view.ok) {
+    return engineErrorResponse(c, view.error);
+  }
+  const now = Date.now();
+  if (view.value.pack !== null) {
+    const timer = await readTimer(
+      c.env.DB,
+      draftId,
+      seatNo,
+      view.value.seatPickNo,
+      now,
+    );
+    if (timer.state === "running") {
+      return c.json(
+        await seatPackBody(c.env.DB, draftId, state, seatNo, timer, now),
+      );
+    }
+  }
+  return c.json({ pack: null, queued: state.seats[seatNo]?.queue.length ?? 0 });
 }
 
 // POST /drafts/:id/autopick (M10-T9-AC12).

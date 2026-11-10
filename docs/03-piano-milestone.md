@@ -355,12 +355,12 @@ Design: Requisiti > Schermata del pick; Import del cubo > Immagini. Dipende da: 
 - M4-T4-AC2: nella vista a carta singola la X «Chiudi la carta» (D-073, M10-T15-AC16) riporta alla griglia senza cambiare la selezione.
 - M4-T4-AC3: con pick 2 si selezionano esattamente 2 carte prima di confermare, con un tocco nella griglia o con «Seleziona»; una terza prende il posto della prima (A-053). Il pulsante di conferma è disattivato con un numero sbagliato.
 - M4-T4-AC4: dopo la conferma, la schermata mostra il pacchetto successivo, nella vista d'insieme e senza selezione, o lo stato «in attesa». Con M10-T9 (D-059) il pacchetto successivo si apre con «Apri il prossimo pacchetto» (M10-T9-AC25).
-- M4-T4-AC5: una risposta 409 ricarica il pacchetto senza mostrare errori all'utente.
+- M4-T4-AC5: una risposta 409 ricarica il pacchetto senza mostrare errori all'utente. Con D-076, se nella coda c'è un pacchetto non ancora aperto, la pagina mostra «Apri il prossimo pacchetto» (M10-T9-AC30).
 - M4-T4-AC6: le immagini vengono solo da `cards.scryfall.io`, senza tagli né sovrapposizioni (D-024).
 - M4-T4-AC7: nella schermata del pick un pulsante «Le mie carte (N)» mostra quante carte sono state scelte finora e le apre, ordinate per colore e costo come il pool (A-023, D-049).
 - M4-T4-AC8: le carte scelte si vedono in griglia di immagini, con le stesse regole di M4-T4-AC6 (carta di testo se manca l'immagine); un interruttore passa a una lista compatta con nome e costo (con i simboli di mana, D-071, M10-T17-AC3) e ritorno. A 390×844 nessuno scroll orizzontale.
 - M4-T4-AC9: chiudendo le carte scelte (la X «Chiudi le mie carte» o Esc, D-073) si torna alla stessa vista (d'insieme o carta singola), con la stessa carta e la stessa selezione. Nessun pick inviato.
-- M4-T4-AC10: la schermata del pick si apre sempre sulla vista d'insieme: tutte le carte del pacchetto in griglia, nessuna selezione. Vale anche per il pacchetto successivo e dopo una risposta 409 (D-053).
+- M4-T4-AC10: la schermata del pick si apre sempre sulla vista d'insieme: tutte le carte del pacchetto in griglia, nessuna selezione. Vale anche per il pacchetto successivo e dopo una risposta 409 (D-053). Con D-076 il pacchetto successivo si mostra dopo il tocco su «Apri il prossimo pacchetto» (M10-T9-AC30).
 - M4-T4-AC11: dopo «Seleziona» si torna subito alla vista d'insieme; lo stesso dopo «Deseleziona», che toglie la selezione (D-053, D-061).
 - M4-T4-AC12: nella vista d'insieme la carta selezionata ha un contorno dello stesso viola di oggi (`--color-primary`), con qualche pixel di spazio bianco tra carta e contorno. Le carte non selezionate non hanno contorno. Con pick 2 i contorni di due carte vicine non si toccano (D-053).
 - M4-T4-AC13: «Conferma» resta visibile in basso in entrambe le viste. A 390×844, con un pacchetto da 16 carte, è nello schermo e non coperto in cima alla griglia, in fondo alla griglia e nella vista a carta singola. Nella vista a carta singola anche «Seleziona» e la X «Chiudi la carta» non sono coperti. Nessuno scroll orizzontale (D-053).
@@ -726,6 +726,7 @@ Parte d: barra e pagina del pick
 - M10-T9-AC27: a 390×844 non c'è scroll orizzontale. «Conferma» resta visibile e scoperto in tutte e due le viste (M4-T4-AC13), anche con la barra. Lo stato «in attesa» non ha la barra.
 - M10-T9-AC28: `GET /table` dà, per ogni sedia con il pacchetto aperto, la scadenza (mai le carte). Il dettaglio della sedia aggiunge «X min rimasti per scegliere» (D-060).
 - M10-T9-AC29 (manuale): sul suo telefono Alex controlla che la barra «bruci» in modo visibile e che il colore ambra vada bene.
+- M10-T9-AC30 (D-076): nessun pacchetto si apre senza un tocco. Dopo un 409 `stale_pick` e sulla schermata «in attesa», quando nella coda c'è un pacchetto la pagina mostra «Hai un altro pacchetto (N in coda).» con «Apri il prossimo pacchetto», senza carte e senza barra; il server non registra l'apertura (`open_pick_no` resta vuoto) finché non c'è il tocco. Il controllo ogni 30 s non apre pacchetti. Entrare con un link apre il pacchetto in testa (AC25). Cambia AC24 per `stale_pick`.
 
 
 ### M10-T10 Testo dell'attesa sulle sedie

@@ -547,7 +547,7 @@ test.describe("D-053 the pick screen opens on the overview", () => {
     });
   });
 
-  test("M4-T4-AC10: after a 409 the pick screen shows the overview of the current pack with nothing selected", async ({
+  test("M4-T4-AC10 M10-T9-AC30: after a 409 the next pack waits behind «Apri il prossimo pacchetto»; the tap shows its overview with nothing selected", async ({
     page,
     openContext,
   }) => {
@@ -584,6 +584,18 @@ test.describe("D-053 the pick screen opens on the overview", () => {
     const stale = picksResponse(tabA, run.draftId);
     await confirmButton(tabA).click();
     expect((await stale).status()).toBe(409);
+
+    // D-076 (M10-T9-AC30): pick 2 is not open yet, so the reload shows its
+    // button: no grid, no single view, no error.
+    const nextPack = button(tabA, "Apri il prossimo pacchetto");
+    await expect(nextPack).toBeVisible();
+    await expect(
+      tabA.getByText("Hai un altro pacchetto (1 in coda).", { exact: true }),
+    ).toBeVisible();
+    await expect(tabA.locator("main button[data-selected]")).toHaveCount(0);
+    await expect(tabA.getByTestId("card-frame")).toHaveCount(0);
+    await expect(tabA.getByRole("alert")).toHaveCount(0);
+    await nextPack.click();
 
     // The reloaded pack: the overview, nothing selected.
     await expect(headerText(tabA, 1, 2)).toBeVisible();

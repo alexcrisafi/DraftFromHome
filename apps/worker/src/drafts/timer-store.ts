@@ -59,6 +59,26 @@ export async function openPack(
   return timerOf(row.open_pick_no, row.opened_at, seatPickNo, now);
 }
 
+// Reads the timer of the pack `seatPickNo` without writing (GET /pack?peek=1).
+export async function readTimer(
+  db: D1Database,
+  draftId: string,
+  seatNo: number,
+  seatPickNo: number,
+  now: number,
+): Promise<PackTimer> {
+  const row = await db
+    .prepare(
+      `SELECT open_pick_no, opened_at FROM draft_players
+       WHERE draft_id = ?1 AND seat_no = ?2`,
+    )
+    .bind(draftId, seatNo)
+    .first<TimerRow>();
+  return row === null
+    ? { state: "closed" }
+    : timerOf(row.open_pick_no, row.opened_at, seatPickNo, now);
+}
+
 // The open timers of a draft by seat: open_pick_no and opened_at of every
 // seat that has them (GET /table, M10-T9-AC28).
 export async function listOpenTimers(
