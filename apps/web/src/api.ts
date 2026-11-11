@@ -278,11 +278,24 @@ export function putGroupWebhook(
   });
 }
 
-export function joinInvite(token: string): Promise<{ groupId: string }> {
-  return request<{ groupId: string }>(
-    "POST",
-    `/api/invites/${segment(token)}/join`,
-  );
+export function createDraftInvite(draftId: string): Promise<Invite> {
+  return request<Invite>("POST", `/api/drafts/${segment(draftId)}/invites`);
+}
+
+export type InviteInfo = {
+  groupId: string;
+  draftId: string | null;
+  member: boolean;
+};
+
+export function getInvite(token: string): Promise<InviteInfo> {
+  return request<InviteInfo>("GET", `/api/invites/${segment(token)}`);
+}
+
+export type JoinResult = { groupId: string; draftId: string | null };
+
+export function joinInvite(token: string): Promise<JoinResult> {
+  return request<JoinResult>("POST", `/api/invites/${segment(token)}/join`);
 }
 
 export function logout(): Promise<void> {

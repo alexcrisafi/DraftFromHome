@@ -3,10 +3,11 @@
 // member (the admin too: the admin plays exactly when they joined) and, for
 // the admin only, «Avvia draft». The players are the joined members, 2 to 8.
 // The server decides: after a 409 the page loads again.
-import { PLAYER_LIMITS, cubeCheckFor } from "@mtg-draft/shared";
-import { useState } from "react";
+import { PLAYER_LIMITS, cubeCheckFor, draftTitle } from "@mtg-draft/shared";
+import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
+  createDraftInvite,
   joinDraft,
   leaveDraft,
   startDraft,
@@ -16,6 +17,7 @@ import {
 } from "../api";
 import { displayName } from "../names";
 import { useExpireOnUnauthorized } from "../session";
+import { shareOrCopy } from "../share-link";
 import { Avatar } from "./Avatar";
 
 const LIMITS_TEXT = `(min ${PLAYER_LIMITS.min}, max ${PLAYER_LIMITS.max})`;
@@ -96,7 +98,48 @@ export function LobbyPanel({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [invite, setInvite] = useState<"idle" | "busy" | "failed">("idle");
+  const [copy, setCopy] = useState<"idle" | "copied" | "manual">("idle");
+  const manualUrl = useRef<HTMLInputElement>(null);
+  const [manualLink, setManualLink] = useState<string | null>(null);
   const expireOn401 = useExpireOnUnauthorized();
+
+  useEffect(() => {
+    if (manualLink !== null) {
+      manualUrl.current?.select();
+    }
+  }, [manualLink]);
+
+  // «Invita al draft»: one tap creates the invite, then share or copy.
+  function onInvite(): void {
+    setInvite("busy");
+    setCopy("idle");
+    setManualLink(null);
+    createDraftInvite(draft.id).then(
+      ({ url }) => {
+        setInvite("idle");
+        const title = draftTitle(draft.name, draft.cube.name) ?? "Nuovo draft";
+        void shareOrCopy({
+          title: "DraftFromHome",
+          text: `Entra nel draft ${title}`,
+          url,
+        }).then((result) => {
+          if (result === "copied") {
+            setCopy("copied");
+          } else if (result === "copy-failed") {
+            setManualLink(url);
+            setCopy("manual");
+          }
+        });
+      },
+      (reason: unknown) => {
+        if (expireOn401(reason)) {
+          return;
+        }
+        setInvite("failed");
+      },
+    );
+  }
 
   if (players === null) {
     return (
@@ -181,6 +224,33 @@ export function LobbyPanel({
           </button>
           {full && <p className="muted">Il draft è al completo.</p>}
         </>
+      )}
+      <button
+        className="button"
+        type="button"
+        disabled={invite === "busy"}
+        onClick={onInvite}
+      >
+        Invita al draft
+      </button>
+      {manualLink !== null && (
+        <input
+          ref={manualUrl}
+          className="invite-url"
+          value={manualLink}
+          readOnly
+          aria-label="Link d'invito"
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      )}
+      <p role="status" className="status">
+        {copy === "copied" && "Link copiato"}
+        {copy === "manual" && "Copia il link a mano: è già selezionato."}
+      </p>
+      {invite === "failed" && (
+        <p role="alert" className="error">
+          Non è stato possibile creare il link. Riprova.
+        </p>
       )}
       {isAdmin && (
         <div className="stack lobby-start">

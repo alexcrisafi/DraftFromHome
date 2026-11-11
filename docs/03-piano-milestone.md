@@ -936,6 +936,15 @@ D-091 (supera D-056, D-066 e i task del menu M10-T3, M10-T15 per le parti sul me
 - M10-T33-AC4: in home, «I tuoi playgroup» finisce con «+ Crea playgroup» verso `/gruppi/nuovo`; sparisce il testo «crealo dal menu». Senza playgroup resta «+ Crea playgroup».
 - M10-T33-AC5: le pagine tengono i loro link indietro (tavolo, playgroup); a 390×844 l'intestazione non ha scroll orizzontale anche con un nome lungo.
 
+### M10-T37 «Invita al draft»
+
+D-095. Dipende da: M2-T3 (inviti), M4-T6 (lobby). Test: int, e2e.
+
+- M10-T37-AC1: nella lobby del draft (stato `lobby`) ogni membro vede «Invita al draft». Il tocco crea un invito al playgroup legato al draft (`group_invites.draft_id`, stessa scadenza e revoca degli altri inviti) e apre la condivisione del telefono o copia il link, come «Invita amici».
+- M10-T37-AC2: chi apre il link e non è membro entra nel playgroup con «Unisciti al playgroup» come oggi, poi l'app va dritta alla lobby del draft (`/d/:id`), dove vede «Partecipa». Chi è già membro va subito al draft.
+- M10-T37-AC3: se il draft non esiste più o non è più in lobby, l'invito porta comunque nel playgroup e poi alla pagina del draft o del playgroup, senza errori. Un invito scaduto o revocato si comporta come oggi.
+- M10-T37-AC4: `/d/:id` resta privato: chi non è membro riceve ancora 404. Un invito legato a un draft non dà accesso a draft di altri gruppi.
+
 ### M10-T14 Nome del draft
 
 Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messaggi nel canale; DEV-016. Dipende da: M3-T2, M10-T1, M10-T3, M10-T8. Test: unit, int, e2e.

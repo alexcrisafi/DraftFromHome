@@ -1,9 +1,9 @@
 // Invite page /invite/:token: login first, then «Unisciti al playgroup»
 // (M2-T5).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { HomeBackLink } from "../components/BackLink";
-import { isApiError, joinInvite, type User } from "../api";
+import { getInvite, isApiError, joinInvite, type User } from "../api";
 import { LoginGate } from "../components/LoginGate";
 import { useExpireOnUnauthorized } from "../session";
 
@@ -34,13 +34,43 @@ function JoinPanel({ token }: { token: string }) {
   const [, navigate] = useLocation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<JoinError>(null);
+  const [checked, setChecked] = useState(false);
+  // The check already found the invite invalid: say so, keep the button.
+  const [invalidSeen, setInvalidSeen] = useState(false);
   const expireOn401 = useExpireOnUnauthorized();
+
+  // A member goes straight to the draft of the invite, if it has one. Any
+  // failure leaves the button: joining is still safe (M10-T37).
+  useEffect(() => {
+    let active = true;
+    getInvite(token).then(
+      (info) => {
+        if (active && info.member && info.draftId !== null) {
+          navigate(`/d/${info.draftId}`, { replace: true });
+        } else if (active) {
+          setChecked(true);
+        }
+      },
+      (reason: unknown) => {
+        if (active && !expireOn401(reason)) {
+          setInvalidSeen(isApiError(reason, 404));
+          setChecked(true);
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [token, navigate, expireOn401]);
 
   function onJoin(): void {
     setBusy(true);
     setError(null);
     joinInvite(token).then(
-      ({ groupId }) => navigate(`/g/${groupId}`, { replace: true }),
+      ({ groupId, draftId }) =>
+        navigate(draftId === null ? `/g/${groupId}` : `/d/${draftId}`, {
+          replace: true,
+        }),
       (reason: unknown) => {
         setBusy(false);
         if (!expireOn401(reason)) {
@@ -55,7 +85,7 @@ function JoinPanel({ token }: { token: string }) {
       <HomeBackLink />
       <h1>{TITLE}</h1>
       <p>Ti hanno invitato in un playgroup.</p>
-      {error !== "invalid" && (
+      {checked && error !== "invalid" && (
         <button
           className="button button-primary"
           type="button"
@@ -65,7 +95,7 @@ function JoinPanel({ token }: { token: string }) {
           Unisciti al playgroup
         </button>
       )}
-      {error === "invalid" && (
+      {(error === "invalid" || invalidSeen) && (
         <>
           <p role="alert" className="error">
             Invito non valido o scaduto. Chiedi un nuovo link a chi ti ha

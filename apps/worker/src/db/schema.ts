@@ -6,6 +6,7 @@
 // except picks.id; timestamps are INTEGER epoch milliseconds; JSON is TEXT.
 import { sql } from "drizzle-orm";
 import {
+  type AnySQLiteColumn,
   check,
   index,
   integer,
@@ -83,6 +84,10 @@ export const groupInvites = sqliteTable("group_invites", {
     .references(() => users.id),
   expiresAt: integer("expires_at").notNull(),
   revokedAt: integer("revoked_at"),
+  // Draft the invite leads to (M10-T37); NULL for plain group invites.
+  draftId: text("draft_id").references((): AnySQLiteColumn => drafts.id, {
+    onDelete: "set null",
+  }),
 });
 
 export const drafts = sqliteTable(

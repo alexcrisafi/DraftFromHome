@@ -4,7 +4,13 @@ import { discordAvatarUrl } from "@mtg-draft/shared";
 import { and, asc, eq, gt, isNull, ne } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { INVITE_LIFETIME_MS } from "../config";
-import { groupInvites, groupMembers, groups, users } from "../db/schema";
+import {
+  drafts,
+  groupInvites,
+  groupMembers,
+  groups,
+  users,
+} from "../db/schema";
 import { hashToken, randomToken } from "../auth/tokens";
 import { listGroupDrafts, type DraftSummary } from "../drafts/store";
 
@@ -266,23 +272,32 @@ export async function createInvite(
   groupId: string,
   createdBy: string,
   now: number = Date.now(),
+  draftId: string | null = null,
 ): Promise<NewInvite> {
   const token = randomToken();
   const expiresAt = now + INVITE_LIFETIME_MS;
   await drizzle(db)
     .insert(groupInvites)
-    .values({ token: await hashToken(token), groupId, createdBy, expiresAt });
+    .values({
+      token: await hashToken(token),
+      groupId,
+      createdBy,
+      expiresAt,
+      draftId,
+    });
   return { token, expiresAt };
 }
 
-// The group of an invite that is neither revoked nor expired.
+// The group of an invite that is neither revoked nor expired, and its draft
+// when that draft still exists in the same group (else null).
 export async function findActiveInvite(
   db: D1Database,
   rawToken: string,
   now: number = Date.now(),
-): Promise<{ groupId: string } | undefined> {
-  const [row] = await drizzle(db)
-    .select({ groupId: groupInvites.groupId })
+): Promise<{ groupId: string; draftId: string | null } | undefined> {
+  const orm = drizzle(db);
+  const [row] = await orm
+    .select({ groupId: groupInvites.groupId, draftId: groupInvites.draftId })
     .from(groupInvites)
     .where(
       and(
@@ -292,7 +307,33 @@ export async function findActiveInvite(
       ),
     )
     .limit(1);
-  return row;
+  if (row === undefined) {
+    return undefined;
+  }
+  if (row.draftId === null) {
+    return { groupId: row.groupId, draftId: null };
+  }
+  const [draft] = await orm
+    .select({ id: drafts.id })
+    .from(drafts)
+    .where(and(eq(drafts.id, row.draftId), eq(drafts.groupId, row.groupId)))
+    .limit(1);
+  return { groupId: row.groupId, draftId: draft?.id ?? null };
+}
+
+export async function isGroupMember(
+  db: D1Database,
+  groupId: string,
+  userId: string,
+): Promise<boolean> {
+  const [row] = await drizzle(db)
+    .select({ userId: groupMembers.userId })
+    .from(groupMembers)
+    .where(
+      and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)),
+    )
+    .limit(1);
+  return row !== undefined;
 }
 
 // Adds the user to the group. A second join is a no-op.

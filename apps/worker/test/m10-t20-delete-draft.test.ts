@@ -386,13 +386,27 @@ describe("M10-T20 DELETE /api/drafts/:id: data", () => {
   });
 
   it("M10-T20-AC3: every table with a draft_id column is in DRAFT_CHILD_TABLES", async () => {
+    // Since M10-T37 (D-095) group_invites has a draft_id too: its rows are
+    // not deleted but nulled (DRAFT_NULLED_TABLES), so the invite still
+    // brings people into the playgroup.
     const mod = (await import("../src/drafts/delete-store")) as {
       DRAFT_CHILD_TABLES?: unknown;
+      DRAFT_NULLED_TABLES?: unknown;
     };
     expect(
       Array.isArray(mod.DRAFT_CHILD_TABLES),
       "DRAFT_CHILD_TABLES exported by src/drafts/delete-store.ts",
     ).toBe(true);
+    expect(
+      Array.isArray(mod.DRAFT_NULLED_TABLES),
+      "DRAFT_NULLED_TABLES exported by src/drafts/delete-store.ts",
+    ).toBe(true);
+    const deleted = mod.DRAFT_CHILD_TABLES as string[];
+    const nulled = mod.DRAFT_NULLED_TABLES as string[];
+    expect(
+      deleted.filter((table) => nulled.includes(table)),
+      "a table is either deleted or nulled",
+    ).toEqual([]);
     const { results: tables } = await env.DB.prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
     ).all<{ name: string }>();
@@ -408,9 +422,7 @@ describe("M10-T20 DELETE /api/drafts/:id: data", () => {
       }
     }
     expect(withDraftId.length, "tables with draft_id found").toBeGreaterThan(0);
-    expect([...(mod.DRAFT_CHILD_TABLES as string[])].sort()).toEqual(
-      withDraftId.sort(),
-    );
+    expect([...deleted, ...nulled].sort()).toEqual(withDraftId.sort());
   });
 
   it("M10-T20-AC3: a delete that loses the race to a parallel delete gets 404 not_found and sends no message", async () => {

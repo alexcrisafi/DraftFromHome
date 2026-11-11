@@ -22,7 +22,8 @@ import {
 // - POST /api/groups/:id/invites -> 201 {token, url, expiresAt}. The token is
 //   32 random bytes in base64url; D1 stores only its SHA-256. Valid 7 days,
 //   usable by several people (A-018).
-// - POST /api/invites/:token/join -> 200 {groupId}; idempotent.
+// - POST /api/invites/:token/join -> 200 {groupId, draftId}; idempotent.
+//   draftId is null for a plain invite (M10-T37, D-095).
 // - DELETE /api/groups/:id/invites/:token -> 204 by the group owner or the
 //   invite creator; another member gets 403 {error:"forbidden"} (DEV-002).
 //
@@ -80,6 +81,7 @@ type InviteRow = {
   created_by: string;
   expires_at: number;
   revoked_at: number | null;
+  draft_id: null;
 };
 
 // ---- API ------------------------------------------------------------------
@@ -147,7 +149,8 @@ async function createInvite(
 async function joinOk(user: TestUser, token: string, groupId: string) {
   const res = await join(user, token);
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ groupId });
+  // M10-T37 (D-095): a plain invite gives draftId null.
+  expect(await res.json()).toEqual({ groupId, draftId: null });
 }
 
 // Creates a group owned by `owner` with every user of `members` joined.
@@ -466,6 +469,8 @@ describe("M2-T3 groups, members and invites", () => {
       created_by: owner.userId,
       expires_at: invite.expiresAt,
       revoked_at: null,
+      // M10-T37 (D-095): a plain invite is not linked to a draft.
+      draft_id: null,
     });
     const rows = await inviteRows(group.id);
     expect(rows).toHaveLength(2);

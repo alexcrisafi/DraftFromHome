@@ -87,3 +87,4 @@ Stati: `todo`, `doing`, `blocked`, `done`, `superato (D-xxx)` (task sostituito d
 | M10-T34 | «Partite»: una lista sola | done | c9305a2 | D-092. Una lista per turno, «Tu» in grassetto nelle proprie partite, «Classifica» in fondo. |
 | M10-T35 | Risultati e classifica su Discord | done | 3d3a5d3 | D-093, A-080. Messaggio a ogni risultato (anche corretto) con la classifica in un blocco di codice; all'ultimo «Torneo finito! Vince …». |
 | M10-T36 | Promemoria partite martedì e sabato | done | 37098e8 | D-094, A-077, DEV-022. Alle 18 di Roma, un messaggio per draft con le partite da giocare e le menzioni dei giocatori; al massimo 6 per giro (i rimasti fuori vanno per primi la volta dopo). Migrazione 0008. |
+| M10-T37 | «Invita al draft» | done | | D-095, DEV-023. Invito al playgroup legato al draft in lobby: chi entra va dritto alla lobby. Migrazione 0009. |

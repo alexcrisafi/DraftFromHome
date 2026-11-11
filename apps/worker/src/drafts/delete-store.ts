@@ -11,6 +11,10 @@ export const DRAFT_CHILD_TABLES = [
   "draft_players",
 ] as const;
 
+// Tables whose draft_id is set to NULL, not deleted: the invites keep working
+// for the playgroup (M10-T37, D-095).
+export const DRAFT_NULLED_TABLES = ["group_invites"] as const;
+
 export type DraftDeletion = {
   // False when the draft was not the admin's or a parallel delete won.
   deleted: boolean;
@@ -33,6 +37,11 @@ export async function deleteDraftBatch(
          JOIN users u ON u.id = dp.user_id WHERE dp.draft_id = ?1`,
       )
       .bind(draftId),
+    ...DRAFT_NULLED_TABLES.map((table) =>
+      db
+        .prepare(`UPDATE ${table} SET draft_id = NULL WHERE draft_id = ?1`)
+        .bind(draftId),
+    ),
     ...DRAFT_CHILD_TABLES.map((table) =>
       db.prepare(`DELETE FROM ${table} WHERE draft_id = ?1`).bind(draftId),
     ),

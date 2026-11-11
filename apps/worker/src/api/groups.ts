@@ -21,12 +21,14 @@ import {
   createInvite,
   findActiveInvite,
   findMemberGroup,
+  isGroupMember,
   groupView,
   joinGroup,
   listMemberGroups,
   renameGroup,
   revokeInvite,
 } from "../groups/store";
+import { findDraftForMember } from "../drafts/store";
 import { invalidRequest, parseJsonBody } from "./json-body";
 
 type UserContext = Context<UserEnv>;
@@ -184,6 +186,54 @@ async function postInvite(c: UserContext): Promise<Response> {
   );
 }
 
+// POST /drafts/:id/invites (M10-T37): an invite that leads to the draft.
+async function postDraftInvite(c: UserContext): Promise<Response> {
+  const draft = await findDraftForMember(
+    c.env.DB,
+    c.req.param("id") ?? "",
+    c.var.user.id,
+  );
+  if (draft === undefined) {
+    return notFound(c);
+  }
+  if (draft.status !== "lobby") {
+    return c.json({ error: "draft_not_open" }, 409);
+  }
+  const baseUrl = readAppBaseUrl(c.env);
+  if (baseUrl === undefined) {
+    throw new Error("APP_BASE_URL is missing or invalid");
+  }
+  const invite = await createInvite(
+    c.env.DB,
+    draft.groupId,
+    c.var.user.id,
+    Date.now(),
+    draft.id,
+  );
+  return c.json(
+    {
+      token: invite.token,
+      url: `${baseUrl}/invite/${invite.token}`,
+      expiresAt: invite.expiresAt,
+    },
+    201,
+  );
+}
+
+// GET /invites/:token: where the invite leads, no side effect.
+async function getInvite(c: UserContext): Promise<Response> {
+  const token = c.req.param("token") ?? "";
+  if (!RANDOM_TOKEN_PATTERN.test(token)) {
+    return notFound(c);
+  }
+  const invite = await findActiveInvite(c.env.DB, token);
+  if (invite === undefined) {
+    return notFound(c);
+  }
+  const member = await isGroupMember(c.env.DB, invite.groupId, c.var.user.id);
+  return c.json({ groupId: invite.groupId, draftId: invite.draftId, member });
+}
+
 // DELETE /groups/:id/invites/:token
 async function deleteInvite(c: UserContext): Promise<Response> {
   const token = c.req.param("token") ?? "";
@@ -219,7 +269,7 @@ async function postJoin(c: UserContext): Promise<Response> {
     return notFound(c);
   }
   await joinGroup(c.env.DB, invite.groupId, c.var.user.id);
-  return c.json({ groupId: invite.groupId });
+  return c.json({ groupId: invite.groupId, draftId: invite.draftId });
 }
 
 // Routes under /api; the session check is done by the parent router.
@@ -237,5 +287,7 @@ export function groupRoutes(
     )
     .post("/groups/:id/invites", postInvite)
     .delete("/groups/:id/invites/:token", deleteInvite)
+    .post("/drafts/:id/invites", postDraftInvite)
+    .get("/invites/:token", getInvite)
     .post("/invites/:token/join", postJoin);
 }

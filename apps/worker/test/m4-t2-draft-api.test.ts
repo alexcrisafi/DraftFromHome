@@ -1412,6 +1412,7 @@ describe("M4-T2 non-members", () => {
       { method: "GET", path: "/api/drafts/:id" },
       { method: "PATCH", path: "/api/drafts/:id", json: { adminPlays: true } },
       { method: "DELETE", path: "/api/drafts/:id" },
+      { method: "POST", path: "/api/drafts/:id/invites" },
       { method: "POST", path: "/api/drafts/:id/import", json: {} },
       { method: "POST", path: "/api/drafts/:id/join" },
       { method: "DELETE", path: "/api/drafts/:id/join" },
