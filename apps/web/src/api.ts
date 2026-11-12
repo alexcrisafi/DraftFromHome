@@ -382,6 +382,33 @@ export function leaveDraft(draftId: string): Promise<DraftPlayer[]> {
   );
 }
 
+// Admin only (M10-T38): adds a member of the playgroup; the list after.
+export function addDraftPlayer(
+  draftId: string,
+  userId: string,
+): Promise<DraftPlayer[]> {
+  return playersOf(
+    request<PlayersResponse>(
+      "POST",
+      `/api/drafts/${segment(draftId)}/players`,
+      { userId },
+    ),
+  );
+}
+
+// Admin only (M10-T38): removes a player; the list after.
+export function removeDraftPlayer(
+  draftId: string,
+  userId: string,
+): Promise<DraftPlayer[]> {
+  return playersOf(
+    request<PlayersResponse>(
+      "DELETE",
+      `/api/drafts/${segment(draftId)}/players/${segment(userId)}`,
+    ),
+  );
+}
+
 // Admin only (D-077). 204 when deleted, 404 when already gone.
 export function deleteDraft(draftId: string): Promise<void> {
   return request<void>("DELETE", `/api/drafts/${segment(draftId)}`);

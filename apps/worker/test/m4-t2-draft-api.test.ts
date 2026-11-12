@@ -1417,6 +1417,13 @@ describe("M4-T2 non-members", () => {
       { method: "POST", path: "/api/drafts/:id/join" },
       { method: "DELETE", path: "/api/drafts/:id/join" },
       { method: "GET", path: "/api/drafts/:id/players" },
+      // M10-T38 (D-096).
+      {
+        method: "POST",
+        path: "/api/drafts/:id/players",
+        json: { userId: f.member.userId },
+      },
+      { method: "DELETE", path: "/api/drafts/:id/players/:userId" },
       { method: "POST", path: "/api/drafts/:id/start" },
       { method: "GET", path: "/api/drafts/:id/table" },
       { method: "GET", path: "/api/drafts/:id/pack" },
@@ -1459,7 +1466,9 @@ describe("M4-T2 non-members", () => {
     const picksBefore = await readPickRows(env.DB, f.draftId);
     const spy = externalSpy();
     for (const endpoint of endpoints) {
-      const path = endpoint.path.replace(":id", encodeURIComponent(f.draftId));
+      const path = endpoint.path
+        .replace(":id", encodeURIComponent(f.draftId))
+        .replace(":userId", encodeURIComponent(f.member.userId));
       const res = await callApp(
         apiRequest(path, {
           method: endpoint.method,

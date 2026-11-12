@@ -945,6 +945,16 @@ D-095. Dipende da: M2-T3 (inviti), M4-T6 (lobby). Test: int, e2e.
 - M10-T37-AC3: se il draft non esiste più o non è più in lobby, l'invito porta comunque nel playgroup e poi alla pagina del draft o del playgroup, senza errori. Un invito scaduto o revocato si comporta come oggi.
 - M10-T37-AC4: `/d/:id` resta privato: chi non è membro riceve ancora 404. Un invito legato a un draft non dà accesso a draft di altri gruppi.
 
+### M10-T38 L'admin aggiunge e toglie i giocatori
+
+D-096, A-081, A-082. Dipende da: M4-T6 (lobby), M5 (messaggi nel canale). Test: unit, int, e2e.
+
+- M10-T38-AC1: `POST /api/drafts/:id/players` con `{ userId }`: solo l'admin (un membro riceve 403, un non membro 404), solo in lobby (dopo l'avvio 409 `draft_started`, in setup 409 `draft_not_open`). `userId` deve essere un membro del playgroup del draft, altrimenti 400 `invalid_request`. Con `PLAYER_LIMITS.max` già iscritti la risposta è 409 `draft_full`. Aggiungere chi è già iscritto risponde 200 e non cambia niente. La risposta è `{ players }` come `POST /join`. Lo schema è stretto.
+- M10-T38-AC2: `DELETE /api/drafts/:id/players/:userId`: solo l'admin (403 / 404 come sopra), in setup e in lobby (dopo l'avvio 409 `draft_started`). Togliere chi non è iscritto risponde 200. La risposta è `{ players }`.
+- M10-T38-AC3: nel canale del gruppo, ogni nuova iscrizione manda un messaggio. Iscrizione da solo (`POST /join`): «<@discordId> si è unito al draft "Nome"». Aggiunta dell'admin: «<@discordId> è stato aggiunto al draft "Nome"». Il nome è quello di M10-T14-AC6 (`safeName`); senza nome, «si è unito al draft» / «è stato aggiunto al draft» senza virgolette. `allowed_mentions` è `{ parse: [], users: [discordId] }`. Un'iscrizione ripetuta, un'uscita o una rimozione non mandano niente (A-081). Notte silenziosa come gli altri messaggi (A-082). Senza canale collegato niente messaggio; un errore del webhook non annulla l'iscrizione.
+- M10-T38-AC4: nella lobby l'admin vede, sotto i giocatori iscritti, gli altri membri del playgroup non iscritti, ognuno con un pulsante «+» (nome accessibile «Aggiungi <nome>»). Un tocco lo iscrive e la riga passa tra i giocatori. Ogni giocatore iscritto, tranne l'admin, ha «×» (nome accessibile «Togli <nome>»): un tocco lo toglie e la riga torna tra i non iscritti. I pulsanti sono almeno 44×44 px. Un errore mostra «Non è stato possibile aggiornare i giocatori. Riprova.» (`role="alert"`). Durante l'invio il pulsante toccato è disattivato.
+- M10-T38-AC5: chi non è admin non vede né «+» né «×» né la lista dei non iscritti; vede la lobby come oggi. A draft avviato nessuno li vede. A 390×844 nessuno scroll orizzontale.
+
 ### M10-T14 Nome del draft
 
 Design: D-064, A-064; Modello dati; API dell'app; Integrazione Discord > Messaggi nel canale; DEV-016. Dipende da: M3-T2, M10-T1, M10-T3, M10-T8. Test: unit, int, e2e.

@@ -1,15 +1,18 @@
-// Lobby of a draft (M4-T6, M10-T6; design: Motore del draft > Avvio; A-020,
+// Lobby of a draft (M4-T6, M10-T6, M10-T38; design: Motore del draft > Avvio; A-020,
 // A-046, D-041, D-050): who joined, «Partecipa» / «Ritirati» for every
 // member (the admin too: the admin plays exactly when they joined) and, for
-// the admin only, «Avvia draft». The players are the joined members, 2 to 8.
+// the admin only, «Avvia draft», «+» / «×» to add and remove players (D-096). The players are the joined members, 2 to 8.
 // The server decides: after a 409 the page loads again.
 import { PLAYER_LIMITS, cubeCheckFor, draftTitle } from "@mtg-draft/shared";
 import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
+  addDraftPlayer,
   createDraftInvite,
+  getGroup,
   joinDraft,
   leaveDraft,
+  removeDraftPlayer,
   startDraft,
   type DraftPlayer,
   type DraftView,
@@ -18,7 +21,11 @@ import {
 import { displayName } from "../names";
 import { useExpireOnUnauthorized } from "../session";
 import { shareOrCopy } from "../share-link";
+import { useLoad } from "../use-load";
 import { Avatar } from "./Avatar";
+
+const PLAYERS_ERROR_TEXT =
+  "Non è stato possibile aggiornare i giocatori. Riprova.";
 
 const LIMITS_TEXT = `(min ${PLAYER_LIMITS.min}, max ${PLAYER_LIMITS.max})`;
 
@@ -102,7 +109,14 @@ export function LobbyPanel({
   const [copy, setCopy] = useState<"idle" | "copied" | "manual">("idle");
   const manualUrl = useRef<HTMLInputElement>(null);
   const [manualLink, setManualLink] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const [playersError, setPlayersError] = useState(false);
   const expireOn401 = useExpireOnUnauthorized();
+  const isAdmin = draft.adminUserId === user.id;
+  // The playgroup members, for the admin's «Non iscritti» list (D-096).
+  const group = useLoad(isAdmin ? `group:${draft.groupId}` : null, () =>
+    getGroup(draft.groupId),
+  );
 
   useEffect(() => {
     if (manualLink !== null) {
@@ -150,7 +164,6 @@ export function LobbyPanel({
     );
   }
 
-  const isAdmin = draft.adminUserId === user.id;
   const count = players.length;
   const joined = players.some((player) => player.userId === user.id);
   // A-046: at most 8 joined.
@@ -178,6 +191,40 @@ export function LobbyPanel({
     );
   }
 
+  // «+» and «×»: the tapped button is off while its request runs.
+  function change(
+    userId: string,
+    call: (draftId: string, userId: string) => Promise<DraftPlayer[]>,
+  ): void {
+    setPending(userId);
+    setPlayersError(false);
+    call(draft.id, userId).then(
+      (next) => {
+        setPending(null);
+        onPlayers(next);
+      },
+      (reason: unknown) => {
+        setPending(null);
+        if (expireOn401(reason)) {
+          return;
+        }
+        setPlayersError(true);
+        if (reason instanceof ApiError && reason.status === 409) {
+          onChanged();
+        }
+      },
+    );
+  }
+
+  const notJoined =
+    group.status === "ok"
+      ? group.data.members.filter(
+          (member) =>
+            member.userId !== user.id &&
+            !players.some((player) => player.userId === member.userId),
+        )
+      : [];
+
   return (
     <section className="stack">
       <h2>Iscritti</h2>
@@ -185,7 +232,7 @@ export function LobbyPanel({
       {count === 0 ? (
         <p className="muted">Ancora nessun iscritto.</p>
       ) : (
-        <ul className="list">
+        <ul className="list" aria-label="Iscritti">
           {players.map((player) => {
             const name = displayName(player);
             return (
@@ -198,10 +245,52 @@ export function LobbyPanel({
                 {player.userId === draft.adminUserId && (
                   <span className="badge">admin</span>
                 )}
+                {isAdmin && player.userId !== user.id && (
+                  <button
+                    className="button button-small"
+                    type="button"
+                    aria-label={`Togli ${name}`}
+                    disabled={pending === player.userId}
+                    onClick={() => change(player.userId, removeDraftPlayer)}
+                  >
+                    ×
+                  </button>
+                )}
               </li>
             );
           })}
         </ul>
+      )}
+      {isAdmin && notJoined.length > 0 && (
+        <ul className="list" aria-label="Non iscritti">
+          {notJoined.map((member) => {
+            const name = displayName(member);
+            return (
+              <li key={member.userId} className="member">
+                <Avatar name={name} url={member.avatarUrl} />
+                <span className="member-names">
+                  <span className="list-title">{name}</span>
+                </span>
+                <button
+                  className="button button-small"
+                  type="button"
+                  aria-label={`Aggiungi ${name}`}
+                  disabled={
+                    pending === member.userId || count >= PLAYER_LIMITS.max
+                  }
+                  onClick={() => change(member.userId, addDraftPlayer)}
+                >
+                  +
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {playersError && (
+        <p role="alert" className="error">
+          {PLAYERS_ERROR_TEXT}
+        </p>
       )}
       {joined ? (
         <button

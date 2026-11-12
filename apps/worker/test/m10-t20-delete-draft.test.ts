@@ -467,6 +467,19 @@ describe("M10-T20 DELETE /api/drafts/:id: data", () => {
       { method: "GET", path: draftPath(id, "/players") },
       { method: "POST", path: draftPath(id, "/join") },
       { method: "DELETE", path: draftPath(id, "/join") },
+      // M10-T38 (D-096).
+      {
+        method: "POST",
+        path: draftPath(id, "/players"),
+        json: { userId: at(f.players, 1).userId },
+      },
+      {
+        method: "DELETE",
+        path: draftPath(
+          id,
+          `/players/${encodeURIComponent(at(f.players, 1).userId)}`,
+        ),
+      },
       { method: "POST", path: draftPath(id, "/start") },
       { method: "GET", path: draftPath(id, "/table") },
       { method: "GET", path: draftPath(id, "/pack") },

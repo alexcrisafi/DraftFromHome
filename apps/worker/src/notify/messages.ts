@@ -222,6 +222,36 @@ export function buildRegistrationsOpenMessage(
   );
 }
 
+// " "Name"", or "" for a draft without a name (M10-T38).
+function quotedName(draft: MsgDraft): string {
+  return draft.name === null || draft.name.trim() === ""
+    ? ""
+    : ` "${safeName(draft.name)}"`;
+}
+
+// Someone joined the draft by themselves (M10-T38, D-096). No link; the
+// message mentions only that user.
+export function buildPlayerJoinedMessage(
+  draft: MsgDraft,
+  discordId: string,
+): WebhookMessage {
+  return message(
+    `${mention(discordId)} si è unito al draft${quotedName(draft)}`,
+    [discordId],
+  );
+}
+
+// The admin added someone to the draft (M10-T38, D-096).
+export function buildPlayerAddedMessage(
+  draft: MsgDraft,
+  discordId: string,
+): WebhookMessage {
+  return message(
+    `${mention(discordId)} è stato aggiunto al draft${quotedName(draft)}`,
+    [discordId],
+  );
+}
+
 // No mentions (A-036).
 export function buildDraftDoneMessage(draft: MsgDraft): WebhookMessage {
   return message(
