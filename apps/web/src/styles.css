@@ -38,12 +38,13 @@ html[data-theme="light"] {
   --color-muted: #6e5d4b;
   --color-border: #d8c7a6;
   --color-field-border: #8f7b5e;
-  --color-frame-bg: #e3d6bb;
+  --color-frame-bg: #ebe1cb;
   --color-primary: #8b2d2d;
   --color-primary-text: #fff8ee;
   --color-primary-hover: #6f2222;
   --color-ok: #1b6b34;
-  --color-error: #9b1c1c;
+  --color-error: #b00020;
+  --color-danger-text: #ffffff;
   --color-off: #b3a58f;
   --color-off-text: #2b2118;
   --color-warn: #8a5200;
@@ -87,6 +88,7 @@ html[data-theme="dark"] {
   --color-primary-hover: #e6bb63;
   --color-ok: #6fcf8f;
   --color-error: #ff8a80;
+  --color-danger-text: #1a1406;
   --color-off: #3a4048;
   --color-off-text: #eceae4;
   --color-warn: #e0a040;
@@ -1741,7 +1743,7 @@ html:has(dialog[open]) {
 .button-danger {
   border-color: var(--color-error);
   background: var(--color-error);
-  color: var(--color-primary-text);
+  color: var(--color-danger-text);
 }
 
 /* On the page the action is outlined, so it does not compete with the
