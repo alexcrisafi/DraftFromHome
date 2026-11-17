@@ -3,6 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f3ead8" />
+    <script>
+      // D-097: apply the theme before the first paint (no flash). Keep in
+      // step with src/theme.ts.
+      (function () {
+        var theme = null;
+        try {
+          var saved = localStorage.getItem("dfh-theme");
+          if (saved === "light" || saved === "dark") theme = saved;
+        } catch (e) {}
+        if (theme === null) {
+          theme =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        }
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta)
+          meta.setAttribute(
+            "content",
+            theme === "dark" ? "#121417" : "#f3ead8",
+          );
+      })();
+    </script>
     <title>DraftFromHome</title>
   </head>
   <body>

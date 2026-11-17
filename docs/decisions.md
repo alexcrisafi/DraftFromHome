@@ -105,6 +105,7 @@ Decise da Claude il 7 novembre 2026. Approvate per delega alla review di M0: le 
 | D-094 | Deciso da Alex il 10 novembre 2026: promemoria delle partite il martedì e il sabato (A-077: alle 18:00 ora italiana, con il cron orario). Un messaggio per draft nel canale del gruppo, solo se ci sono partite senza risultato: «Partite da giocare:» e una riga per partita «@Marco contro @Luca (Turno 1)», poi «Inserite il risultato nell'app.» con il link a «Partite». Menziona solo i giocatori di quelle partite (`allowed_mentions` con la lista esplicita). Finito il torneo, niente più promemoria. Task M10-T36. |
 | D-095 | Deciso da Alex l'11 novembre 2026: nella lobby del draft c'è «Invita al draft». Crea un link d'invito al playgroup (come «Invita amici», stessa scadenza e revoca) legato a quel draft: chi lo apre entra nel playgroup e arriva dritto alla lobby del draft, dove si iscrive; chi è già membro va solo al draft. Il link normale `/d/:id` resta privato (404 a chi non è membro). Task M10-T37. |
 | D-096 | Deciso da Alex l'11 novembre 2026: nella lobby l'admin aggiunge e toglie i giocatori. Sotto «Giocatori» vede gli altri membri del playgroup non iscritti, ognuno con «+»: un tocco lo iscrive. Ogni giocatore iscritto (tranne l'admin stesso) ha «×» per toglierlo. Ognuno può ancora iscriversi e uscire da solo. Ogni nuova iscrizione manda un messaggio nel canale del gruppo, con la menzione della persona: «@Ste si è unito al draft "Nome"» se si iscrive da solo, «@Ste è stato aggiunto al draft "Nome"» se lo aggiunge l'admin. Task M10-T38. |
+| D-097 | Deciso da Alex il 17 novembre 2026: due temi, scelti in «Impostazioni» (l'avatar in alto): «Chiaro» è lo stile pergamena (sfondo caldo, titoli con grazie, accento bordeaux, tavolo in legno) e «Scuro» è lo stile tavolo scuro (sfondo quasi nero, accento oro, tavolo verde feltro). Prototipo in `docs/prototipi-tema.html`. Supera i colori di D-038. Task M10-T39. |
 
 | Id | Decisione di prodotto (Alex) |
 | --- | --- |
@@ -201,6 +202,7 @@ Domande aperte per Alex. Fino alla risposta, gli agenti implementano l'assunzion
 | A-080 | D-093: due ultimi risultati salvati nello stesso istante possono mandare due volte «Torneo finito!». | Provvisoria (10/11): si accetta (finestra di millisecondi, solo un doppione estetico). Se serve, una colonna `drafts.tournament_announced_at` con aggiornamento condizionale lo evita (migrazione, task a parte). | M10-T35 |
 | A-081 | D-096: quando l'admin toglie un giocatore, o qualcuno esce, parte un messaggio? | Provvisoria (11/11): no, solo per le iscrizioni. Un'iscrizione ripetuta (già iscritto) non manda niente. | M10-T38 |
 | A-082 | D-096: i messaggi di iscrizione rispettano la notte silenziosa? | Provvisoria (11/11): sì, come gli altri messaggi del canale (A-042): di notte partono senza notifica, ma partono. | M10-T38 |
+| A-083 | D-097: dove si salva il tema e qual è quello iniziale? | Provvisoria (17/11): sul telefono (`localStorage`), senza server. Senza una scelta salvata vale l'impostazione del telefono (scuro → «Scuro», altrimenti «Chiaro»). | M10-T39 |
 
 ## Deviazioni dal design
 

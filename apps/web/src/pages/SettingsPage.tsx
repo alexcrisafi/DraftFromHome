@@ -10,6 +10,7 @@ import {
   useExpireOnUnauthorized,
   useSession,
 } from "../session";
+import { currentTheme, setTheme, type Theme } from "../theme";
 
 export function SettingsPage({ user }: { user: User | null }) {
   if (user === null) {
@@ -26,6 +27,7 @@ export function SettingsPage({ user }: { user: User | null }) {
       <HomeBackLink />
       <h1>Impostazioni</h1>
       <TimeZoneSection user={user} />
+      <ThemeSection />
       <LogoutButton />
     </section>
   );
@@ -89,6 +91,40 @@ function TimeZoneSection({ user }: { user: User }) {
           Non è stato possibile salvare il fuso orario.
         </p>
       )}
+    </section>
+  );
+}
+
+const THEME_CHOICES: readonly { theme: Theme; label: string }[] = [
+  { theme: "light", label: "Chiaro" },
+  { theme: "dark", label: "Scuro" },
+];
+
+// D-097: «Chiaro» or «Scuro», saved on this phone only (no request).
+function ThemeSection() {
+  const [theme, setThemeState] = useState<Theme>(currentTheme);
+
+  function onChoose(choice: Theme): void {
+    setTheme(choice);
+    setThemeState(choice);
+  }
+
+  return (
+    <section className="stack" aria-label="Tema">
+      <h2>Tema</h2>
+      <div className="theme-choice">
+        {THEME_CHOICES.map(({ theme: choice, label }) => (
+          <button
+            key={choice}
+            type="button"
+            className={`button${theme === choice ? " button-selected" : ""}`}
+            aria-pressed={theme === choice}
+            onClick={() => onChoose(choice)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

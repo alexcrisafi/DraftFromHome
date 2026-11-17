@@ -11,7 +11,9 @@ export function Header({ user }: { user: User }) {
   return (
     <header className="header">
       <Link href="/" className="brand">
-        DraftFromHome
+        <span>
+          Draft<span>From</span>Home
+        </span>
       </Link>
       <Link href="/impostazioni" className="header-user">
         <Avatar name={name} url={user.avatarUrl} />

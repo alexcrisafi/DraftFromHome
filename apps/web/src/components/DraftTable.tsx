@@ -135,7 +135,7 @@ function seatRing(
         cy={26}
         r={23.5}
         fill="none"
-        stroke="#c2610a"
+        stroke="var(--color-timer)"
         strokeWidth={4}
         pathLength={100}
         strokeDasharray={`${ratio * 100} 100`}

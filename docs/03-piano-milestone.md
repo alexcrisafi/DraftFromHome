@@ -345,7 +345,7 @@ Design: Requisiti > Vista del tavolo; Barra informazioni. Dipende da: T2. Parall
 - M4-T3-AC5: la pagina si aggiorna ogni 30 secondi e quando torna in primo piano.
 - M4-T3-AC6: a 390×844 la pagina non ha scroll orizzontale.
 - M4-T3-AC7: durante il draft un giocatore vede sul tavolo «Le mie carte (N)», con N = «carte prese», anche mentre aspetta un pacchetto; apre la stessa vista. Chi non gioca non lo vede. A draft finito resta «Le tue carte». A draft finito (M10-T25-AC4) non c'è la riga «Pick X di Y» e il centro dice «Il draft è finito!».
-- M4-T3-AC8: il tavolo ovale ha lo sfondo grigio antracite (non verde) con il simbolo planeswalker arancione al centro. Le scritte sul tavolo restano leggibili: contrasto almeno 4,5:1 con lo sfondo (D-054).
+- M4-T3-AC8: il tavolo ovale ha lo sfondo del tema (D-097: legno in «Chiaro», feltro verde in «Scuro»; prima grigio antracite, D-054) con il simbolo planeswalker arancione al centro. Le scritte sul tavolo restano leggibili: contrasto almeno 4,5:1 con ogni colore dello sfondo.
 
 ### M4-T4 Schermata del pick
 
@@ -954,6 +954,16 @@ D-096, A-081, A-082. Dipende da: M4-T6 (lobby), M5 (messaggi nel canale). Test: 
 - M10-T38-AC3: nel canale del gruppo, ogni nuova iscrizione manda un messaggio. Iscrizione da solo (`POST /join`): «<@discordId> si è unito al draft "Nome"». Aggiunta dell'admin: «<@discordId> è stato aggiunto al draft "Nome"». Il nome è quello di M10-T14-AC6 (`safeName`); senza nome, «si è unito al draft» / «è stato aggiunto al draft» senza virgolette. `allowed_mentions` è `{ parse: [], users: [discordId] }`. Un'iscrizione ripetuta, un'uscita o una rimozione non mandano niente (A-081). Notte silenziosa come gli altri messaggi (A-082). Senza canale collegato niente messaggio; un errore del webhook non annulla l'iscrizione.
 - M10-T38-AC4: nella lobby l'admin vede, sotto i giocatori iscritti, gli altri membri del playgroup non iscritti, ognuno con un pulsante «+» (nome accessibile «Aggiungi <nome>»). Un tocco lo iscrive e la riga passa tra i giocatori. Ogni giocatore iscritto, tranne l'admin, ha «×» (nome accessibile «Togli <nome>»): un tocco lo toglie e la riga torna tra i non iscritti. I pulsanti sono almeno 44×44 px. Un errore mostra «Non è stato possibile aggiornare i giocatori. Riprova.» (`role="alert"`). Durante l'invio il pulsante toccato è disattivato.
 - M10-T38-AC5: chi non è admin non vede né «+» né «×» né la lista dei non iscritti; vede la lobby come oggi. A draft avviato nessuno li vede. A 390×844 nessuno scroll orizzontale.
+
+### M10-T39 Temi «Chiaro» e «Scuro»
+
+D-097, A-083 (cambia i colori di D-038). Prototipo: `docs/prototipi-tema.html`. Dipende da: M10-T33 (Impostazioni). Test: unit, e2e.
+
+- M10-T39-AC1: tutti i colori dell'interfaccia vengono dai token di `styles.css`, con due insiemi: `html[data-theme="light"]` (pergamena: sfondo `#f3ead8`, riquadri `#fbf6ec`, testo `#2b2118`, accento `#8b2d2d`, titoli in Georgia, tavolo in legno) e `html[data-theme="dark"]` (sfondo `#121417`, riquadri `#1c1f24`, testo `#eceae4`, accento `#d4a64a` con testo scuro, tavolo verde feltro). Fuori dai token non restano colori fissi dell'interfaccia (le immagini e i simboli di mana delle carte restano come sono). Nel logo, «From» ha il colore di accento.
+- M10-T39-AC2: in «Impostazioni» c'è la sezione «Tema» con due scelte, «Chiaro» e «Scuro» (gruppo di radio o pulsanti con `aria-pressed`, alti almeno 44 px). Un tocco cambia subito il tema, senza ricaricare e senza richieste al server. La scelta resta dopo un ricaricamento e vale su tutte le pagine.
+- M10-T39-AC3: senza una scelta salvata il tema segue il telefono (`prefers-color-scheme: dark` → «Scuro», altrimenti «Chiaro») e in «Impostazioni» è selezionato quello in uso. Il tema è applicato prima del primo disegno della pagina (script in `index.html`), quindi non si vede un lampo dell'altro tema. Anche `<meta name="theme-color">` segue il tema.
+- M10-T39-AC4: in tutti e due i temi il contrasto rispetta WCAG AA: almeno 4.5:1 per testo e testo secondario sul loro sfondo (sfondo e riquadri), per il testo dei pulsanti principali sul colore di accento e per i messaggi di errore; almeno 3:1 per bordi dei campi e anelli del tavolo.
+- M10-T39-AC5: a 390×844, in tutti e due i temi, le pagine principali (home, playgroup, lobby, tavolo, pick, «Le tue carte», mazzo, partite, impostazioni) non hanno scroll orizzontale, e i test esistenti passano senza cambiare i loro testi.
 
 ### M10-T14 Nome del draft
 

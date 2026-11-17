@@ -87,7 +87,9 @@ const BROWSER_NOW = Date.UTC(2027, 1, 3, 5, 7, 0);
 // The age of a lit seat's head pack that the test does not set.
 const DEFAULT_AGE_MS = 3 * HOUR_MS;
 
-const BLUE = "rgb(88, 101, 242)";
+// The lit ring is the accent of the «Chiaro» theme, the default of the
+// tests (D-097, M10-T39: #8b2d2d).
+const LIT_RING = "rgb(139, 45, 45)";
 
 // Two names of 32 characters: one with spaces, one without.
 const LONG_SPACED_NAME = "Bartholomew Longname Seat Twelve";
@@ -823,7 +825,7 @@ test.describe("M10-T31 only the avatar", () => {
             .getComputedStyle(element)
             .getPropertyValue("box-shadow"),
         ),
-    ).toContain(BLUE);
+    ).toContain(LIT_RING);
     await expect(
       tableOf(view)
         .locator(`[data-packs-of="${third.seatNo}"]`)

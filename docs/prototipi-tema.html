@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DraftFromHome · prototipi di stile</title>
+<style>
+  /* Three themes, same markup: only the tokens change. */
+  :root, [data-theme="scuro"] {
+    --bg: #121417; --surface: #1c1f24; --surface-2: #252931; --text: #eceae4;
+    --muted: #9ba0a8; --border: #2e333b; --accent: #d4a64a; --accent-text: #1a1406;
+    --table: radial-gradient(circle at 50% 40%, #2b6a50 0%, #1f4d3a 60%, #173a2c 100%);
+    --table-edge: #0e2219; --ring: #d4a64a; --ring-off: #3a4048;
+    --title-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --title-weight: 700; --radius: 14px; --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 6px 18px rgba(0,0,0,.35);
+    --chip-bg: rgba(212,166,74,.14); --chip-text: #e7c47c; --card-border: transparent;
+  }
+  [data-theme="pergamena"] {
+    --bg: #f3ead8; --surface: #fbf6ec; --surface-2: #efe4cd; --text: #2b2118;
+    --muted: #6e5d4b; --border: #d8c7a6; --accent: #8b2d2d; --accent-text: #fff8ee;
+    --table: radial-gradient(circle at 50% 40%, #d9b98a 0%, #c29a64 65%, #a57f4c 100%);
+    --table-edge: #7a5a32; --ring: #8b2d2d; --ring-off: #c9b48f;
+    --title-font: Georgia, "Times New Roman", serif;
+    --title-weight: 700; --radius: 6px; --shadow: 0 1px 2px rgba(80,50,20,.12);
+    --chip-bg: #ecdcc0; --chip-text: #6b3a1f; --card-border: #d8c7a6;
+  }
+  [data-theme="moderno"] {
+    --bg: #f7f7f8; --surface: #ffffff; --surface-2: #f0f0f3; --text: #111114;
+    --muted: #6b6b76; --border: #e6e6ea; --accent: #5b4bdb; --accent-text: #ffffff;
+    --table: radial-gradient(circle at 50% 40%, #ecebfb 0%, #dedcf6 70%, #cfcbf0 100%);
+    --table-edge: #c2bdeb; --ring: #5b4bdb; --ring-off: #d6d6de;
+    --title-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --title-weight: 800; --radius: 18px; --shadow: 0 4px 20px rgba(20,20,40,.07);
+    --chip-bg: #eeecfd; --chip-text: #4535c4; --card-border: transparent;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #444; font: 16px/1.45 system-ui, -apple-system, sans-serif; }
+  .switch { position: sticky; top: 0; z-index: 9; display: flex; gap: 8px; padding: 10px; background: #222; justify-content: center; }
+  .switch button { font: inherit; padding: 10px 14px; border-radius: 999px; border: 0; background: #555; color: #fff; }
+  .switch button[aria-pressed="true"] { background: #fff; color: #111; }
+  .screens { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; padding: 24px; }
+  .phone { width: 390px; min-height: 844px; background: var(--bg); color: var(--text); border-radius: 28px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .logo { font-family: var(--title-font); font-weight: var(--title-weight); font-size: 18px; letter-spacing: .2px; }
+  .logo b { color: var(--accent); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg,#7b8cff,#c77dff); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 14px; }
+  main { padding: 20px 16px 32px; display: grid; gap: 14px; }
+  h1, h2 { font-family: var(--title-font); font-weight: var(--title-weight); margin: 0; }
+  h1 { font-size: 28px; line-height: 1.15; }
+  h2 { font-size: 19px; margin-top: 10px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); display: grid; gap: 8px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .chip { background: var(--chip-bg); color: var(--chip-text); font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: calc(var(--radius) - 4px); background: var(--accent); color: var(--accent-text); font-weight: 700; border: 0; font-size: 16px; }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .title-strong { font-weight: 700; font-size: 17px; }
+  /* Table */
+  .table-wrap { position: relative; height: 330px; margin: 8px 0; }
+  .felt { position: absolute; inset: 40px 40px; border-radius: 50%; background: var(--table); box-shadow: inset 0 0 30px rgba(0,0,0,.35), 0 0 0 6px var(--table-edge); display: grid; place-items: center; text-align: center; color: #fff; }
+  [data-theme="moderno"] .felt { color: var(--text); box-shadow: inset 0 0 20px rgba(60,50,160,.08), 0 0 0 4px var(--table-edge); }
+  [data-theme="pergamena"] .felt { color: #2b2118; }
+  .felt strong { display: block; font-family: var(--title-font); font-size: 20px; }
+  .seat { position: absolute; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; border: 3px solid var(--ring-off); }
+  .seat.turn { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 35%, transparent); }
+  .seat.me::after { content: "Tu"; position: absolute; bottom: -20px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  /* Pick grid */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .mtg { aspect-ratio: 63/88; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; justify-content: space-between; font-size: 10px; font-weight: 700; color: #111; box-shadow: 0 2px 6px rgba(0,0,0,.3); border: 3px solid #111; }
+  .mtg .art { flex: 1; margin: 4px 0; border-radius: 3px; background: rgba(0,0,0,.18); }
+  .mtg.sel { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .w { background: #f4efd9; } .u { background: #bcd6ea; } .b { background: #b7aea8; } .r { background: #efb79a; } .g { background: #b4d3a7; } .m { background: #e8d48f; } .c { background: #d3d0cb; }
+  .timer { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .timer i { display: block; height: 100%; width: 62%; background: var(--accent); }
+  .bar { position: sticky; bottom: 0; padding: 12px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+  .bar .btn { width: 100%; }
+  .seg { display: flex; background: var(--surface-2); border-radius: 999px; padding: 3px; }
+  .seg span { flex: 1; text-align: center; padding: 8px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .seg span.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+</style>
+</head>
+<body>
+<div class="switch" role="group" aria-label="Stile">
+  <button data-t="scuro" aria-pressed="true">Tavolo scuro</button>
+  <button data-t="pergamena" aria-pressed="false">Pergamena</button>
+  <button data-t="moderno" aria-pressed="false">Pulito moderno</button>
+</div>
+<div class="screens" id="screens" data-theme="scuro">
+  <!-- Home -->
+  <section class="phone">
+    <header><span class="logo">Draft<b>From</b>Home</span><span class="avatar">A</span></header>
+    <main>
+      <h1>Ciao Alex</h1>
+      <h2>I tuoi draft</h2>
+      <div class="card">
+        <div class="row"><span class="title-strong">Cubo vintage di Marco</span><span class="chip">Tocca a te</span></div>
+        <span class="muted">Pacchetto 2 di 3 · 2 in coda</span>
+        <div class="timer"><i></i></div>
+        <div class="row"><span class="muted">Scade tra 9 min</span><a class="btn">Scegli ›</a></div>
+      </div>
+      <div class="card">
+        <div class="row"><span class="title-strong">Pauper cube</span><span class="chip">Partite</span></div>
+        <span class="muted">Partita da giocare contro Luca</span>
+      </div>
+      <h2>I tuoi playgroup</h2>
+      <div class="card"><div class="row"><span class="title-strong">Martedì sera</span><span class="muted">6 membri ›</span></div></div>
+      <div class="card"><div class="row"><span class="muted">+ Crea playgroup</span></div></div>
+    </main>
+  </section>
+
+  <!-- Table -->
+  <section class="phone">
+    <header><span class="logo">Draft<b>From</b>Home</span><span class="avatar">A</span></header>
+    <main>
+      <h1>Cubo vintage di Marco</h1>
+      <div class="table-wrap">
+        <div class="felt"><div><strong>Round 2</strong><span style="font-size:13px;opacity:.85">← il giro va a sinistra</span></div></div>
+        <span class="seat turn" style="left:169px;top:0;background:#e0675b">M</span>
+        <span class="seat" style="left:300px;top:70px;background:#5aa0d8">L</span>
+        <span class="seat turn" style="left:300px;top:210px;background:#8f6bd6">S</span>
+        <span class="seat me turn" style="left:169px;top:278px;background:#c77dff">A</span>
+        <span class="seat" style="left:38px;top:210px;background:#4fb38a">G</span>
+        <span class="seat" style="left:38px;top:70px;background:#d9a441">F</span>
+      </div>
+      <a class="btn" style="margin-top:14px">Apri il pacchetto · 2 in coda</a>
+      <a class="btn ghost">Le tue carte</a>
+    </main>
+  </section>
+
+  <!-- Pick -->
+  <section class="phone">
+    <header><span class="logo">Draft<b>From</b>Home</span><span class="avatar">A</span></header>
+    <main>
+      <div class="row"><h1 style="font-size:22px">Pacchetto 2</h1><span class="chip">9 min</span></div>
+      <div class="timer"><i></i></div>
+      <div class="seg"><span class="on">Colore</span><span>Costo</span><span>Tipo</span></div>
+      <div class="grid">
+        <div class="mtg w">Swords<div class="art"></div>Istantaneo</div>
+        <div class="mtg u sel">Counterspell<div class="art"></div>Istantaneo</div>
+        <div class="mtg b">Dark Ritual<div class="art"></div>Istantaneo</div>
+        <div class="mtg r">Lightning Bolt<div class="art"></div>Istantaneo</div>
+        <div class="mtg g">Llanowar Elves<div class="art"></div>Creatura</div>
+        <div class="mtg m">Lightning Helix<div class="art"></div>Istantaneo</div>
+        <div class="mtg c">Sol Ring<div class="art"></div>Artefatto</div>
+        <div class="mtg g">Rofellos<div class="art"></div>Creatura</div>
+        <div class="mtg u">Brainstorm<div class="art"></div>Istantaneo</div>
+      </div>
+    </main>
+    <div class="bar"><a class="btn">Prendi Counterspell</a></div>
+  </section>
+</div>
+<script>
+  const screens = document.getElementById("screens");
+  const set = (t) => {
+    screens.dataset.theme = t;
+    document.querySelectorAll(".switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.t === t)));
+  };
+  document.querySelectorAll(".switch button").forEach((b) => b.addEventListener("click", () => set(b.dataset.t)));
+  const fromHash = location.hash.slice(1);
+  if (fromHash) set(fromHash);
+</script>
+</body>
+</html>

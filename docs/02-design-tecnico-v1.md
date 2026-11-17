@@ -380,6 +380,14 @@ Se l'admin gioca e il draft non è in `done`, `/pools` risponde `403`.
 
 Ogni endpoint di un draft controlla prima che l'utente sia membro del gruppo del draft. Se non lo è, risponde `404`, per non rivelare che il draft esiste.
 
+## Temi e colori (D-097, A-083)
+
+Un solo foglio di stile con variabili CSS (D-038). Le variabili non di colore (spazi, raggi, font, `--touch-min`) stanno in `:root`. Tutti i colori sono variabili `--color-*` definite due volte: in `html[data-theme="light"]` («Chiaro», pergamena) e in `html[data-theme="dark"]` («Scuro»). Fuori da queste due regole nessun colore scritto a mano, né nel CSS né in TS/TSX (eccezione: i simboli di mana in `ManaCost.tsx` e `mana-glyphs.ts`).
+
+- Scelta salvata solo sul telefono: `localStorage["dfh-theme"]` = `light` o `dark`. Un valore non valido si ignora. Senza scelta vale `prefers-color-scheme`.
+- Uno script classico nell'`<head>` di `index.html` imposta `data-theme` e `<meta name="theme-color">` prima del primo disegno (nessun lampo). `src/theme.ts` cambia tema da «Impostazioni», senza richieste al server.
+- Titoli con `--font-title` (Georgia in Chiaro, font di sistema in Scuro). Bordi di campi con `--color-field-border` (almeno 3:1). Tavolo con `--color-table` e `--color-table-edge` (legno o feltro).
+
 ## Piano di implementazione
 
 Il piano dettagliato, con task e criteri di accettazione, è in `03-piano-milestone.md`. Per ora tutto gira in locale. Il deploy su `workers.dev` è una milestone successiva.

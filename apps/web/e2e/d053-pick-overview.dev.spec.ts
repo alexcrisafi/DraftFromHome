@@ -42,8 +42,8 @@ import {
 //   bar; the single view fits 390×844 without scrolling (AC13).
 //
 // Table /d/<id> (D-054):
-// - [data-testid="table-oval"] has an anthracite background-color (a grey:
-//   R, G, B within 16 of each other, each at most 80);
+// - [data-testid="table-oval"] has the theme table gradient (D-097 replaces
+//   the anthracite), every stop opaque;
 // - [data-testid="table-symbol"] is the planeswalker symbol at the centre of
 //   the oval, orange: its computed `color` (the SVG uses currentColor) or
 //   its `fill` has a hue between 15° and 45° and a saturation of at least
@@ -854,8 +854,8 @@ test.describe("D-053 «Conferma» always at the bottom", () => {
 
 // ---- M4-T3-AC8 --------------------------------------------------------------
 
-test.describe("D-054 the anthracite table", () => {
-  test("M4-T3-AC8: the oval table is anthracite with an orange planeswalker symbol at the centre; its texts have a contrast of at least 4.5:1", async ({
+test.describe("D-054 the table (colours of D-097)", () => {
+  test("M4-T3-AC8: the oval table has the theme gradient with an orange planeswalker symbol at the centre; its texts have a contrast of at least 4.5:1", async ({
     page,
     openContext,
   }) => {
@@ -875,23 +875,17 @@ test.describe("D-054 the anthracite table", () => {
     const oval = view.getByTestId("table-oval");
     await expect(oval).toBeVisible();
 
-    // Anthracite: a dark grey, not green.
-    const background = requireColour(
-      await computedStyle(oval, "background-color"),
-      "oval background-color",
+    // D-097 (M10-T39) replaces the anthracite: the oval is the theme's
+    // table gradient (wood in «Chiaro», the default of the tests). Every
+    // stop of the gradient is an opaque colour the texts must stand on.
+    const image = await computedStyle(oval, "background-image");
+    expect(image, "oval background-image").toMatch(/gradient\(/);
+    const stops = (image.match(/rgba?\([^)]*\)/g) ?? []).map((stop) =>
+      requireColour(stop, "oval gradient stop"),
     );
-    expect(background.a, "oval background is opaque").toBe(1);
-    const channels = [background.r, background.g, background.b];
-    const spread = Math.max(...channels) - Math.min(...channels);
-    expect(
-      spread,
-      `oval background ${JSON.stringify(background)} is a grey`,
-    ).toBeLessThanOrEqual(16);
-    for (const value of channels) {
-      expect(
-        value,
-        `oval background ${JSON.stringify(background)} is dark`,
-      ).toBeLessThanOrEqual(80);
+    expect(stops.length, "oval gradient stops").toBeGreaterThanOrEqual(2);
+    for (const stop of stops) {
+      expect(stop.a, "oval gradient stop is opaque").toBe(1);
     }
 
     // The planeswalker symbol, orange, at the centre of the oval.
@@ -927,10 +921,12 @@ test.describe("D-054 the anthracite table", () => {
         await computedStyle(text, "color"),
         "table text colour",
       );
-      expect(
-        contrast(colour, background),
-        `contrast of «${await text.textContent()}» on the oval`,
-      ).toBeGreaterThanOrEqual(4.5);
+      for (const stop of stops) {
+        expect(
+          contrast(colour, stop),
+          `contrast of «${await text.textContent()}» on ${JSON.stringify(stop)}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
     }
     await view.screenshot({ path: "test-results/d054-m4-t3-ac8-table.png" });
   });
