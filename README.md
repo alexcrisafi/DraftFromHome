@@ -1,54 +1,54 @@
 # Draft From Home
 
-Una web app per fare **draft asincroni di Magic: The Gathering** tra amici, dal telefono.
+A web app for **asynchronous Magic: The Gathering drafts** with friends, from your phone.
 
-Ognuno apre i pacchetti quando ha tempo, sceglie le sue carte e le passa al vicino, come a un tavolo vero. Il draft può durare giorni. Alla fine ogni giocatore ha la lista delle carte scelte, e il gruppo si trova dal vivo per giocare con i mazzi fisici.
+Everyone opens their packs when they have time, picks their cards and passes the pack on, just like at a real table. A draft can last days. At the end every player has the list of cards they picked, and the group meets in person to play with physical decks.
 
-## Come funziona
+## How it works
 
-1. **Entri con Discord.** L'app non ha password: l'account Discord identifica il giocatore al tavolo e nelle notifiche.
-2. **Crei un gruppo** e lo colleghi al canale Discord dei tuoi amici. Gli altri entrano con un invito.
-3. **Crei un draft** partendo da un cubo su [CubeCobra](https://cubecobra.com). Scegli quanti pacchetti, quante carte per pacchetto e quante carte per ogni pick (per esempio pick 1 o pick 2). Se il cubo non ha abbastanza carte, il draft non parte.
-4. **I giocatori si iscrivono** (da 2 a 8). All'avvio l'app sorteggia le sedie e apre i pacchetti.
-5. **Si sceglie a turni.** Apri il pacchetto, scegli, e il pacchetto passa al prossimo. La direzione cambia a ogni round, e un round nuovo parte solo quando tutti hanno finito quello prima.
-6. **Discord tiene tutti aggiornati.** Il canale riceve un messaggio all'inizio, a ogni giro di pick e a ogni round. Chi è in ritardo riceve un promemoria ogni 4 ore, mai tra mezzanotte e le 8 del mattino nel suo fuso orario.
-7. **Timer di 15 minuti.** Quando apri un pacchetto hai 15 minuti per scegliere. Se il tempo finisce, l'app sceglie al posto tuo.
+1. **Sign in with Discord.** The app has no passwords: your Discord account identifies you at the table and in notifications.
+2. **Create a group** and link it to your friends' Discord channel. Others join with an invite.
+3. **Create a draft** from a cube on [CubeCobra](https://cubecobra.com). Choose how many packs, how many cards per pack and how many cards per pick (for example pick 1 or pick 2). If the cube doesn't have enough cards, the draft can't start.
+4. **Players join** (2 to 8). When the draft starts, the app randomizes the seats and opens the packs.
+5. **Pick in turns.** Open the pack, pick, and the pack moves to the next player. Direction flips every round, and a new round starts only when everyone has finished the previous one.
+6. **Discord keeps everyone posted.** The channel gets a message when the draft starts, after each pick cycle and at each round. Players who fall behind get a reminder every 4 hours, never between midnight and 8 a.m. in their own time zone.
+7. **15-minute timer.** Once you open a pack you have 15 minutes to pick. When time runs out, the app picks for you.
 
-## Le schermate
+## Screens
 
-- **Il tavolo**: un tavolo ovale con le sedie intorno. Una sedia accesa vuol dire che quel giocatore deve ancora scegliere. Su ogni sedia si vede da quanto tempo aspetta e quanti pacchetti ha in coda.
-- **Il pick**: le carte del pacchetto con le immagini di [Scryfall](https://scryfall.com). Se un'immagine non carica, c'è una carta di testo.
-- **Le tue carte**: quelle che hai già scelto, durante e dopo il draft.
-- Tema **chiaro** e **scuro**, pensato prima di tutto per lo schermo del telefono.
+- **The table**: an oval table with seats around it. A lit seat means that player still has to pick. Each seat shows how long the player has been waiting and how many packs are queued.
+- **The pick**: the cards in the pack, with images from [Scryfall](https://scryfall.com). If an image doesn't load, a text card is shown instead.
+- **Your cards**: the cards you've picked, during and after the draft.
+- **Light** and **dark** themes, designed for phone screens first.
 
 ## Stack
 
 | | |
 | :-- | :-- |
-| Backend | [Cloudflare Workers](https://workers.cloudflare.com) con [Hono](https://hono.dev) |
-| Database | Cloudflare D1 (SQLite) con [Drizzle](https://orm.drizzle.team) |
-| Frontend | React con Vite e wouter |
-| Validazione | zod |
-| Test | Vitest con `@cloudflare/vitest-plugin`, Playwright per gli end-to-end, fast-check per i test di proprietà |
-| Servizi esterni | Discord (login e notifiche), CubeCobra (cubi), Scryfall (carte) |
+| Backend | [Cloudflare Workers](https://workers.cloudflare.com) with [Hono](https://hono.dev) |
+| Database | Cloudflare D1 (SQLite) with [Drizzle](https://orm.drizzle.team) |
+| Frontend | React with Vite and wouter |
+| Validation | zod |
+| Tests | Vitest with `@cloudflare/vitest-plugin`, Playwright for end-to-end, fast-check for property tests |
+| External services | Discord (sign-in and notifications), CubeCobra (cubes), Scryfall (cards) |
 
-Il progetto gira tutto su servizi con un piano gratuito.
+Everything runs on free-tier services.
 
-## Struttura
+## Layout
 
-| Cartella | Contenuto |
+| Folder | Contents |
 | :-- | :-- |
-| `apps/worker/` | API, autenticazione Discord, notifiche, cron dei promemoria e migrazioni D1 |
-| `apps/web/` | Client React, con i test end-to-end in `e2e/` |
-| `packages/engine/` | Il motore del draft: funzioni pure e deterministiche per pacchetti, sedie, passaggi, round e validazione dei pick. Lo stato di un draft si ricostruisce rigiocando il log dei pick. |
-| `packages/shared/` | Tipi e schemi zod condivisi tra worker e web |
-| `fakes/` | Finti Discord, CubeCobra e Scryfall per sviluppo e test, così nessun test chiama servizi reali |
-| `scripts/` | Copertura dei criteri di accettazione e deploy |
-| `docs/` | Requisiti, design tecnico, piano a milestone, decisioni e stato dei task |
+| `apps/worker/` | API, Discord auth, notifications, reminder crons and D1 migrations |
+| `apps/web/` | React client, with end-to-end tests in `e2e/` |
+| `packages/engine/` | The draft engine: pure, deterministic functions for packs, seats, passing, rounds and pick validation. A draft's state is rebuilt by replaying its pick log. |
+| `packages/shared/` | Types and zod schemas shared by worker and web |
+| `fakes/` | Fake Discord, CubeCobra and Scryfall for development and tests, so no test ever calls a real service |
+| `scripts/` | Acceptance-criteria coverage and deploy |
+| `docs/` | Requirements, technical design, milestone plan, decisions and task status (in Italian) |
 
-## Avvio in locale
+## Running locally
 
-Prerequisiti: Node 22.18 o superiore.
+Requires Node 22.18 or later.
 
 ```bash
 npm install
@@ -56,37 +56,37 @@ cp apps/worker/.dev.vars.example apps/worker/.dev.vars
 npm run dev
 ```
 
-In locale l'app usa i fake al posto di Discord, CubeCobra e Scryfall, e ha un login di sviluppo. Per provare i servizi veri:
+Locally the app uses fakes instead of Discord, CubeCobra and Scryfall, and has a development login. To use the real services:
 
 ```bash
 EXTERNALS=real npm run dev
 ```
 
-Per questo servono un'app Discord tua (client ID e secret) e i valori giusti in `apps/worker/.dev.vars`. Questo file non va mai committato: `.gitignore` lo esclude già.
+For that you need your own Discord app (client ID and secret) and the right values in `apps/worker/.dev.vars`. Never commit this file: `.gitignore` already excludes it.
 
-## Verifiche
+## Checks
 
-| Comando | Cosa fa |
+| Command | What it does |
 | :-- | :-- |
-| `npm run check` | Typecheck, lint, test unit e di integrazione, copertura dei criteri di accettazione |
-| `npm run test:unit` | Test unit |
-| `npm run test:int` | Test di integrazione nel runtime dei Worker, con D1 locale |
-| `npm run test:e2e` | Test end-to-end su un viewport da telefono (390×844) |
-| `npm run db:reset` | Ricrea il database D1 locale |
+| `npm run check` | Typecheck, lint, unit and integration tests, acceptance-criteria coverage |
+| `npm run test:unit` | Unit tests |
+| `npm run test:int` | Integration tests in the Workers runtime, with a local D1 |
+| `npm run test:e2e` | End-to-end tests on a phone viewport (390×844) |
+| `npm run db:reset` | Recreates the local D1 database |
 
 ## Deploy
 
-`scripts/deploy.sh` fa la build in un worktree pulito, applica le migrazioni D1, pubblica il Worker e controlla `/api/health`. Per usarlo servono un account Cloudflare tuo, un database D1 (da indicare in `apps/worker/wrangler.jsonc`) e i segreti del Worker:
+`scripts/deploy.sh` builds in a clean worktree, applies D1 migrations, publishes the Worker and checks `/api/health`. You need your own Cloudflare account, a D1 database (set in `apps/worker/wrangler.jsonc`) and these Worker secrets:
 
-- `DISCORD_CLIENT_ID` e `DISCORD_CLIENT_SECRET`
-- `WEBHOOK_ENCRYPTION_KEY`: 32 byte casuali in base64, per cifrare i token dei webhook Discord
+- `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`
+- `WEBHOOK_ENCRYPTION_KEY`: 32 random bytes in base64, used to encrypt Discord webhook tokens
 
-## Come è stato costruito
+## How it was built
 
-Il progetto è sviluppato con [Claude Code](https://claude.com/claude-code). Ogni task del piano ha criteri di accettazione con un id (per esempio `M1-T3-AC2`), e ogni criterio ha un test con quell'id nel nome. Un task passa da agenti separati: pianificazione, test, implementazione, verifica e review del design. È chiuso solo quando `npm run check` è verde. Le istruzioni e gli agenti sono in `CLAUDE.md` e in `.claude/`, il piano è in `docs/03-piano-milestone.md`.
+The project is built with [Claude Code](https://claude.com/claude-code). Every task in the plan has acceptance criteria with an id (for example `M1-T3-AC2`), and every criterion has a test with that id in its name. Each task goes through separate agents: planning, tests, implementation, verification and design review. A task is done only when `npm run check` is green. Instructions and agents live in `CLAUDE.md` and `.claude/`, the plan in `docs/03-piano-milestone.md`.
 
-## Licenza
+## License
 
-Il codice è rilasciato con licenza [MIT](LICENSE).
+The code is released under the [MIT](LICENSE) license.
 
-Draft From Home è un progetto non ufficiale di fan, non affiliato né approvato da Wizards of the Coast. Magic: The Gathering e i nomi e le immagini delle carte sono proprietà di Wizards of the Coast. I dati e le immagini delle carte arrivano da Scryfall, i cubi da CubeCobra.
+Draft From Home is unofficial fan content, not affiliated with or endorsed by Wizards of the Coast. Magic: The Gathering and card names and images are property of Wizards of the Coast. Card data and images come from Scryfall, cubes from CubeCobra.
