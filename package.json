@@ -1,6 +1,7 @@
 {
   "name": "mtg-draft",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "workspaces": [
     "apps/*",
