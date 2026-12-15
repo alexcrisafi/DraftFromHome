@@ -16,9 +16,20 @@ Everyone opens their packs when they have time, picks their cards and passes the
 
 ## Screens
 
+<p>
+  <img src="docs/screenshots/table.png" width="200" alt="The draft table">
+  <img src="docs/screenshots/pick.png" width="200" alt="Picking cards from a pack">
+  <img src="docs/screenshots/deck.png" width="200" alt="Building a deck">
+  <img src="docs/screenshots/standings.png" width="200" alt="Matches and standings">
+</p>
+
+_Screenshots from the end-to-end tests, with fake cards and test users._
+
 - **The table**: an oval table with seats around it. A lit seat means that player still has to pick. Each seat shows how long the player has been waiting and how many packs are queued.
 - **The pick**: the cards in the pack, with images from [Scryfall](https://scryfall.com). If an image doesn't load, a text card is shown instead.
-- **Your cards**: the cards you've picked, during and after the draft.
+- **Your cards and your deck**: the cards you've picked, during and after the draft. When the draft is over you split them into main deck and sideboard and add basic lands.
+- **Matches and standings**: after the draft the group plays in person and enters match results, and the app keeps the standings.
+- **Replay and stats**: replay a finished draft pick by pick, and see the group's stats across drafts: records, deck colors, first picks, average pick position and win rate by card.
 - **Light** and **dark** themes, designed for phone screens first.
 
 ## Stack
